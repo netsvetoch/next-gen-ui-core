@@ -12,9 +12,17 @@ export const CANARY_FLAGS_ENV = 'NGUI_CANARY_FLAGS';
 
 /**
  * Launch flags that only silence browser start-up noise. Feature experiments
- * are added after their behavior check and stay visible in the report.
+ * are kept separate so the report shows exactly what the target build needed.
  */
 export const CANARY_BASELINE_ARGS = ['--no-first-run', '--no-default-browser-check'];
+
+/**
+ * Launch flags that enable the experiments the capability probes have found
+ * required on the target build. Each entry is named in the probe that needs it
+ * and reaches the environment report through the recorded launch arguments.
+ * Empty while the target build provides every probed feature without flags.
+ */
+export const CANARY_EXPERIMENT_ARGS: string[] = [];
 
 /** Report path relative to the project root. */
 export const CANARY_REPORT_PATH = 'reports/canary-environment.json';

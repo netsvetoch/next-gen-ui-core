@@ -5,6 +5,7 @@ import type { BrowserCommand } from 'vitest/node';
 
 import {
   CANARY_BASELINE_ARGS,
+  CANARY_EXPERIMENT_ARGS,
   CANARY_EXECUTABLE_ENV,
   CANARY_FLAGS_ENV,
   CANARY_REPORT_PATH,
@@ -50,7 +51,7 @@ export function resolveCanaryTarget(
   const extraArgs = (env[CANARY_FLAGS_ENV] ?? '').split(/\s+/).filter(Boolean);
   return {
     executablePath,
-    args: [...CANARY_BASELINE_ARGS, ...extraArgs],
+    args: [...CANARY_BASELINE_ARGS, ...CANARY_EXPERIMENT_ARGS, ...extraArgs],
     headless: true,
   };
 }
