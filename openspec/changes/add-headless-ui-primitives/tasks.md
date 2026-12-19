@@ -4,7 +4,7 @@
 
 - [x] 1.1 Add a dedicated Vitest browser project and pnpm script using an explicit Canary executable and flags. Verify the report records browser version, platform and launch options and a missing executable fails clearly.
 - [x] 1.2 Add small browser fixtures for custom states, invoker commands, focus group wrapping and entry, search reveal, grouped disclosures, hint interest and anchor flipping. Run in Canary, identify any required flags and verify a failed probe names its feature and affected primitive.
-- [ ] 1.3 Document the dated build, required experiments or defaults, test command and manual checks in the README. Reproduce the setup using a clean profile before relying on these APIs.
+- [x] 1.3 Document the dated build, required experiments or defaults, test command and manual checks in the README. Reproduce the setup using a clean profile before relying on these APIs.
 
 ## 2. Package and register the elements
 
