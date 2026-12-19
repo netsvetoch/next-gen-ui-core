@@ -1,13 +1,14 @@
 import { NguiDialogElement } from './dialog.js'
 import { NguiPopoverElement } from './popover.js'
 import { NguiToggleElement } from './toggle.js'
+import { NguiTooltipElement } from './tooltip.js'
 
 export { NguiDialogElement }
 export { NguiPopoverElement }
 export class NguiTabsElement extends HTMLElement {}
 export class NguiAccordionElement extends HTMLElement {}
 export { NguiToggleElement }
-export class NguiTooltipElement extends HTMLElement {}
+export { NguiTooltipElement }
 
 /** @type {ReadonlyArray<[string, CustomElementConstructor]>} */
 const ELEMENT_DEFINITIONS = [
