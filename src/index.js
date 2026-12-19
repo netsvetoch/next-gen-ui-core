@@ -1,8 +1,9 @@
 import { NguiDialogElement } from './dialog.js'
+import { NguiPopoverElement } from './popover.js'
 import { NguiToggleElement } from './toggle.js'
 
 export { NguiDialogElement }
-export class NguiPopoverElement extends HTMLElement {}
+export { NguiPopoverElement }
 export class NguiTabsElement extends HTMLElement {}
 export class NguiAccordionElement extends HTMLElement {}
 export { NguiToggleElement }

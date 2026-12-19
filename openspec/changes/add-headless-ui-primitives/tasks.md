@@ -24,7 +24,7 @@
 
 ## 5. Popover and optional positioning
 
-- [ ] 5.1 Implement `ngui-popover` with a native auto popover. Test trigger and script toggling, accessible expansion, host state, Escape focus return, outside input focus and the shared lifecycle cases.
+- [x] 5.1 Implement `ngui-popover` with a native auto popover. Test trigger and script toggling, accessible expansion, host state, Escape focus return, outside input focus and the shared lifecycle cases.
 - [ ] 5.2 Export `./positioning.css` and document opt-in placement in a Storybook example. Verify implicit anchoring and flipping near the viewport edge, unchanged unrelated popovers and working controls with CSS omitted.
 
 ## 6. Tooltip
