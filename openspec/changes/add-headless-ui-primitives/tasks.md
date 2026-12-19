@@ -10,7 +10,7 @@
 
 - [x] 2.1 Replace the starter entry and `fn()` test with a plain JS entry, six autonomous element definitions and `defineAll()`. Test import without registration, late upgrade, repeated calls and conflict detection in isolated registries or pages.
 - [x] 2.2 Update the package description, tsdown entry and JS/DOM type-checking configuration. Run `pnpm build` and `pnpm typecheck`; inspect the output for browser ESM, no stale starter declarations and no runtime imports of development tools.
-- [ ] 2.3 Add a plain HTML example and README migration note for `fn()`. Serve the built entry by URL and verify all six names upgrade with no global CSS, theme or consumer build step.
+- [x] 2.3 Add a plain HTML example and README migration note for `fn()`. Serve the built entry by URL and verify all six names upgrade with no global CSS, theme or consumer build step.
 
 ## 3. Toggle and lifecycle
 

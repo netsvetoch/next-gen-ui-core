@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>next-gen-ui-core — Plain HTML Example</title>
+  </head>
+  <body>
+    <main>
+      <h1>Plain HTML Example</h1>
+      <p>
+        Loads the built browser ES module directly by URL with no global CSS, theme, or consumer build step,
+        and registers all six autonomous custom elements via <code>defineAll()</code>.
+      </p>
+
+      <section aria-labelledby="registration-heading">
+        <h2 id="registration-heading">Registration Status</h2>
+        <ul id="registration-status" aria-live="polite"></ul>
+      </section>
+
+      <section aria-labelledby="toggle-heading">
+        <h2 id="toggle-heading">Toggle</h2>
+        <ngui-toggle pressed>
+          <button type="button">Mute</button>
+        </ngui-toggle>
+      </section>
+
+      <section aria-labelledby="dialog-heading">
+        <h2 id="dialog-heading">Dialog</h2>
+        <ngui-dialog>
+          <button type="button" commandfor="example-dialog" command="show-modal">Open dialog</button>
+          <dialog id="example-dialog" aria-labelledby="example-dialog-title">
+            <h3 id="example-dialog-title">Settings</h3>
+            <p>Modal dialog content.</p>
+            <button type="button" commandfor="example-dialog" command="close">Done</button>
+          </dialog>
+        </ngui-dialog>
+      </section>
+
+      <section aria-labelledby="popover-heading">
+        <h2 id="popover-heading">Popover</h2>
+        <ngui-popover>
+          <button type="button" commandfor="example-popover" command="toggle-popover">Toggle popover</button>
+          <div id="example-popover" popover="auto">
+            <p>Non-modal popover content.</p>
+          </div>
+        </ngui-popover>
+      </section>
+
+      <section aria-labelledby="tooltip-heading">
+        <h2 id="tooltip-heading">Tooltip</h2>
+        <ngui-tooltip>
+          <button type="button" interestfor="example-tooltip">Info</button>
+          <div id="example-tooltip" popover="hint">Supplemental tooltip text.</div>
+        </ngui-tooltip>
+      </section>
+
+      <section aria-labelledby="tabs-heading">
+        <h2 id="tabs-heading">Tabs</h2>
+        <ngui-tabs>
+          <div role="tablist" aria-label="Example tabs" focusgroup="tablist nomemory wrap">
+            <button type="button" role="tab" id="tab-one" aria-controls="panel-one" aria-selected="true" focusgroupstart>
+              One
+            </button>
+            <button type="button" role="tab" id="tab-two" aria-controls="panel-two" aria-selected="false">
+              Two
+            </button>
+          </div>
+          <div id="panel-one" role="tabpanel" aria-labelledby="tab-one">
+            <p>First panel content.</p>
+          </div>
+          <div id="panel-two" role="tabpanel" aria-labelledby="tab-two" hidden="until-found">
+            <p>Second panel content.</p>
+          </div>
+        </ngui-tabs>
+      </section>
+
+      <section aria-labelledby="accordion-heading">
+        <h2 id="accordion-heading">Accordion</h2>
+        <ngui-accordion>
+          <details open>
+            <summary>First section</summary>
+            <p>First section content.</p>
+          </details>
+          <details>
+            <summary>Second section</summary>
+            <p>Second section content.</p>
+          </details>
+        </ngui-accordion>
+      </section>
+    </main>
+
+    <script type="module">
+      import { defineAll } from '../dist/index.mjs'
+
+      defineAll()
+
+      const tags = [
+        'ngui-dialog',
+        'ngui-popover',
+        'ngui-tabs',
+        'ngui-accordion',
+        'ngui-toggle',
+        'ngui-tooltip',
+      ]
+
+      const statusList = document.getElementById('registration-status')
+      for (const tag of tags) {
+        const element = document.querySelector(tag)
+        const item = document.createElement('li')
+        const defined = element?.matches(':defined') ?? false
+        const ctorName = customElements.get(tag)?.name ?? 'unregistered'
+        item.textContent = `${tag}: ${defined ? 'upgraded' : 'not upgraded'} (${ctorName})`
+        statusList?.appendChild(item)
+      }
+    </script>
+  </body>
+</html>

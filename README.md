@@ -1,6 +1,41 @@
-# tsdown-starter
+# next-gen-ui-core
 
-A starter for creating a TypeScript package.
+Headless autonomous custom elements for accessible UI behavior in plain HTML, built for Chrome Canary with zero runtime dependencies and no required library CSS.
+
+## Plain HTML Usage
+
+Build the browser ES module, serve the repository root over HTTP, and open [examples/index.html](examples/index.html) (no global CSS, theme, or consumer build step is required):
+
+```html
+<script type="module">
+  import { defineAll } from '/dist/index.mjs'
+  defineAll()
+</script>
+
+<ngui-toggle pressed>
+  <button type="button">Mute</button>
+</ngui-toggle>
+
+<ngui-dialog>
+  <button type="button" commandfor="settings" command="show-modal">Settings</button>
+  <dialog id="settings" aria-labelledby="settings-title">
+    <h2 id="settings-title">Settings</h2>
+    <button type="button" commandfor="settings" command="close">Done</button>
+  </dialog>
+</ngui-dialog>
+```
+
+Importing `dist/index.mjs` does **not** modify `customElements`. Call `defineAll()` explicitly to register all six elements (`ngui-dialog`, `ngui-popover`, `ngui-tabs`, `ngui-accordion`, `ngui-toggle`, and `ngui-tooltip`). Calling `defineAll()` again with the same definitions is safe; if a different constructor already owns any of the six tag names, it throws before registering any additional tags.
+
+## Migration from `fn()`
+
+**Breaking change:** The starter `fn()` export has been removed.
+
+- Remove any imports or calls to `fn()` from `./dist/index.mjs`.
+- Replace them with an explicit import of `defineAll` (and optionally the exported element classes: `NguiDialogElement`, `NguiPopoverElement`, `NguiTabsElement`, `NguiAccordionElement`, `NguiToggleElement`, and `NguiTooltipElement`).
+- Call `defineAll()` in a browser ES module before relying on custom element upgrades.
+- Author the required light DOM markup directly in HTML (see [examples/index.html](examples/index.html)); no bundler, transpilation step, or stylesheet is required to upgrade the elements.
+- To roll back, restore the previous package version, remove the module reference, and reload the page (registered custom elements cannot be unregistered in place).
 
 ## Development
 
