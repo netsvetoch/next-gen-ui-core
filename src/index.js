@@ -1,3 +1,4 @@
+import { NguiAccordionElement } from './accordion.js'
 import { NguiDialogElement } from './dialog.js'
 import { NguiPopoverElement } from './popover.js'
 import { NguiTabsElement } from './tabs.js'
@@ -7,7 +8,7 @@ import { NguiTooltipElement } from './tooltip.js'
 export { NguiDialogElement }
 export { NguiPopoverElement }
 export { NguiTabsElement }
-export class NguiAccordionElement extends HTMLElement {}
+export { NguiAccordionElement }
 export { NguiToggleElement }
 export { NguiTooltipElement }
 

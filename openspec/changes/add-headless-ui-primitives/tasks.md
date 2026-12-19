@@ -39,7 +39,7 @@
 
 ## 8. Accordion
 
-- [ ] 8.1 Implement `ngui-accordion` with native disclosures and isolated exclusive names. Test initial open items, keyboard and script changes, `:state(open)`, mode changes, item transfers and the shared lifecycle cases.
+- [x] 8.1 Implement `ngui-accordion` with native disclosures and isolated exclusive names. Test initial open items, keyboard and script changes, `:state(open)`, mode changes, item transfers and the shared lifecycle cases.
 - [ ] 8.2 Document both modes in adjacent Storybook examples. Verify each summary stays keyboard accessible, opening an item leaves the other group unchanged and all items can close.
 
 ## 9. Integration and release checks
