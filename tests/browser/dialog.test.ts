@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, expect, test } from 'vitest';
-import { userEvent } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 
 import { defineAll, NguiDialogElement } from '../../src/index.js';
 
@@ -343,8 +343,23 @@ test('only tracks the first direct dialog child and ignores removed or detached 
   expect(host.open).toBe(true);
 });
 
-test('handles late child insertion, replacement, and repeated reconnection', async () => {
+test('handles late child insertion, replacement, and repeated reconnection while preserving author affordances', async () => {
   mountStateStyles();
+  const authorStyle = mount<HTMLStyleElement>(
+    `<style>
+      .ngui-dialog-author-btn {
+        --author-style-marker: author-owned;
+        border: 2px solid rgb(10, 90, 140);
+      }
+      .ngui-dialog-author-btn:focus-visible {
+        outline: 3px solid rgb(200, 30, 80);
+        outline-offset: 2px;
+      }
+    </style>`,
+  );
+  expect(authorStyle.sheet).not.toBeNull();
+
+  const lead = mount<HTMLButtonElement>('<button type="button">Focus lead-in</button>');
   const host = mount<NguiDialogElement>('<ngui-dialog></ngui-dialog>');
   expect(host.open).toBe(false);
   expect(host.matches(':state(open)')).toBe(false);
@@ -353,9 +368,15 @@ test('handles late child insertion, replacement, and repeated reconnection', asy
   const titleId = nextId('late-title');
   const opener = document.createElement('button');
   opener.type = 'button';
+  opener.className = 'ngui-dialog-author-btn';
   opener.setAttribute('commandfor', dialogId);
   opener.setAttribute('command', 'show-modal');
   opener.textContent = 'Open late';
+
+  let authorClicks = 0;
+  opener.addEventListener('click', () => {
+    authorClicks += 1;
+  });
 
   const dialog = document.createElement('dialog');
   dialog.id = dialogId;
@@ -365,9 +386,22 @@ test('handles late child insertion, replacement, and repeated reconnection', asy
   host.append(opener, dialog);
   await nextMicrotask();
 
+  // Verify author styles, listener, node identity, and keyboard focus indication.
+  expect(host.contains(opener)).toBe(true);
+  expect(getComputedStyle(opener).getPropertyValue('--author-style-marker').trim()).toBe(
+    'author-owned',
+  );
+  expect(getComputedStyle(opener).borderTopColor).toBe('rgb(10, 90, 140)');
+  lead.focus();
+  await userEvent.keyboard('{Tab}');
+  expect(document.activeElement).toBe(opener);
+  expect(opener.matches(':focus-visible')).toBe(true);
+  expect(getComputedStyle(opener).outlineColor).toBe('rgb(200, 30, 80)');
+
   await userEvent.click(opener);
   await waitForCondition(() => host.matches(':state(open)'), 'late dialog should open');
   expect(host.open).toBe(true);
+  expect(authorClicks).toBe(1);
 
   dialog.close();
   await waitForCondition(() => !host.matches(':state(open)'), 'late dialog should close');
@@ -391,7 +425,7 @@ test('handles late child insertion, replacement, and repeated reconnection', asy
   expect(host.matches(':state(open)')).toBe(false);
   dialog.close();
 
-  // Disconnect and reconnect twice, ensuring single state tracking remains intact.
+  // Disconnect and reconnect twice, ensuring single state tracking and author affordances remain intact.
   host.remove();
   expect(host.open).toBe(false);
   expect(host.matches(':state(open)')).toBe(false);
@@ -402,10 +436,84 @@ test('handles late child insertion, replacement, and repeated reconnection', asy
   document.body.appendChild(host);
   await nextMicrotask();
 
+  expect(getComputedStyle(opener).getPropertyValue('--author-style-marker').trim()).toBe(
+    'author-owned',
+  );
+  lead.focus();
+  await userEvent.keyboard('{Tab}');
+  expect(document.activeElement).toBe(opener);
+  expect(opener.matches(':focus-visible')).toBe(true);
+
   await userEvent.click(opener);
   await waitForCondition(() => host.matches(':state(open)'), 'replacement dialog should open after reconnect');
   expect(host.open).toBe(true);
   expect(replacement.matches(':modal')).toBe(true);
+  expect(authorClicks).toBe(2);
+});
+
+test('exposes accessible names and complete modal keyboard flow in Canary', async () => {
+  mountStateStyles();
+  const lead = mount<HTMLButtonElement>('<button type="button">Lead</button>');
+  const { host, opener, dialog, input, closeButton } = createDialogFixture();
+
+  lead.focus();
+  await userEvent.keyboard('{Tab}');
+  expect(document.activeElement).toBe(opener);
+  expect(opener.matches(':focus-visible')).toBe(true);
+
+  await userEvent.keyboard('{Enter}');
+  await waitForCondition(() => host.matches(':state(open)'), 'dialog should open via Enter');
+
+  const namedDialog = page.getByRole('dialog', { name: 'Settings' });
+  await expect.element(namedDialog).toBeVisible();
+  expect(namedDialog.element()).toBe(dialog);
+  expect(document.activeElement).toBe(input);
+
+  // Tab moves inside the modal and never reaches the inert background lead button.
+  await userEvent.keyboard('{Tab}');
+  expect(document.activeElement).toBe(closeButton);
+
+  await userEvent.keyboard('{Tab}');
+  expect(document.activeElement).not.toBe(lead);
+  if (document.activeElement === document.body) {
+    // Native Chrome modal dialogs may cycle through browser chrome between the
+    // last and first focusable control; the next Tab returns to the input.
+    await userEvent.keyboard('{Tab}');
+  }
+  expect(document.activeElement).toBe(input);
+
+  await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
+  if (document.activeElement === document.body) {
+    await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
+  }
+  expect(document.activeElement).toBe(closeButton);
+
+  await userEvent.keyboard('{Escape}');
+  await waitForCondition(
+    () => !dialog.open && !host.matches(':state(open)'),
+    'dialog should close on Escape',
+  );
+  expect(document.activeElement).toBe(opener);
+
+  // Also verify aria-label naming when no visible heading exists.
+  const ariaId = nextId('aria-label-dialog');
+  const ariaHost = mount<NguiDialogElement>(
+    `<ngui-dialog>
+      <button type="button" commandfor="${ariaId}" command="show-modal">Quick note</button>
+      <dialog id="${ariaId}" aria-label="Quick note">
+        <button type="button" commandfor="${ariaId}" command="close">Close</button>
+      </dialog>
+    </ngui-dialog>`,
+  );
+  const ariaOpener = ariaHost.querySelector<HTMLButtonElement>('button[command="show-modal"]')!;
+  await userEvent.click(ariaOpener);
+  await waitForCondition(() => ariaHost.matches(':state(open)'), 'aria-label dialog should open');
+
+  const ariaNamedDialog = page.getByRole('dialog', { name: 'Quick note' });
+  await expect.element(ariaNamedDialog).toBeVisible();
+  await userEvent.keyboard('{Escape}');
+  await waitForCondition(() => !ariaHost.matches(':state(open)'), 'aria-label dialog should close');
+  expect(document.activeElement).toBe(ariaOpener);
 });
 
 test('closes cleanly without throwing when opener is removed before dismissal', async () => {

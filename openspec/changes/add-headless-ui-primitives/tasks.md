@@ -20,7 +20,7 @@
 ## 4. Dialog
 
 - [x] 4.1 Implement `ngui-dialog` state synchronization around a native modal. Test commands, `showModal()`, autofocus, background inertness, prevented cancellation, successful Escape and close, focus restoration and `:state(open)`.
-- [ ] 4.2 Add a Storybook example documenting IDs, names, opener and close controls. Run the lifecycle checks and verify the dialog's accessible name and keyboard flow in Canary.
+- [x] 4.2 Add a Storybook example documenting IDs, names, opener and close controls. Run the lifecycle checks and verify the dialog's accessible name and keyboard flow in Canary.
 
 ## 5. Popover and optional positioning
 
