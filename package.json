@@ -15,7 +15,8 @@
   },
   "exports": {
     ".": "./dist/index.mjs",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./positioning.css": "./dist/positioning.css"
   },
   "files": [
     "dist"

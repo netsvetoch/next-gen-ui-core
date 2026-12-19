@@ -5,8 +5,14 @@ export default defineConfig({
   format: 'esm',
   platform: 'browser',
   fixedExtension: true,
+  copy: ['src/positioning.css'],
   dts: {
     generator: 'tsgo',
   },
-  exports: true,
+  exports: {
+    customExports(exports) {
+      exports['./positioning.css'] = './dist/positioning.css'
+      return exports
+    },
+  },
 })

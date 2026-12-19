@@ -1,0 +1,23 @@
+/*
+ * Opt-in CSS Anchor Positioning for next-gen-ui-core popovers and tooltip hints.
+ *
+ * Scoped with :where() (specificity 0,0,0) to direct surfaces only so author
+ * styles can override any declaration without !important. UA centering resets
+ * are gated behind @supports so unsupported browsers retain default placement.
+ * Unrelated native popovers outside <ngui-popover> / <ngui-tooltip> are unaffected.
+ */
+@supports (position-area: block-end) and (position-try-fallbacks: flip-block) {
+  :where(ngui-popover > [popover=""], ngui-popover > [popover="auto" i]) {
+    position-area: block-end span-inline-end;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+    inset: auto;
+    margin: 0;
+  }
+
+  :where(ngui-tooltip > [popover="hint" i]) {
+    position-area: block-start;
+    position-try-fallbacks: flip-block;
+    inset: auto;
+    margin: 0;
+  }
+}
