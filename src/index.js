@@ -1,8 +1,10 @@
+import { NguiToggleElement } from './toggle.js'
+
 export class NguiDialogElement extends HTMLElement {}
 export class NguiPopoverElement extends HTMLElement {}
 export class NguiTabsElement extends HTMLElement {}
 export class NguiAccordionElement extends HTMLElement {}
-export class NguiToggleElement extends HTMLElement {}
+export { NguiToggleElement }
 export class NguiTooltipElement extends HTMLElement {}
 
 /** @type {ReadonlyArray<[string, CustomElementConstructor]>} */

@@ -14,7 +14,7 @@
 
 ## 3. Toggle and lifecycle
 
-- [ ] 3.1 Implement `ngui-toggle` and reusable connection cleanup where needed. Test `pressed` and `disabled` reflection, `:state(pressed)`, `aria-pressed`, native keyboard and pointer activation, one composed bubbling event per activation, silent script writes and form safety.
+- [x] 3.1 Implement `ngui-toggle` and reusable connection cleanup where needed. Test `pressed` and `disabled` reflection, `:state(pressed)`, `aria-pressed`, native keyboard and pointer activation, one composed bubbling event per activation, silent script writes and form safety.
 - [ ] 3.2 Add an HTML Storybook example and reusable lifecycle tests. Verify late child insertion, replacement and reconnection preserve author styling, listeners and focus indication, and removed buttons no longer affect their former host.
 
 ## 4. Dialog
