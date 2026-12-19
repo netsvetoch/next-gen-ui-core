@@ -605,3 +605,151 @@ test('upgrades in place with preserved tab node, author styles, listeners, and f
   expect(result.selectedId).toBe('t1');
   expect(result.ariaSelected).toBe('true');
 });
+
+async function waitForCondition(
+  predicate: () => boolean,
+  message: string,
+  timeoutMs = 1500,
+): Promise<void> {
+  const deadline = performance.now() + timeoutMs;
+  while (performance.now() < deadline) {
+    if (predicate()) return;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  throw new Error(`Timed out waiting for condition: ${message}`);
+}
+
+test('search reveal via beforematch updates selection, conceals previous panel, and retargets keyboard entry', async () => {
+  const firstId = nextId('search-a');
+  const secondId = nextId('search-b');
+  const disabledId = nextId('search-dis');
+  const targetId = nextId('search-needle');
+  const originalUrl = location.href;
+
+  const { host, tabs, panels, leadIn } = createTabsFixture(
+    [
+      { id: firstId, label: 'Overview', panelHtml: '<p>Overview text only</p>' },
+      {
+        id: secondId,
+        label: 'Migration',
+        panelHtml: `<p>Searchable guide: <span id="${targetId}">zephyr-token-42</span></p>`,
+      },
+      {
+        id: disabledId,
+        label: 'Archived',
+        disabled: true,
+        panelHtml: '<p>Archived content</p>',
+      },
+    ],
+    { withLeadIn: true },
+  );
+
+  expect(host.selectedId).toBe(firstId);
+  expect(tabs[0].hasAttribute('focusgroupstart')).toBe(true);
+  expect(panels[0]!.getAttribute('tabindex')).toBe('0');
+  expect(panels[1]!.getAttribute('hidden')).toBe('until-found');
+  expect(panels[2]!.getAttribute('hidden')).toBe('');
+
+  let beforematchFired = false;
+  panels[1]!.addEventListener('beforematch', () => {
+    beforematchFired = true;
+  }, { once: true });
+
+  try {
+    // Fragment navigation exercises the same browser reveal path as Find in Page.
+    location.hash = `#${targetId}`;
+    await waitForCondition(
+      () => beforematchFired && host.selectedId === secondId,
+      'beforematch did not reveal the inactive panel and update selectedId',
+    );
+  } finally {
+    history.replaceState(null, '', originalUrl);
+  }
+
+  expect(tabs[0].getAttribute('aria-selected')).toBe('false');
+  expect(tabs[0].hasAttribute('focusgroupstart')).toBe(false);
+  expect(tabs[1].getAttribute('aria-selected')).toBe('true');
+  expect(tabs[1].hasAttribute('focusgroupstart')).toBe(true);
+
+  expect(panels[0]!.getAttribute('hidden')).toBe('until-found');
+  expect(panels[0]!.hasAttribute('tabindex')).toBe(false);
+  expect(panels[1]!.hasAttribute('hidden')).toBe(false);
+  expect(panels[1]!.getAttribute('tabindex')).toBe('0');
+  expect(panels[2]!.getAttribute('hidden')).toBe('');
+
+  // Next Tab entry into the tablist lands on the newly selected tab.
+  leadIn!.focus();
+  await userEvent.keyboard('{Tab}');
+  expect(document.activeElement).toBe(tabs[1]);
+
+  // Moving from the newly selected tab into its revealed panel works as expected.
+  await userEvent.keyboard('{Tab}');
+  expect(document.activeElement).toBe(panels[1]);
+});
+
+test('beforematch ignores disabled, orphaned, and detached panels and isolates nested tabs', async () => {
+  const outerA = nextId('outer-a');
+  const outerB = nextId('outer-b');
+  const outerDis = nextId('outer-dis');
+  const innerA = nextId('inner-a');
+  const innerB = nextId('inner-b');
+  const orphanTarget = nextId('orphan-ref');
+
+  const host = mount<NguiTabsElement>(
+    `<ngui-tabs>
+      <div role="tablist" aria-label="Outer tabs">
+        <button type="button" role="tab" id="${outerA}">Outer A</button>
+        <button type="button" role="tab" id="${outerB}">Outer B</button>
+        <button type="button" role="tab" id="${outerDis}" disabled>Outer disabled</button>
+      </div>
+      <div role="tabpanel" aria-labelledby="${outerA}"><p>Outer panel A</p></div>
+      <div role="tabpanel" aria-labelledby="${outerB}">
+        <ngui-tabs data-inner>
+          <div role="tablist" aria-label="Inner tabs">
+            <button type="button" role="tab" id="${innerA}">Inner A</button>
+            <button type="button" role="tab" id="${innerB}">Inner B</button>
+          </div>
+          <div role="tabpanel" aria-labelledby="${innerA}"><p>Inner panel A</p></div>
+          <div role="tabpanel" aria-labelledby="${innerB}"><p>Inner panel B needle</p></div>
+        </ngui-tabs>
+      </div>
+      <div role="tabpanel" aria-labelledby="${outerDis}"><p>Disabled panel</p></div>
+      <div role="tabpanel" aria-labelledby="${orphanTarget}" data-orphan><p>Orphan panel</p></div>
+    </ngui-tabs>`,
+  );
+
+  const outerPanelB = host.querySelector<HTMLElement>(`[role="tabpanel"][aria-labelledby="${outerB}"]`)!;
+  const outerDisabledPanel = host.querySelector<HTMLElement>(`[role="tabpanel"][aria-labelledby="${outerDis}"]`)!;
+  const orphanPanel = host.querySelector<HTMLElement>('[data-orphan]')!;
+  const innerHost = host.querySelector<NguiTabsElement>('[data-inner]')!;
+  const innerPanelB = innerHost.querySelector<HTMLElement>(`[role="tabpanel"][aria-labelledby="${innerB}"]`)!;
+
+  expect(host.selectedId).toBe(outerA);
+  expect(innerHost.selectedId).toBe(innerA);
+
+  // Disabled and orphaned panels are ignored.
+  outerDisabledPanel.dispatchEvent(new Event('beforematch', { bubbles: true }));
+  orphanPanel.dispatchEvent(new Event('beforematch', { bubbles: true }));
+  expect(host.selectedId).toBe(outerA);
+  expect(outerDisabledPanel.getAttribute('hidden')).toBe('');
+  expect(orphanPanel.getAttribute('hidden')).toBe('');
+
+  // Inner beforematch updates only the inner host, not the outer host.
+  innerPanelB.dispatchEvent(new Event('beforematch', { bubbles: true }));
+  expect(innerHost.selectedId).toBe(innerB);
+  expect(innerPanelB.hasAttribute('hidden')).toBe(false);
+  expect(host.selectedId).toBe(outerA);
+  expect(outerPanelB.getAttribute('hidden')).toBe('until-found');
+
+  // Outer beforematch updates outer selection without disturbing inner selection.
+  outerPanelB.dispatchEvent(new Event('beforematch', { bubbles: true }));
+  expect(host.selectedId).toBe(outerB);
+  expect(outerPanelB.hasAttribute('hidden')).toBe(false);
+  expect(innerHost.selectedId).toBe(innerB);
+
+  // Detached host ignores beforematch.
+  const outerPanelA = host.querySelector<HTMLElement>(`[role="tabpanel"][aria-labelledby="${outerA}"]`)!;
+  host.remove();
+  outerPanelA.dispatchEvent(new Event('beforematch', { bubbles: true }));
+  expect(host.selectedId).toBe(outerB);
+});

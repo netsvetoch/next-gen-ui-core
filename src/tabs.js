@@ -138,8 +138,16 @@ export class NguiTabsElement extends HTMLElement {
   }
 
   connectedCallback() {
-    this.#lifecycle.connect()
+    const connectionSignal = this.#lifecycle.connect()
     this.#listenersBound = false
+
+    this.addEventListener(
+      'beforematch',
+      (event) => {
+        this.#onBeforeMatch(event)
+      },
+      { signal: connectionSignal }
+    )
 
     this.#tablistObserver = new MutationObserver(() => {
       this.#reconcile()
@@ -323,17 +331,36 @@ export class NguiTabsElement extends HTMLElement {
     this.#select(tab)
   }
 
+  /** @param {Event} event */
+  #onBeforeMatch(event) {
+    if (!this.isConnected) return
+    const target = event.target
+    if (!(target instanceof HTMLElement) || target.parentElement !== this || !isTabpanel(target)) {
+      return
+    }
+    this.#selectMatchingPair((pair) => pair.panel === target)
+  }
+
   /** @param {HTMLButtonElement} tab */
   #select(tab) {
     const tablist = this.#tablist
     if (!tablist || tablist.parentElement !== this || tab.parentElement !== tablist) {
       return
     }
+    this.#selectMatchingPair((pair) => pair.tab === tab)
+  }
+
+  /** @param {(pair: TabPair) => boolean} predicate */
+  #selectMatchingPair(predicate) {
+    const tablist = this.#tablist
+    if (!tablist || tablist.parentElement !== this) {
+      return
+    }
     const tabs = this.#findTabs(tablist)
     const panels = this.#findPanels()
     const pairs = this.#buildPairs(tabs, panels)
     const enabledPairs = pairs.filter((pair) => !pair.tab.disabled)
-    const match = enabledPairs.find((pair) => pair.tab === tab)
+    const match = enabledPairs.find(predicate)
     if (!match) return
     if (this.#selectedTab === match.tab) {
       this.#sync(tabs, panels, pairs, enabledPairs)
