@@ -9,3 +9,6 @@ dist
 .cursor/skills
 .gemini/skills
 .github/skills
+
+*storybook.log
+storybook-static

@@ -1,3 +1,5 @@
 permissions:
   tsdown:
     skills: true
+allowBuilds:
+  esbuild: true
