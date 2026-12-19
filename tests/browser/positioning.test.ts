@@ -289,3 +289,233 @@ test('keeps ngui-popover controls working with positioning.css omitted', async (
   );
   expect(popover.matches(':popover-open')).toBe(false);
 });
+
+test('anchors ngui-tooltip hints implicitly at block-start, flips near the top edge, and keeps focus on the trigger', async () => {
+  const { doc, win } = await mountIframePage({
+    includePositioningCss: true,
+    extraStyles: `
+      .bottom-tip { position: fixed; bottom: 8px; left: 160px; }
+      .top-tip { position: fixed; top: 8px; left: 160px; }
+      .tip-lead { position: fixed; bottom: 8px; left: 8px; }
+      [popover="hint"] { min-block-size: 64px; min-inline-size: 180px; box-sizing: border-box; }
+    `,
+    bodyHtml: `
+      <button type="button" id="tip-lead" class="tip-lead">Lead</button>
+      <ngui-tooltip class="bottom-tip" id="bottom-tip-host">
+        <button type="button" id="bottom-tip-trigger" interestfor="bottom-tip-hint">Bottom hint</button>
+        <div id="bottom-tip-hint" popover="hint">Opens above its implicit anchor</div>
+      </ngui-tooltip>
+      <ngui-tooltip class="top-tip" id="top-tip-host">
+        <button type="button" id="top-tip-trigger" interestfor="top-tip-hint">Top hint</button>
+        <div id="top-tip-hint" popover="hint">Flips below near the top edge</div>
+      </ngui-tooltip>
+    `,
+  });
+
+  const lead = doc.getElementById('tip-lead')!;
+  const bottomHost = doc.getElementById('bottom-tip-host')!;
+  const bottomTrigger = doc.getElementById('bottom-tip-trigger')!;
+  const bottomHint = doc.getElementById('bottom-tip-hint')!;
+  const topHost = doc.getElementById('top-tip-host')!;
+  const topTrigger = doc.getElementById('top-tip-trigger')!;
+  const topHint = doc.getElementById('top-tip-hint')!;
+
+  // Bottom trigger: opens above its implicit anchor (block-start) without moving focus.
+  win.focus();
+  lead.focus();
+  await userEvent.keyboard('{Tab}');
+  expect(doc.activeElement).toBe(bottomTrigger);
+  await waitForCondition(
+    () => bottomHint.matches(':popover-open') && bottomHost.matches(':state(open)'),
+    'bottom hint should open on keyboard focus',
+  );
+  expect(doc.activeElement).toBe(bottomTrigger);
+  const bottomTriggerRect = bottomTrigger.getBoundingClientRect();
+  const bottomHintRect = bottomHint.getBoundingClientRect();
+  expect(bottomHintRect.bottom).toBeLessThanOrEqual(bottomTriggerRect.top + 2);
+  expect(bottomHintRect.top).toBeGreaterThanOrEqual(-1);
+
+  // Escape closes the hint and leaves keyboard focus on its trigger.
+  await userEvent.keyboard('{Escape}');
+  await waitForCondition(
+    () => !bottomHint.matches(':popover-open') && !bottomHost.matches(':state(open)'),
+    'Escape should close bottom hint',
+  );
+  expect(doc.activeElement).toBe(bottomTrigger);
+
+  // Next Tab moves directly to the top trigger (hint adds no tab stop),
+  // and the hint flips below its implicit anchor (flip-block).
+  await userEvent.keyboard('{Tab}');
+  expect(doc.activeElement).toBe(topTrigger);
+  await waitForCondition(
+    () => topHint.matches(':popover-open') && topHost.matches(':state(open)'),
+    'top hint should open on keyboard focus',
+  );
+  expect(doc.activeElement).toBe(topTrigger);
+  const topTriggerRect = topTrigger.getBoundingClientRect();
+  const topHintRect = topHint.getBoundingClientRect();
+  expect(topHintRect.top).toBeGreaterThanOrEqual(topTriggerRect.bottom - 2);
+  expect(topHintRect.bottom).toBeLessThanOrEqual(win.innerHeight + 1);
+});
+
+test('coexists with an open parent ngui-popover while positioning and flipping the hint', async () => {
+  const { doc, win } = await mountIframePage({
+    includePositioningCss: true,
+    extraStyles: `
+      .pop-top { position: fixed; top: 8px; left: 160px; }
+      [popover="auto"] { padding: 8px; box-sizing: border-box; }
+      [popover="hint"] { min-block-size: 64px; min-inline-size: 180px; box-sizing: border-box; }
+    `,
+    bodyHtml: `
+      <ngui-popover class="pop-top" id="parent-pop-host">
+        <button type="button" id="parent-pop-trigger" commandfor="parent-pop" command="toggle-popover">Open menu</button>
+        <div id="parent-pop" popover="auto">
+          <button type="button" id="pop-first">First item</button>
+          <ngui-tooltip id="nested-tip-host">
+            <button type="button" id="nested-tip-trigger" interestfor="nested-tip-hint">Details</button>
+            <div id="nested-tip-hint" popover="hint">Hint inside open auto popover</div>
+          </ngui-tooltip>
+        </div>
+      </ngui-popover>
+    `,
+  });
+
+  const popHost = doc.getElementById('parent-pop-host')!;
+  const popTrigger = doc.getElementById('parent-pop-trigger')!;
+  const popSurface = doc.getElementById('parent-pop')!;
+  const popFirst = doc.getElementById('pop-first')!;
+  const tipHost = doc.getElementById('nested-tip-host')!;
+  const tipTrigger = doc.getElementById('nested-tip-trigger')!;
+  const tipHint = doc.getElementById('nested-tip-hint')!;
+
+  await userEvent.click(popTrigger);
+  await waitForCondition(
+    () => popSurface.matches(':popover-open') && popHost.matches(':state(open)'),
+    'parent auto popover should open',
+  );
+
+  // Focusing the tooltip trigger opens the hint without closing the parent popover
+  // and leaves focus on the tooltip trigger.
+  win.focus();
+  popFirst.focus();
+  await userEvent.keyboard('{Tab}');
+  expect(doc.activeElement).toBe(tipTrigger);
+
+  await waitForCondition(
+    () => tipHint.matches(':popover-open') && tipHost.matches(':state(open)'),
+    'hint inside open popover should open on focus',
+  );
+  expect(popSurface.matches(':popover-open')).toBe(true);
+  expect(popHost.matches(':state(open)')).toBe(true);
+  expect(doc.activeElement).toBe(tipTrigger);
+
+  // Hint flips below its trigger when there is insufficient space above inside the viewport.
+  const tipTriggerRect = tipTrigger.getBoundingClientRect();
+  const tipHintRect = tipHint.getBoundingClientRect();
+  expect(tipHintRect.bottom).toBeLessThanOrEqual(win.innerHeight + 1);
+  expect(tipHintRect.top).toBeGreaterThanOrEqual(-1);
+  const opensAbove = tipHintRect.bottom <= tipTriggerRect.top + 2;
+  const opensBelow = tipHintRect.top >= tipTriggerRect.bottom - 2;
+  expect(opensAbove || opensBelow).toBe(true);
+
+  // Moving focus back to another control inside the parent popover closes only
+  // the hint via loss of interest while keeping the parent popover open.
+  // (On Chrome Canary 162.0.8227.0, a single Escape on an interestfor-opened
+  // hint inside an auto popover dismisses both surfaces natively.)
+  await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
+  expect(doc.activeElement).toBe(popFirst);
+  await waitForCondition(
+    () => !tipHint.matches(':popover-open') && !tipHost.matches(':state(open)'),
+    'leaving the tooltip trigger should close the nested hint',
+  );
+  expect(popSurface.matches(':popover-open')).toBe(true);
+  expect(popHost.matches(':state(open)')).toBe(true);
+});
+
+test('leaves unrelated and nested hints centered and allows low-specificity overrides', async () => {
+  const { doc, win } = await mountIframePage({
+    includePositioningCss: true,
+    extraStyles: `
+      .corner { position: fixed; bottom: 8px; left: 8px; }
+      .override-tip { position: fixed; bottom: 8px; left: 220px; }
+      #override-hint { margin-block-end: 12px; }
+      [popover="hint"] { min-block-size: 64px; min-inline-size: 160px; box-sizing: border-box; }
+    `,
+    bodyHtml: `
+      <button type="button" id="unrelated-hint-trigger" class="corner" interestfor="unrelated-hint">Unrelated</button>
+      <div id="unrelated-hint" popover="hint">Unrelated hint</div>
+
+      <ngui-tooltip class="corner">
+        <button type="button" id="nested-wrapper-trigger" interestfor="nested-wrapper-hint">Nested</button>
+        <div>
+          <div id="nested-wrapper-hint" popover="hint">Nested wrapper hint</div>
+        </div>
+      </ngui-tooltip>
+
+      <ngui-tooltip class="override-tip">
+        <button type="button" id="override-hint-trigger" interestfor="override-hint">Override</button>
+        <div id="override-hint" popover="hint">Overridden margin</div>
+      </ngui-tooltip>
+    `,
+  });
+
+  const unrelatedHint = doc.getElementById('unrelated-hint')!;
+  unrelatedHint.showPopover({ source: doc.getElementById('unrelated-hint-trigger')! });
+  await waitForCondition(() => unrelatedHint.matches(':popover-open'), 'unrelated hint should open');
+  assertCentered(unrelatedHint.getBoundingClientRect(), win, 'unrelated native hint');
+  unrelatedHint.hidePopover();
+
+  const nestedWrapperHint = doc.getElementById('nested-wrapper-hint')!;
+  nestedWrapperHint.showPopover({ source: doc.getElementById('nested-wrapper-trigger')! });
+  await waitForCondition(
+    () => nestedWrapperHint.matches(':popover-open'),
+    'nested wrapper hint should open',
+  );
+  assertCentered(nestedWrapperHint.getBoundingClientRect(), win, 'nested wrapper hint');
+  nestedWrapperHint.hidePopover();
+
+  const overrideHint = doc.getElementById('override-hint')!;
+  overrideHint.showPopover({ source: doc.getElementById('override-hint-trigger')! });
+  await waitForCondition(() => overrideHint.matches(':popover-open'), 'override hint should open');
+  const computedMarginEnd = parseFloat(doc.defaultView!.getComputedStyle(overrideHint).marginBlockEnd);
+  expect(computedMarginEnd).toBe(12);
+});
+
+test('keeps ngui-tooltip working with positioning.css omitted', async () => {
+  const { doc, win } = await mountIframePage({
+    includePositioningCss: false,
+    extraStyles: `
+      .no-css-tip { position: fixed; top: 8px; left: 8px; }
+    `,
+    bodyHtml: `
+      <ngui-tooltip class="no-css-tip" id="no-css-tip-host">
+        <button type="button" id="no-css-tip-trigger" interestfor="no-css-tip-hint">Info</button>
+        <div id="no-css-tip-hint" popover="hint">Centered hint without positioning.css</div>
+      </ngui-tooltip>
+    `,
+  });
+
+  const host = doc.getElementById('no-css-tip-host')!;
+  const trigger = doc.getElementById('no-css-tip-trigger')!;
+  const hint = doc.getElementById('no-css-tip-hint')!;
+
+  expect(doc.styleSheets.length).toBe(1);
+  expect(hint.getAttribute('role')).toBe('tooltip');
+  expect(trigger.getAttribute('aria-describedby')).toBe('no-css-tip-hint');
+
+  win.focus();
+  trigger.focus();
+  await waitForCondition(
+    () => hint.matches(':popover-open') && host.matches(':state(open)'),
+    'hint should open and sync state without positioning.css',
+  );
+  expect(doc.activeElement).toBe(trigger);
+  assertCentered(hint.getBoundingClientRect(), win, 'hint without positioning.css');
+
+  await userEvent.keyboard('{Escape}');
+  await waitForCondition(
+    () => !hint.matches(':popover-open') && !host.matches(':state(open)'),
+    'hint should close on Escape without positioning.css',
+  );
+  expect(doc.activeElement).toBe(trigger);
+});

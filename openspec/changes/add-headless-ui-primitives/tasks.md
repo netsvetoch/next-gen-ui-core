@@ -30,7 +30,7 @@
 ## 6. Tooltip
 
 - [x] 6.1 Implement `ngui-tooltip` using interest invokers and hint popovers. Test description merging, stable names and link actions, hover transfer, focus, Escape, host state and lifecycle cleanup.
-- [ ] 6.2 Document a text-only hint in Storybook and extend the positioning checks to hints. Verify the hint flips when needed, leaves keyboard focus on its trigger and coexists with an open parent popover.
+- [x] 6.2 Document a text-only hint in Storybook and extend the positioning checks to hints. Verify the hint flips when needed, leaves keyboard focus on its trigger and coexists with an open parent popover.
 
 ## 7. Tabs
 
