@@ -44,5 +44,5 @@
 
 ## 9. Integration and release checks
 
-- [ ] 9.1 Run `pnpm build`, `pnpm typecheck`, `pnpm build-storybook` and the browser suites. Inspect `pnpm pack` output and load its JS and optional CSS in a static page containing all six primitives; verify no external runtime dependencies or sample styles are required.
+- [x] 9.1 Run `pnpm build`, `pnpm typecheck`, `pnpm build-storybook` and the browser suites. Inspect `pnpm pack` output and load its JS and optional CSS in a static page containing all six primitives; verify no external runtime dependencies or sample styles are required.
 - [ ] 9.2 Exercise the combined page on the documented Canary build with keyboard, pointer, accessibility tooling and a screen reader. Record build, flags and results for all six primitives, including nested controls, and resolve any failed capability checks before claiming support.
