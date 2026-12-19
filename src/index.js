@@ -5,6 +5,7 @@ export class NguiAccordionElement extends HTMLElement {}
 export class NguiToggleElement extends HTMLElement {}
 export class NguiTooltipElement extends HTMLElement {}
 
+/** @type {ReadonlyArray<[string, CustomElementConstructor]>} */
 const ELEMENT_DEFINITIONS = [
   ['ngui-dialog', NguiDialogElement],
   ['ngui-popover', NguiPopoverElement],
@@ -16,6 +17,7 @@ const ELEMENT_DEFINITIONS = [
 
 export function defineAll() {
   const registry = globalThis.customElements
+  /** @type {Array<[string, CustomElementConstructor]>} */
   const pending = []
 
   for (const [name, ElementClass] of ELEMENT_DEFINITIONS) {

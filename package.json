@@ -2,7 +2,7 @@
   "name": "tsdown-starter",
   "type": "module",
   "version": "0.0.0",
-  "description": "A starter for creating a TypeScript package.",
+  "description": "Headless autonomous custom elements for accessible UI behavior in plain HTML.",
   "author": "Author Name <author.name@mail.com>",
   "license": "MIT",
   "homepage": "https://github.com/author/library#readme",
