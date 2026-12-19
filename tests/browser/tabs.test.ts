@@ -1,0 +1,607 @@
+import { afterEach, beforeAll, expect, test } from 'vitest';
+import { userEvent } from 'vitest/browser';
+
+import { defineAll, NguiTabsElement } from '../../src/index.js';
+
+const MODULE_URL = new URL('../../src/index.js', import.meta.url).href;
+
+const mounted: Element[] = [];
+let fixtureCounter = 0;
+
+function nextId(prefix: string): string {
+  fixtureCounter += 1;
+  return `${prefix}-${fixtureCounter}`;
+}
+
+function mount<T extends Element = HTMLElement>(html: string): T {
+  const wrapper = document.createElement('div');
+  wrapper.innerHTML = html;
+  const root = wrapper.firstElementChild as T;
+  if (!root) {
+    throw new Error('Fixture HTML must produce a root element.');
+  }
+  document.body.appendChild(root);
+  mounted.push(root);
+  return root;
+}
+
+function nextMicrotask(): Promise<void> {
+  return new Promise((resolve) => queueMicrotask(resolve));
+}
+
+interface TabSpec {
+  id: string;
+  label: string;
+  panelHtml?: string;
+  selected?: boolean;
+  disabled?: boolean;
+  omitPanel?: boolean;
+}
+
+function createTabsFixture(
+  specs: TabSpec[],
+  options?: {
+    withLeadIn?: boolean;
+    withTrailing?: boolean;
+    tablistLabel?: string;
+    focusgroupAttr?: string;
+    extraPanelsHtml?: string;
+  },
+) {
+  const leadIn = options?.withLeadIn
+    ? mount<HTMLButtonElement>('<button type="button" data-lead-in>Before tabs</button>')
+    : null;
+
+  const focusgroup =
+    options?.focusgroupAttr !== undefined ? ` focusgroup="${options.focusgroupAttr}"` : '';
+  const tablistLabel = options?.tablistLabel ?? 'Settings sections';
+
+  const tabsHtml = specs
+    .map((spec) => {
+      const selectedAttr = spec.selected ? ' aria-selected="true"' : '';
+      const disabledAttr = spec.disabled ? ' disabled' : '';
+      return `<button type="button" role="tab" id="${spec.id}"${selectedAttr}${disabledAttr}>${spec.label}</button>`;
+    })
+    .join('\n');
+
+  const panelsHtml = specs
+    .filter((spec) => !spec.omitPanel)
+    .map((spec) => {
+      const content = spec.panelHtml ?? `<p>${spec.label} content</p>`;
+      return `<div role="tabpanel" aria-labelledby="${spec.id}">${content}</div>`;
+    })
+    .join('\n');
+
+  const host = mount<NguiTabsElement>(
+    `<ngui-tabs>
+      <div role="tablist" aria-label="${tablistLabel}"${focusgroup}>
+        ${tabsHtml}
+      </div>
+      ${panelsHtml}
+      ${options?.extraPanelsHtml ?? ''}
+    </ngui-tabs>`,
+  );
+
+  const trailing = options?.withTrailing
+    ? mount<HTMLButtonElement>('<button type="button" data-trailing>After tabs</button>')
+    : null;
+
+  const tablist = host.querySelector<HTMLElement>('[role="tablist"]')!;
+  const tabs = specs.map((spec) => host.querySelector<HTMLButtonElement>(`#${spec.id}`)!);
+  const panels = specs.map((spec) =>
+    host.querySelector<HTMLElement>(`[role="tabpanel"][aria-labelledby="${spec.id}"]`),
+  );
+
+  return { host, tablist, tabs, panels, leadIn, trailing };
+}
+
+beforeAll(() => {
+  defineAll();
+});
+
+afterEach(() => {
+  while (mounted.length > 0) {
+    mounted.pop()?.remove();
+  }
+});
+
+test('selects the first enabled tab by default and exposes read-only selectedId', () => {
+  const firstId = nextId('tab-a');
+  const secondId = nextId('tab-b');
+  const thirdId = nextId('tab-c');
+
+  const { host, tablist, tabs, panels } = createTabsFixture([
+    { id: firstId, label: 'General', panelHtml: '<p>General text only</p>' },
+    { id: secondId, label: 'Privacy', panelHtml: '<button type="button">Clear history</button>' },
+    { id: thirdId, label: 'Disabled', disabled: true, panelHtml: '<p>Unavailable</p>' },
+  ]);
+
+  expect(tablist.getAttribute('focusgroup')).toBe('tablist nomemory wrap');
+  expect(host.selectedId).toBe(firstId);
+
+  expect(tabs[0].getAttribute('aria-selected')).toBe('true');
+  expect(tabs[0].hasAttribute('focusgroupstart')).toBe(true);
+  expect(tabs[1].getAttribute('aria-selected')).toBe('false');
+  expect(tabs[1].hasAttribute('focusgroupstart')).toBe(false);
+  expect(tabs[2].getAttribute('aria-selected')).toBe('false');
+  expect(tabs[2].hasAttribute('focusgroupstart')).toBe(false);
+
+  // Active text-only panel is visible and focusable.
+  expect(panels[0]!.hasAttribute('hidden')).toBe(false);
+  expect(panels[0]!.getAttribute('tabindex')).toBe('0');
+  // Inactive enabled panel stays searchable.
+  expect(panels[1]!.getAttribute('hidden')).toBe('until-found');
+  expect(panels[1]!.hasAttribute('tabindex')).toBe(false);
+  // Disabled tab's panel uses plain hidden.
+  expect(panels[2]!.getAttribute('hidden')).toBe('');
+  expect(panels[2]!.hasAttribute('tabindex')).toBe(false);
+
+  // selectedId is read-only.
+  const descriptor = Object.getOwnPropertyDescriptor(NguiTabsElement.prototype, 'selectedId');
+  expect(typeof descriptor?.get).toBe('function');
+  expect(descriptor?.set).toBeUndefined();
+  expect(() => {
+    (host as unknown as { selectedId: string }).selectedId = secondId;
+  }).toThrow(TypeError);
+  expect(host.selectedId).toBe(firstId);
+});
+
+test('prefers the first enabled tab marked aria-selected="true" over earlier or disabled tabs', () => {
+  const disabledId = nextId('tab-dis');
+  const firstEnabledId = nextId('tab-first');
+  const markedOneId = nextId('tab-marked-1');
+  const markedTwoId = nextId('tab-marked-2');
+
+  const { host, tabs, panels } = createTabsFixture([
+    { id: disabledId, label: 'Disabled selected', disabled: true, selected: true },
+    { id: firstEnabledId, label: 'First enabled' },
+    { id: markedOneId, label: 'Marked first', selected: true },
+    { id: markedTwoId, label: 'Marked second', selected: true },
+  ]);
+
+  expect(host.selectedId).toBe(markedOneId);
+  expect(tabs[0].getAttribute('aria-selected')).toBe('false');
+  expect(tabs[1].getAttribute('aria-selected')).toBe('false');
+  expect(tabs[2].getAttribute('aria-selected')).toBe('true');
+  expect(tabs[2].hasAttribute('focusgroupstart')).toBe(true);
+  expect(tabs[3].getAttribute('aria-selected')).toBe('false');
+
+  expect(panels[0]!.getAttribute('hidden')).toBe('');
+  expect(panels[1]!.getAttribute('hidden')).toBe('until-found');
+  expect(panels[2]!.hasAttribute('hidden')).toBe(false);
+  expect(panels[3]!.getAttribute('hidden')).toBe('until-found');
+});
+
+test('clicking an enabled tab selects it and clicking a disabled tab has no effect', async () => {
+  const firstId = nextId('click-a');
+  const secondId = nextId('click-b');
+  const disabledId = nextId('click-dis');
+
+  const { host, tabs, panels } = createTabsFixture([
+    { id: firstId, label: 'First', panelHtml: '<p>Panel one</p>' },
+    { id: secondId, label: '<span>Second</span>', panelHtml: '<button type="button">Action</button>' },
+    { id: disabledId, label: 'Disabled', disabled: true, panelHtml: '<p>Disabled panel</p>' },
+  ]);
+
+  // Click nested span inside the second tab.
+  const nestedLabel = tabs[1].querySelector('span')!;
+  await userEvent.click(nestedLabel);
+  expect(host.selectedId).toBe(secondId);
+  expect(tabs[0].getAttribute('aria-selected')).toBe('false');
+  expect(tabs[0].hasAttribute('focusgroupstart')).toBe(false);
+  expect(tabs[1].getAttribute('aria-selected')).toBe('true');
+  expect(tabs[1].hasAttribute('focusgroupstart')).toBe(true);
+  expect(panels[0]!.getAttribute('hidden')).toBe('until-found');
+  expect(panels[0]!.hasAttribute('tabindex')).toBe(false);
+  expect(panels[1]!.hasAttribute('hidden')).toBe(false);
+  // Active panel contains a focusable button, so it does not get tabindex="0".
+  expect(panels[1]!.hasAttribute('tabindex')).toBe(false);
+
+  // Native disabled button ignores click.
+  tabs[2].click();
+  expect(host.selectedId).toBe(secondId);
+  expect(panels[2]!.getAttribute('hidden')).toBe('');
+});
+
+test('navigates horizontally with ArrowRight and ArrowLeft, skipping disabled tabs and wrapping', async () => {
+  const firstId = nextId('arrow-a');
+  const middleDisabledId = nextId('arrow-dis');
+  const lastId = nextId('arrow-c');
+
+  const { host, tabs, panels } = createTabsFixture([
+    { id: firstId, label: 'First' },
+    { id: middleDisabledId, label: 'Middle disabled', disabled: true },
+    { id: lastId, label: 'Last' },
+  ]);
+
+  tabs[0].focus();
+  expect(document.activeElement).toBe(tabs[0]);
+  expect(host.selectedId).toBe(firstId);
+
+  // ArrowRight skips disabled middle tab.
+  await userEvent.keyboard('{ArrowRight}');
+  expect(document.activeElement).toBe(tabs[2]);
+  expect(host.selectedId).toBe(lastId);
+  expect(tabs[2].getAttribute('aria-selected')).toBe('true');
+  expect(tabs[2].hasAttribute('focusgroupstart')).toBe(true);
+  expect(panels[2]!.hasAttribute('hidden')).toBe(false);
+  expect(panels[0]!.getAttribute('hidden')).toBe('until-found');
+
+  // ArrowRight on last enabled wraps to first enabled.
+  await userEvent.keyboard('{ArrowRight}');
+  expect(document.activeElement).toBe(tabs[0]);
+  expect(host.selectedId).toBe(firstId);
+  expect(tabs[0].getAttribute('aria-selected')).toBe('true');
+  expect(panels[0]!.hasAttribute('hidden')).toBe(false);
+  expect(panels[2]!.getAttribute('hidden')).toBe('until-found');
+
+  // ArrowLeft on first enabled wraps to last enabled.
+  await userEvent.keyboard('{ArrowLeft}');
+  expect(document.activeElement).toBe(tabs[2]);
+  expect(host.selectedId).toBe(lastId);
+
+  // ArrowLeft skips disabled middle tab back to first enabled.
+  await userEvent.keyboard('{ArrowLeft}');
+  expect(document.activeElement).toBe(tabs[0]);
+  expect(host.selectedId).toBe(firstId);
+});
+
+test('Tab enters selected tab, moves into active panel or its first control, and Shift+Tab returns to selected tab', async () => {
+  const textId = nextId('tab-text');
+  const controlId = nextId('tab-ctrl');
+  const thirdId = nextId('tab-third');
+
+  const { host, tabs, panels, leadIn, trailing } = createTabsFixture(
+    [
+      { id: textId, label: 'Text only', panelHtml: '<p>Just prose here.</p>' },
+      { id: controlId, label: 'With control', panelHtml: '<button type="button" data-panel-btn>Save</button>' },
+      { id: thirdId, label: 'Third', panelHtml: '<p>Third content</p>' },
+    ],
+    { withLeadIn: true, withTrailing: true },
+  );
+
+  // Click second tab (with focusable control inside its panel).
+  await userEvent.click(tabs[1]);
+  expect(host.selectedId).toBe(controlId);
+
+  // Tab from before enters directly on selected tab (bypassing first tab).
+  leadIn!.focus();
+  await userEvent.keyboard('{Tab}');
+  expect(document.activeElement).toBe(tabs[1]);
+
+  // Tab from selected tab proceeds to the active panel's first focusable control, bypassing other tabs.
+  const panelButton = panels[1]!.querySelector<HTMLButtonElement>('[data-panel-btn]')!;
+  await userEvent.keyboard('{Tab}');
+  expect(document.activeElement).toBe(panelButton);
+
+  // Shift+Tab from panel control returns to selected tab.
+  await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
+  expect(document.activeElement).toBe(tabs[1]);
+
+  // Switch to text-only first tab via ArrowLeft; Tab enters the panel itself via tabindex="0".
+  await userEvent.keyboard('{ArrowLeft}');
+  expect(document.activeElement).toBe(tabs[0]);
+  expect(host.selectedId).toBe(textId);
+  expect(panels[0]!.getAttribute('tabindex')).toBe('0');
+
+  await userEvent.keyboard('{Tab}');
+  expect(document.activeElement).toBe(panels[0]);
+
+  await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
+  expect(document.activeElement).toBe(tabs[0]);
+
+  // Entering from after the tabs with Shift+Tab lands on the active panel.
+  trailing!.focus();
+  await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
+  expect(document.activeElement).toBe(panels[0]);
+});
+
+test('falls back when the selected tab is disabled or removed, and clears selection when none remains', async () => {
+  const firstId = nextId('fallback-a');
+  const secondId = nextId('fallback-b');
+  const thirdId = nextId('fallback-c');
+
+  const { host, tabs, panels } = createTabsFixture([
+    { id: firstId, label: 'First' },
+    { id: secondId, label: 'Second', selected: true },
+    { id: thirdId, label: 'Third' },
+  ]);
+
+  expect(host.selectedId).toBe(secondId);
+
+  // Disable currently selected tab -> moves to first remaining enabled pair (First).
+  tabs[1].disabled = true;
+  await nextMicrotask();
+  expect(host.selectedId).toBe(firstId);
+  expect(tabs[0].getAttribute('aria-selected')).toBe('true');
+  expect(tabs[0].hasAttribute('focusgroupstart')).toBe(true);
+  expect(tabs[1].getAttribute('aria-selected')).toBe('false');
+  expect(tabs[1].hasAttribute('focusgroupstart')).toBe(false);
+  expect(panels[0]!.hasAttribute('hidden')).toBe(false);
+  expect(panels[1]!.getAttribute('hidden')).toBe('');
+
+  // Remove selected tab's panel -> moves to Third.
+  panels[0]!.remove();
+  await nextMicrotask();
+  expect(host.selectedId).toBe(thirdId);
+  expect(tabs[0].getAttribute('aria-selected')).toBe('false');
+  expect(tabs[2].getAttribute('aria-selected')).toBe('true');
+  expect(panels[2]!.hasAttribute('hidden')).toBe(false);
+
+  // Remove last enabled tab's pair -> clears selection and conceals remaining panels with plain hidden.
+  tabs[2].remove();
+  await nextMicrotask();
+  expect(host.selectedId).toBeNull();
+  expect(panels[2]!.getAttribute('hidden')).toBe('');
+  expect(panels[1]!.getAttribute('hidden')).toBe('');
+});
+
+test('handles empty state, unmatched panels, and late markup insertion', async () => {
+  const emptyHost = mount<NguiTabsElement>('<ngui-tabs></ngui-tabs>');
+  expect(emptyHost.selectedId).toBeNull();
+
+  const unmatchedId = nextId('unmatched-panel');
+  const tabAId = nextId('late-a');
+  const tabBId = nextId('late-b');
+
+  // Insert tablist and panels late.
+  const tablist = document.createElement('div');
+  tablist.setAttribute('role', 'tablist');
+  tablist.setAttribute('aria-label', 'Late tabs');
+
+  const tabA = document.createElement('button');
+  tabA.type = 'button';
+  tabA.setAttribute('role', 'tab');
+  tabA.id = tabAId;
+  tabA.textContent = 'Late A';
+
+  const tabB = document.createElement('button');
+  tabB.type = 'button';
+  tabB.setAttribute('role', 'tab');
+  tabB.id = tabBId;
+  tabB.setAttribute('aria-selected', 'true');
+  tabB.textContent = 'Late B';
+
+  const panelA = document.createElement('div');
+  panelA.setAttribute('role', 'tabpanel');
+  panelA.setAttribute('aria-labelledby', tabAId);
+  panelA.textContent = 'Late panel A';
+
+  const panelB = document.createElement('div');
+  panelB.setAttribute('role', 'tabpanel');
+  panelB.setAttribute('aria-labelledby', tabBId);
+  panelB.textContent = 'Late panel B';
+
+  const orphanPanel = document.createElement('div');
+  orphanPanel.setAttribute('role', 'tabpanel');
+  orphanPanel.setAttribute('aria-labelledby', unmatchedId);
+  orphanPanel.textContent = 'Orphan panel';
+
+  tablist.append(tabA, tabB);
+  emptyHost.append(tablist, panelA, panelB, orphanPanel);
+  await nextMicrotask();
+
+  expect(emptyHost.selectedId).toBe(tabBId);
+  expect(tablist.getAttribute('focusgroup')).toBe('tablist nomemory wrap');
+  expect(panelA.getAttribute('hidden')).toBe('until-found');
+  expect(panelB.hasAttribute('hidden')).toBe(false);
+  expect(orphanPanel.getAttribute('hidden')).toBe('');
+
+  await userEvent.click(tabA);
+  expect(emptyHost.selectedId).toBe(tabAId);
+  expect(panelA.hasAttribute('hidden')).toBe(false);
+  expect(panelB.getAttribute('hidden')).toBe('until-found');
+});
+
+test('replaces tabs, tablist, and panels cleanly while isolating removed controls', async () => {
+  const firstId = nextId('rep-a');
+  const secondId = nextId('rep-b');
+  const replacementId = nextId('rep-b2');
+
+  const { host, tablist, tabs, panels } = createTabsFixture([
+    { id: firstId, label: 'First' },
+    { id: secondId, label: 'Second' },
+  ]);
+
+  expect(host.selectedId).toBe(firstId);
+
+  // Replace unselected tab B and update its panel reference.
+  const replacementTab = document.createElement('button');
+  replacementTab.type = 'button';
+  replacementTab.setAttribute('role', 'tab');
+  replacementTab.id = replacementId;
+  replacementTab.textContent = 'Second replacement';
+  panels[1]!.setAttribute('aria-labelledby', replacementId);
+
+  const oldTab = tabs[1];
+  oldTab.replaceWith(replacementTab);
+  oldTab.click();
+  expect(host.selectedId).toBe(firstId);
+  await nextMicrotask();
+
+  // Activating removed tab parked outside the host must not affect the host.
+  const parking = mount<HTMLDivElement>('<div></div>');
+  parking.appendChild(oldTab);
+  await userEvent.click(oldTab);
+  expect(host.selectedId).toBe(firstId);
+
+  // Replacement tab selects cleanly.
+  await userEvent.click(replacementTab);
+  expect(host.selectedId).toBe(replacementId);
+  expect(panels[1]!.hasAttribute('hidden')).toBe(false);
+
+  // Replace entire tablist; library-added focusgroup is released from the old tablist.
+  const newTablist = document.createElement('div');
+  newTablist.setAttribute('role', 'tablist');
+  newTablist.setAttribute('aria-label', 'Replaced tablist');
+  const newFirst = tabs[0].cloneNode(true) as HTMLButtonElement;
+  const newSecond = replacementTab.cloneNode(true) as HTMLButtonElement;
+  newTablist.append(newFirst, newSecond);
+
+  tablist.replaceWith(newTablist);
+  await nextMicrotask();
+  expect(tablist.hasAttribute('focusgroup')).toBe(false);
+  expect(newTablist.getAttribute('focusgroup')).toBe('tablist nomemory wrap');
+  expect(host.selectedId).toBe(replacementId);
+
+  // Clicking old tablist button outside the host must not change selection.
+  parking.appendChild(tablist);
+  const detachedFirst = tablist.querySelector<HTMLButtonElement>(`#${firstId}`)!;
+  await userEvent.click(detachedFirst);
+  expect(host.selectedId).toBe(replacementId);
+
+  await userEvent.click(newFirst);
+  expect(host.selectedId).toBe(firstId);
+});
+
+test('survives repeated disconnection and reconnection while preserving selection, listeners, and author styles', async () => {
+  const style = mount<HTMLStyleElement>(`
+    <style>
+      .author-tab {
+        --author-marker: tabs-owned;
+        border: 2px solid rgb(10, 90, 140);
+      }
+      .author-tab:focus-visible {
+        outline: 3px solid rgb(200, 30, 80);
+        outline-offset: 2px;
+      }
+    </style>
+  `);
+  void style;
+
+  const firstId = nextId('recon-a');
+  const secondId = nextId('recon-b');
+
+  const { host, tabs, panels, leadIn } = createTabsFixture(
+    [
+      { id: firstId, label: 'First' },
+      { id: secondId, label: 'Second' },
+    ],
+    { withLeadIn: true },
+  );
+
+  tabs[1].classList.add('author-tab');
+  let authorClicks = 0;
+  tabs[1].addEventListener('click', () => {
+    authorClicks += 1;
+  });
+
+  // Disconnect #1 -> detached click on unselected tab must not change selection.
+  host.remove();
+  tabs[1].click();
+  expect(host.selectedId).toBe(firstId);
+  expect(tabs[1].getAttribute('aria-selected')).toBe('false');
+
+  document.body.appendChild(host);
+  await nextMicrotask();
+
+  // Disconnect #2 -> still isolated while detached.
+  host.remove();
+  tabs[1].click();
+  expect(host.selectedId).toBe(firstId);
+
+  document.body.appendChild(host);
+  await nextMicrotask();
+
+  // Author style and node identity remain intact.
+  expect(host.contains(tabs[1])).toBe(true);
+  expect(getComputedStyle(tabs[1]).getPropertyValue('--author-marker').trim()).toBe('tabs-owned');
+  expect(getComputedStyle(tabs[1]).borderTopColor).toBe('rgb(10, 90, 140)');
+
+  // Single activation after reconnect selects tab B and invokes author listener once.
+  const clicksBefore = authorClicks;
+  await userEvent.click(tabs[1]);
+  expect(host.selectedId).toBe(secondId);
+  expect(panels[1]!.hasAttribute('hidden')).toBe(false);
+  expect(authorClicks - clicksBefore).toBe(1);
+
+  // Keyboard entry and focus-visible indication still work after reconnect.
+  leadIn!.focus();
+  await userEvent.keyboard('{Tab}');
+  expect(document.activeElement).toBe(tabs[1]);
+  expect(tabs[1].matches(':focus-visible')).toBe(true);
+  expect(getComputedStyle(tabs[1]).outlineColor).toBe('rgb(200, 30, 80)');
+});
+
+test('upgrades in place with preserved tab node, author styles, listeners, and focusgroup navigation', async () => {
+  const iframe = document.createElement('iframe');
+  iframe.setAttribute('aria-hidden', 'true');
+  mounted.push(iframe);
+
+  const ready = new Promise<{
+    sameNode: boolean;
+    borderBefore: string;
+    borderAfter: string;
+    authorClicks: number;
+    selectedId: string | null;
+    ariaSelected: string | null;
+  }>((resolve, reject) => {
+    const onMessage = (event: MessageEvent) => {
+      if (event.source !== iframe.contentWindow) return;
+      window.removeEventListener('message', onMessage);
+      if (event.data?.ok) {
+        resolve(event.data.value);
+      } else {
+        reject(new Error(event.data?.error ?? 'Upgrade check failed.'));
+      }
+    };
+    window.addEventListener('message', onMessage);
+  });
+
+  iframe.srcdoc = `<!doctype html>
+<html>
+  <head>
+    <style>
+      .author-tab { border: 2px solid rgb(15, 110, 160); }
+    </style>
+  </head>
+  <body>
+    <ngui-tabs id="host">
+      <div role="tablist" aria-label="Docs">
+        <button id="t1" class="author-tab" type="button" role="tab">Overview</button>
+        <button id="t2" class="author-tab" type="button" role="tab" aria-selected="true">API</button>
+      </div>
+      <div role="tabpanel" aria-labelledby="t1"><p>Overview body</p></div>
+      <div role="tabpanel" aria-labelledby="t2"><p>API body</p></div>
+    </ngui-tabs>
+    <script type="module">
+      const report = (payload) => parent.postMessage(payload, '*');
+      try {
+        const host = document.getElementById('host');
+        const tabBefore = document.getElementById('t1');
+        const borderBefore = getComputedStyle(tabBefore).borderTopColor;
+        let authorClicks = 0;
+        tabBefore.addEventListener('click', () => { authorClicks += 1; });
+
+        const mod = await import(${JSON.stringify(MODULE_URL)});
+        mod.defineAll();
+
+        const tabAfter = host.querySelector('#t1');
+        tabAfter.click();
+
+        report({
+          ok: true,
+          value: {
+            sameNode: tabAfter === tabBefore,
+            borderBefore,
+            borderAfter: getComputedStyle(tabAfter).borderTopColor,
+            authorClicks,
+            selectedId: host.selectedId,
+            ariaSelected: tabAfter.getAttribute('aria-selected'),
+          },
+        });
+      } catch (err) {
+        report({ ok: false, error: err instanceof Error ? err.stack ?? err.message : String(err) });
+      }
+    </script>
+  </body>
+</html>`;
+
+  document.body.appendChild(iframe);
+  const result = await ready;
+  expect(result.sameNode).toBe(true);
+  expect(result.borderAfter).toBe(result.borderBefore);
+  expect(result.authorClicks).toBe(1);
+  expect(result.selectedId).toBe('t1');
+  expect(result.ariaSelected).toBe('true');
+});

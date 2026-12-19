@@ -34,7 +34,7 @@
 
 ## 7. Tabs
 
-- [ ] 7.1 Implement `ngui-tabs` selection and native focus navigation. Test initial selection, `selectedId`, click, arrow wrapping, disabled options, Tab and Shift+Tab, replacement, removal, empty state and reconnection.
+- [x] 7.1 Implement `ngui-tabs` selection and native focus navigation. Test initial selection, `selectedId`, click, arrow wrapping, disabled options, Tab and Shift+Tab, replacement, removal, empty state and reconnection.
 - [ ] 7.2 Wire `beforematch` to selection and add a Storybook example with labeled panels and searchable hidden content. Verify a real Find in Page match reveals one panel and changes keyboard entry; record the result.
 
 ## 8. Accordion
