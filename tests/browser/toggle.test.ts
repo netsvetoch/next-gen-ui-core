@@ -2,6 +2,9 @@ import { afterEach, beforeAll, expect, test } from 'vitest';
 import { userEvent } from 'vitest/browser';
 
 import { defineAll, NguiToggleElement } from '../../src/index.js';
+import { registerLifecycleTests } from './lifecycle.ts';
+
+const MODULE_URL = new URL('../../src/index.js', import.meta.url).href;
 
 const mounted: Element[] = [];
 
@@ -351,4 +354,152 @@ test('cleans up listeners on disconnect and ignores synchronously removed button
   button.click();
   expect(host.pressed).toBe(true);
   expect(changeCount).toBe(1);
+});
+
+test('preserves button node, author styles, listener, and focus indication across upgrade', async () => {
+  const iframe = document.createElement('iframe');
+  iframe.setAttribute('aria-hidden', 'true');
+  mounted.push(iframe);
+
+  const ready = new Promise<{
+    sameNode: boolean;
+    borderBefore: string;
+    borderAfter: string;
+    markerAfter: string;
+    focusVisible: boolean;
+    outlineWidth: string;
+    outlineStyle: string;
+    authorClicks: number;
+    changeCount: number;
+    pressedAfter: boolean;
+    ariaPressedAfter: string | null;
+  }>((resolve, reject) => {
+    const onMessage = (event: MessageEvent) => {
+      if (event.source !== iframe.contentWindow) return;
+      window.removeEventListener('message', onMessage);
+      if (event.data?.ok) {
+        resolve(event.data.value);
+      } else {
+        reject(new Error(event.data?.error ?? 'Upgrade preservation check failed.'));
+      }
+    };
+    window.addEventListener('message', onMessage);
+  });
+
+  iframe.srcdoc = `<!doctype html>
+<html>
+  <head>
+    <style>
+      .author-btn {
+        --author-marker: preserved;
+        border: 2px solid rgb(15, 110, 160);
+      }
+      .author-btn:focus-visible {
+        outline: 3px solid rgb(200, 30, 80);
+      }
+    </style>
+  </head>
+  <body>
+    <button id="lead" type="button">Lead</button>
+    <ngui-toggle id="host"><button id="btn" class="author-btn" type="button">Mute</button></ngui-toggle>
+    <script type="module">
+      const report = (payload) => parent.postMessage(payload, '*');
+      try {
+        const host = document.getElementById('host');
+        const btnBefore = document.getElementById('btn');
+        const borderBefore = getComputedStyle(btnBefore).borderTopColor;
+        let authorClicks = 0;
+        let changeCount = 0;
+        btnBefore.addEventListener('click', () => { authorClicks += 1; });
+        host.addEventListener('change', () => { changeCount += 1; });
+
+        const mod = await import(${JSON.stringify(MODULE_URL)});
+        mod.defineAll();
+
+        const btnAfter = host.querySelector('button');
+        const styleAfter = getComputedStyle(btnAfter);
+        btnAfter.click();
+
+        report({
+          ok: true,
+          value: {
+            sameNode: btnAfter === btnBefore,
+            borderBefore,
+            borderAfter: styleAfter.borderTopColor,
+            markerAfter: styleAfter.getPropertyValue('--author-marker').trim(),
+            authorClicks,
+            changeCount,
+            pressedAfter: host.pressed,
+            ariaPressedAfter: btnAfter.getAttribute('aria-pressed'),
+            focusVisible: false,
+            outlineWidth: '',
+            outlineStyle: '',
+          },
+        });
+      } catch (err) {
+        report({ ok: false, error: err instanceof Error ? err.stack ?? err.message : String(err) });
+      }
+    </script>
+  </body>
+</html>`;
+
+  document.body.appendChild(iframe);
+  const result = await ready;
+  expect(result.sameNode).toBe(true);
+  expect(result.borderAfter).toBe(result.borderBefore);
+  expect(result.markerAfter).toBe('preserved');
+  expect(result.authorClicks).toBe(1);
+  expect(result.changeCount).toBe(1);
+  expect(result.pressedAfter).toBe(true);
+  expect(result.ariaPressedAfter).toBe('true');
+
+  // Verify keyboard focus indication inside the upgraded document with real Tab input.
+  const win = iframe.contentWindow;
+  const doc = iframe.contentDocument;
+  if (!win || !doc) {
+    throw new Error('Expected accessible iframe document.');
+  }
+  const lead = doc.getElementById('lead') as HTMLButtonElement;
+  const btn = doc.getElementById('btn') as HTMLButtonElement;
+  win.focus();
+  lead.focus();
+  await userEvent.keyboard('{Tab}');
+  expect(doc.activeElement).toBe(btn);
+  expect(btn.matches(':focus-visible')).toBe(true);
+  const focusStyle = win.getComputedStyle(btn);
+  expect(focusStyle.outlineStyle).toBe('solid');
+  expect(focusStyle.outlineWidth).toBe('3px');
+  expect(focusStyle.outlineColor).toBe('rgb(200, 30, 80)');
+});
+
+registerLifecycleTests<NguiToggleElement, HTMLButtonElement>({
+  name: 'ngui-toggle',
+  actionEvent: 'change',
+  createHost() {
+    return document.createElement('ngui-toggle') as NguiToggleElement;
+  },
+  createMarkup() {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = 'Mute';
+    return { nodes: [button], control: button };
+  },
+  createReplacement() {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = 'Mute (replacement)';
+    return button;
+  },
+  async activate(control) {
+    await userEvent.click(control);
+  },
+  readState(host) {
+    const button = host.querySelector('button[type="button"]');
+    return {
+      pressed: host.pressed,
+      hasPressedAttr: host.hasAttribute('pressed'),
+      statePressed: host.matches(':state(pressed)'),
+      ariaPressed: button?.getAttribute('aria-pressed') ?? null,
+    };
+  },
 });
