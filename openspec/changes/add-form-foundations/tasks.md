@@ -28,7 +28,7 @@
 
 ## 6. Radio group
 
-- [ ] 6.1 Implement `ngui-radio-group` in `src/radio-group.js`: `internals.role` and `ariaReadOnly`, owned names released on removal, live `value` with a silent setter, `disabled`, and read-only canceled clicks with scripted arrow focus movement. Add `tests/browser/radio-group.test.ts` for every scenario plus mixed author names, nested groups and lifecycle cases. Verify that the file passes.
+- [x] 6.1 Implement `ngui-radio-group` in `src/radio-group.js`: `internals.role` and `ariaReadOnly`, owned names released on removal, live `value` with a silent setter, `disabled`, and read-only canceled clicks with scripted arrow focus movement. Add `tests/browser/radio-group.test.ts` for every scenario plus mixed author names, nested groups and lifecycle cases. Verify that the file passes.
 - [ ] 6.2 Add a Storybook story with a labeled group, a required group inside a form and a read-only example. Verify that `pnpm build-storybook` succeeds and that arrow keys and the single tab stop work in the story.
 
 ## 7. Toggle group
