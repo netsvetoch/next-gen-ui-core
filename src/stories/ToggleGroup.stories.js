@@ -240,7 +240,7 @@ export default {
           '**Markup contract:**',
           '- Wrap direct `<ngui-toggle value="…">` children in `<ngui-toggle-group>`. Give the group an accessible name with `aria-label` or `aria-labelledby`. The host exposes the `group` role through `ElementInternals` unless the author provides another `role`.',
           '- Read `value` to get the pressed items’ values in document order. Set `value` from script to press exactly the listed items without dispatching events.',
-          '- Without `multiple`, pressing an item unpresses the others and pressing the pressed item leaves none pressed. With `multiple`, items toggle independently.',
+          '- Without `multiple`, pressing an item unpresses the others and pressing the pressed item leaves none pressed; if a script sets another item’s `pressed` state directly, the most recently pressed item wins. With `multiple`, items toggle independently.',
           '- Use `orientation="vertical"` for a column; the default is horizontal. Arrow keys move focus along that axis without changing pressed state and wrap at the ends unless `noloop` is present.',
           '- Add the boolean `disabled` attribute to disable every direct item while restoring each item’s authored disabled state when removed.',
           '- Pressed state is reflected by `ngui-toggle:state(pressed)` and `aria-pressed` on the inner button. Style the pressed and focus-visible states in author CSS without relying on color alone; the indicator shown here adds bold text as well.',

@@ -281,6 +281,45 @@ test('keeps one pressed item in single mode and observes settled state in captur
   expect(changeCount).toBe(1);
 });
 
+test('keeps the most recently pressed item when a script presses another item in single mode', async () => {
+  const group = mount<NguiToggleGroupElement>(`
+    <ngui-toggle-group aria-label="Recent script selection">
+      <ngui-toggle value="a"><button type="button">A</button></ngui-toggle>
+      <ngui-toggle value="b"><button type="button">B</button></ngui-toggle>
+      <ngui-toggle value="c"><button type="button">C</button></ngui-toggle>
+    </ngui-toggle-group>
+  `);
+  const items = getItems(group);
+  const buttons = getButtons(group);
+  let changeCount = 0;
+  group.addEventListener('change', () => {
+    changeCount += 1;
+  });
+
+  await userEvent.click(buttons[0]!);
+  expect(group.value).toEqual(['a']);
+  expect(changeCount).toBe(1);
+
+  items[2]!.pressed = true;
+  await nextMicrotask();
+  expect(items.map((item) => item.pressed)).toEqual([false, false, true]);
+  expect(group.value).toEqual(['c']);
+  expect(changeCount).toBe(1);
+
+  items[1]!.pressed = true;
+  await nextMicrotask();
+  expect(items.map((item) => item.pressed)).toEqual([false, true, false]);
+  expect(group.value).toEqual(['b']);
+  expect(changeCount).toBe(1);
+
+  items[0]!.pressed = true;
+  items[2]!.pressed = true;
+  await nextMicrotask();
+  expect(items.map((item) => item.pressed)).toEqual([false, false, true]);
+  expect(group.value).toEqual(['c']);
+  expect(changeCount).toBe(1);
+});
+
 test('set value in single mode presses only one matching item silently', () => {
   const group = mount<NguiToggleGroupElement>(`
     <ngui-toggle-group aria-label="Density">

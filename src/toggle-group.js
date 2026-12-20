@@ -147,14 +147,31 @@ export class NguiToggleGroupElement extends HTMLElement {
     )
 
     const observer = new MutationObserver((records) => {
+      /** @type {NguiToggleElement | null} */
+      let latestPressed = null
+      for (const record of records) {
+        if (
+          record.type === 'attributes' &&
+          record.attributeName === 'pressed' &&
+          record.oldValue === null &&
+          record.target instanceof NguiToggleElement &&
+          record.target.hasAttribute('pressed')
+        ) {
+          latestPressed = record.target
+        }
+      }
       if (records.some((record) => record.type === 'childList')) observeChildren()
-      if (this.#connected) this.#reconcile()
+      if (this.#connected) this.#reconcile(latestPressed)
     })
     const observeChildren = () => {
       observer.disconnect()
       observer.observe(this, { childList: true })
       for (const child of this.children) {
-        observer.observe(child, { attributes: true, attributeFilter: ['value', 'pressed'] })
+        observer.observe(child, {
+          attributes: true,
+          attributeOldValue: true,
+          attributeFilter: ['value', 'pressed'],
+        })
       }
     }
     observeChildren()
@@ -225,7 +242,8 @@ export class NguiToggleGroupElement extends HTMLElement {
     this.#attributes.set(this, 'focusgroup', `toolbar ${axis}${wrap}`)
   }
 
-  #reconcile() {
+  /** @param {NguiToggleElement | null} [latestPressed] */
+  #reconcile(latestPressed = null) {
     const items = this.#findItems()
     const nextItems = new Set(items)
     for (const previous of this.#managedItems) {
@@ -245,13 +263,12 @@ export class NguiToggleGroupElement extends HTMLElement {
     }
 
     if (!this.multiple) {
-      let kept = false
-      for (const item of items) {
-        if (!item.pressed) continue
-        if (kept) {
-          item.pressed = false
-        } else {
-          kept = true
+      const pressed = items.filter((item) => item.pressed)
+      if (pressed.length > 1) {
+        const keep =
+          latestPressed && pressed.includes(latestPressed) ? latestPressed : pressed[0]
+        for (const item of pressed) {
+          if (item !== keep) item.pressed = false
         }
       }
     }

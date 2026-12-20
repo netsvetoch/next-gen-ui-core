@@ -33,7 +33,7 @@
 
 ## 7. Toggle group
 
-- [x] 7.1 Implement `ngui-toggle-group` in `src/toggle-group.js`: item detection from direct `ngui-toggle[value]` children, live `value` with a silent setter, single and `multiple` modes keeping the first pressed item, capture-phase unpressing, the managed `focusgroup` attribute from `orientation` and `noloop`, the group role and `disabled` propagation. Add `tests/browser/toggle-group.test.ts` for every scenario plus lifecycle cases. Confirm `tests/browser/toggle.test.ts` still passes unchanged. Verify that both files pass.
+- [x] 7.1 Implement `ngui-toggle-group` in `src/toggle-group.js`: item detection from direct `ngui-toggle[value]` children, live `value` with a silent setter, single and `multiple` modes keeping the most recently pressed item for script writes and the first in document order on upgrade or when `multiple` is removed, capture-phase unpressing, the managed `focusgroup` attribute from `orientation` and `noloop`, the group role and `disabled` propagation. Add `tests/browser/toggle-group.test.ts` for every scenario plus lifecycle cases. Confirm `tests/browser/toggle.test.ts` still passes unchanged. Verify that both files pass.
 - [x] 7.2 Add horizontal single-selection and vertical `multiple` Storybook stories. Verify that `pnpm build-storybook` succeeds and that arrow navigation, wrapping and `noloop` behave as specified.
 
 ## 8. Integration and release checks

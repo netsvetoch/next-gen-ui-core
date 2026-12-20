@@ -18,11 +18,15 @@ Coordinate a row or column of toggle buttons as one group with single or multipl
 - **THEN** both items become pressed, the others unpressed, and no `change` event fires
 
 ### Requirement: Single and multiple selection
-Without `multiple`, at most one item SHALL be pressed: pressing an item SHALL unpress the others, and activating the pressed item SHALL leave none pressed. With `multiple`, items SHALL toggle independently. When `multiple` is removed or the group upgrades with several pressed items, only the first in document order SHALL stay pressed.
+Without `multiple`, at most one item SHALL be pressed: pressing an item SHALL unpress the others, and activating the pressed item SHALL leave none pressed. With `multiple`, items SHALL toggle independently. When `multiple` is removed or the group upgrades with several pressed items, only the first in document order SHALL stay pressed. When a script presses an item while another item is pressed in single-selection mode, the most recently pressed item SHALL stay pressed and the others SHALL become unpressed without dispatching events.
 
 #### Scenario: Switch the pressed item
 - **WHEN** a user activates a different item in a single-selection group
 - **THEN** the previously pressed item becomes unpressed without its own `change` event and the new item is the only pressed one
+
+#### Scenario: Script presses another item in single mode
+- **WHEN** a single-selection group has one pressed item and a script sets another item's `pressed` property or attribute to true
+- **THEN** the newly pressed item stays pressed, the previous item becomes unpressed, and no `change` event fires
 
 #### Scenario: Leave multiple mode
 - **WHEN** an author removes `multiple` from a group with three pressed items

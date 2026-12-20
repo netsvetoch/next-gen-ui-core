@@ -56,7 +56,7 @@ Group reactions to user changes run in a **capture-phase** `change` listener on 
 
 - **Checkbox group, parent toggled.** Every enabled member is set to the parent's new checked state. Native toggling of the parent always gives the right target: from mixed or unchecked it becomes checked, and from checked it becomes unchecked.
 - **Checkbox group, member toggled.** The parent's `checked` and `indeterminate` state is recomputed from enabled members.
-- **Toggle group, single mode.** Other items are unpressed through their silent `pressed` setter.
+- **Toggle group, single mode.** Other items are unpressed through their silent `pressed` setter. When a script presses an item directly, the mutation observer identifies the most recent `pressed` addition and keeps that item; markup upgrades and removing `multiple` keep the first pressed item in document order.
 
 Because capture runs before target and bubble listeners, listeners on the group or the item read settled state. Only author capture listeners on outer ancestors run before the reconciliation. This is documented.
 
