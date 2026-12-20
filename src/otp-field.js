@@ -63,6 +63,12 @@ export class NguiOtpFieldElement extends HTMLElement {
   /** The value before the current composition, which `#last` moves past. */
   #beforeComposition = ''
 
+  /**
+   * The selection the current composition replaces.
+   * @type {[number | null, number | null]}
+   */
+  #selectionBeforeComposition = [null, null]
+
   /** Set while the host edits the input: whether its `input` event is heard. */
   #editing = /** @type {'report' | 'swallow' | null} */ (null)
 
@@ -85,9 +91,12 @@ export class NguiOtpFieldElement extends HTMLElement {
       this.addEventListener(
         type,
         (event) => {
-          if (event.target !== this.#ownedInput()) return
+          const input = this.#ownedInput()
+          if (!input || event.target !== input) return
           this.#remember()
-          if (type === 'compositionstart') this.#beforeComposition = this.#last
+          if (type !== 'compositionstart') return
+          this.#beforeComposition = this.#last
+          this.#selectionBeforeComposition = [input.selectionStart, input.selectionEnd]
         },
         { capture: true, signal }
       )
@@ -359,12 +368,16 @@ export class NguiOtpFieldElement extends HTMLElement {
     const before = this.#beforeComposition
 
     if (raw !== next) {
+      const { data } = /** @type {CompositionEvent} */ (event)
+      // Nothing composed survives, so what it replaced comes back, still selected.
+      const rejected = next === '' || (data !== '' && this.#filter(data, Infinity) === '')
+      const value = rejected ? before : next
       const caret = this.#filter(raw.slice(0, input.selectionEnd ?? raw.length)).length
-      const value = next === '' ? before : next
+      const [start, end] = rejected ? this.#selectionBeforeComposition : [caret, caret]
       input.select()
       // Listeners need no event for a value they have already heard.
       this.#edit(input, value === this.#last ? 'swallow' : 'report', value)
-      input.setSelectionRange(caret, caret)
+      input.setSelectionRange(start, end)
       this.#sync()
     }
     if (before.length !== this.#length) this.#announce()

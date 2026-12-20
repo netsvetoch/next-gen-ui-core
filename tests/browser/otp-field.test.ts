@@ -322,6 +322,38 @@ test.each([
   expect(ime.events.at(-1)).toBe('input:12@2');
 });
 
+test.each([
+  ['one character', '123', 1, 2],
+  ['the whole value', '123', 0, 3],
+  ['part of an incomplete value', '12', 0, 1],
+])('keeps %s selected when composition over it is rejected', async (_, value, start, end) => {
+  const { input, events, compose, commit, announced } = await mountComposing();
+  input.value = value;
+  input.blur();
+  input.focus();
+  input.setSelectionRange(start, end);
+  await compose('a');
+  await commit('a');
+  await nextTask();
+
+  expect(input.value).toBe(value);
+  expect([input.selectionStart, input.selectionEnd]).toEqual([start, end]);
+  expect(events.filter((event) => event.startsWith('input:'))).toEqual([]);
+  expect(announced()).toEqual([]);
+});
+
+test('restores the selected character when an accepted composition ends rejected', async () => {
+  const { input, events, compose, commit } = await mountComposing();
+  input.setSelectionRange(1, 2);
+  await compose('3');
+  await commit('a');
+  await nextTask();
+
+  expect(input.value).toBe('12');
+  expect([input.selectionStart, input.selectionEnd]).toEqual([1, 2]);
+  expect(events.at(-1)).toMatch(/^input:12@/);
+});
+
 test('filters an autofill-style value write and completes once', async () => {
   const { form, host, input } = mount('length="6" auto-submit');
   const events = record(form);
