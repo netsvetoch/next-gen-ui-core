@@ -48,7 +48,7 @@ async function getTestFrameId(session: CDPSessionLike): Promise<string | undefin
   );
 }
 
-async function getAxNodeByName(name: string): Promise<AXNodeLike | undefined> {
+export async function getAxNodeByName(name: string): Promise<AXNodeLike | undefined> {
   const session = cdp() as unknown as CDPSessionLike;
   await session.send('Accessibility.enable');
   const frameId = await getTestFrameId(session);
@@ -63,7 +63,7 @@ async function getAxNodeByName(name: string): Promise<AXNodeLike | undefined> {
   return undefined;
 }
 
-function axProperty(node: AXNodeLike | undefined, name: string): unknown {
+export function axProperty(node: AXNodeLike | undefined, name: string): unknown {
   return node?.properties?.find((property) => property.name === name)?.value?.value;
 }
 

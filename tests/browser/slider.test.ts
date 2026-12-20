@@ -2,6 +2,8 @@ import { afterEach, beforeAll, expect, test } from 'vitest';
 import { userEvent } from 'vitest/browser';
 
 import { defineAll, type NguiSliderElement } from '../../src/index.js';
+import { axProperty, getAxNodeByName } from './capability-probes.ts';
+import { registerLifecycleTests } from './lifecycle.ts';
 
 const mounted: Element[] = [];
 
@@ -344,3 +346,270 @@ test('centers a thumb without a default on the host range', () => {
   const root = mount('<ngui-slider max="200"><input type="range" aria-label="Level"></ngui-slider>');
   expect(root.value).toBe(100);
 });
+
+const USD: Intl.NumberFormatOptions = { style: 'currency', currency: 'USD' };
+
+/** A two-thumb slider whose outputs name both thumbs and each one. */
+function priced(hostAttributes = 'lang="en-US"'): string {
+  return `<ngui-slider ${hostAttributes} style="display: block">
+    <input type="range" id="low" name="low" value="20" aria-label="Minimum price">
+    <input type="range" id="high" name="high" value="80" aria-label="Maximum price">
+    <output for="low high">author</output>
+    <output for="low"></output>
+    <output for="high"></output>
+  </ngui-slider>`;
+}
+
+function outputs(root: ParentNode): string[] {
+  return Array.from(root.querySelectorAll('output'), (output) => output.value);
+}
+
+function positions(root: HTMLElement): string[] {
+  return ['--ngui-slider-start', '--ngui-slider-end'].map((name) => root.style.getPropertyValue(name));
+}
+
+function valueTexts(root: ParentNode): Array<string | null> {
+  return thumbs(root).map((thumb) => thumb.getAttribute('aria-valuetext'));
+}
+
+test('shows a formatted price range in outputs, value text and positions', () => {
+  const root = mount(priced());
+  expect(outputs(root)).toEqual(['20\u201380', '20', '80']);
+  expect(valueTexts(root)).toEqual([null, null]);
+
+  root.formatOptions = USD;
+
+  expect(outputs(root)).toEqual(['$20.00\u2013$80.00', '$20.00', '$80.00']);
+  expect(valueTexts(root)).toEqual(['$20.00', '$80.00']);
+  expect(positions(root)).toEqual(['20', '80']);
+});
+
+test('releases value text when formatOptions is cleared, restoring the author value', () => {
+  const root = mount(slider(['20 aria-valuetext=low', '60']));
+  root.formatOptions = { style: 'percent' };
+  expect(valueTexts(root)).toEqual(['2,000%', '6,000%']);
+
+  root.formatOptions = undefined;
+  expect(valueTexts(root)).toEqual(['low', null]);
+});
+
+test('rejects unusable formatOptions and keeps the previous ones', () => {
+  const root = mount(priced());
+  root.formatOptions = USD;
+
+  expect(() => (root.formatOptions = { style: 'currency' })).toThrow(TypeError);
+  expect(root.formatOptions).toBe(USD);
+});
+
+test('formats with the nearest lang and survives a malformed one', () => {
+  const wrapper = mount<HTMLDivElement>(`<div lang="de-DE">${priced('')}</div>`);
+  const root = wrapper.querySelector<NguiSliderElement>('ngui-slider')!;
+  root.formatOptions = { minimumFractionDigits: 1 };
+  expect(outputs(root)[1]).toBe('20,0');
+
+  root.lang = 'en-US';
+  expect(outputs(root)[1]).toBe('20.0');
+  root.lang = 'en_US';
+  expect(outputs(root)[1]).toMatch(/^20.0$/);
+});
+
+test('updates outputs, value text and positions before listeners read them', async () => {
+  const root = mount(priced());
+  root.formatOptions = USD;
+  const [first] = thumbs(root);
+  const seen: unknown[] = [];
+  first.addEventListener('input', () => {
+    seen.push([outputs(root)[0], valueTexts(root)[0], positions(root)[0]]);
+  });
+
+  await keys(first, '{ArrowRight}');
+
+  expect(seen).toEqual([['$21.00\u2013$80.00', '$21.00', '21']]);
+});
+
+test('follows script writes, markup changes and output targets', async () => {
+  const root = mount(priced());
+  const [first, second] = thumbs(root);
+
+  root.value = [30, 40];
+  expect(outputs(root)).toEqual(['30\u201340', '30', '40']);
+  expect(positions(root)).toEqual(['30', '40']);
+
+  root.setAttribute('max', '200');
+  await nextTask();
+  expect(positions(root)).toEqual(['15', '20']);
+
+  second.id = 'top';
+  root.querySelector('output')!.htmlFor.value = 'top';
+  await nextTask();
+  expect(outputs(root)[0]).toBe('40');
+
+  first.remove();
+  await nextTask();
+  expect(positions(root)).toEqual(['0', '20']);
+});
+
+test('leaves outputs that name anything but one or two thumbs alone', () => {
+  const root = mount(`<ngui-slider>
+    <input type="range" id="a" aria-label="A"><input type="range" id="b" aria-label="B">
+    <input type="range" id="c" aria-label="C">
+    <output>none</output><output for="elsewhere">other</output>
+    <output for="a elsewhere">mixed</output><output for="a b c">three</output>
+  </ngui-slider>`);
+
+  expect(outputs(root)).toEqual(['none', 'other', 'mixed', 'three']);
+});
+
+test('covers a single-thumb fill from the start of the range', () => {
+  const root = mount(slider([50], 'max="200"'));
+  expect(positions(root)).toEqual(['0', '25']);
+});
+
+test('removes positions on disconnect and restores them on reconnect', () => {
+  const root = mount(priced());
+  root.formatOptions = USD;
+  root.remove();
+  expect(positions(root)).toEqual(['', '']);
+  expect(valueTexts(root)).toEqual([null, null]);
+
+  document.body.append(root);
+  expect(positions(root)).toEqual(['20', '80']);
+  expect(valueTexts(root)).toEqual(['$20.00', '$80.00']);
+});
+
+test('replays formatOptions written before upgrade', () => {
+  const template = document.createElement('template');
+  template.innerHTML = priced();
+  const root = template.content.firstElementChild as NguiSliderElement;
+  root.formatOptions = USD;
+  document.body.append(root);
+  mounted.push(root);
+
+  expect(outputs(root)[1]).toBe('$20.00');
+});
+
+test('resyncs outputs and positions after a form reset', async () => {
+  const form = mount<HTMLFormElement>(`<form>${priced()}<button type="reset">Reset</button></form>`);
+  const root = form.querySelector<NguiSliderElement>('ngui-slider')!;
+  root.value = [60, 90];
+
+  await userEvent.click(form.querySelector('button')!);
+  await nextTask();
+
+  expect(outputs(root)).toEqual(['20\u201380', '20', '80']);
+  expect(positions(root)).toEqual(['20', '80']);
+});
+
+test('matches :state(dragging) from a thumb press until release', async () => {
+  const root = mount(slider([20]));
+  const [thumb] = thumbs(root);
+
+  await press(thumb, 20);
+  expect(root.matches(':state(dragging)')).toBe(true);
+  await moveTo(thumb, 70);
+  expect(root.matches(':state(dragging)')).toBe(true);
+  expect(positions(root)).toEqual(['0', '70']);
+  await release();
+
+  expect(root.matches(':state(dragging)')).toBe(false);
+});
+
+test('stops dragging on cancel, disable, thumb removal and disconnect', async () => {
+  const root = mount(slider([20, 60]));
+  const [first] = thumbs(root);
+  const dragging = () => root.matches(':state(dragging)');
+  const down = () =>
+    first.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 7, bubbles: true }));
+
+  down();
+  document.dispatchEvent(new PointerEvent('pointerup', { pointerId: 8 }));
+  expect(dragging()).toBe(true);
+  document.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 7 }));
+  expect(dragging()).toBe(false);
+
+  down();
+  root.disabled = true;
+  expect(dragging()).toBe(false);
+  down();
+  expect(dragging()).toBe(false);
+  root.disabled = false;
+
+  down();
+  root.remove();
+  expect(dragging()).toBe(false);
+  document.body.append(root);
+
+  down();
+  first.remove();
+  await nextTask();
+  expect(dragging()).toBe(false);
+});
+
+test('ignores presses outside thumbs and with other buttons', () => {
+  const root = mount(priced());
+  const [first] = thumbs(root);
+
+  root.querySelector('output')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+  first.dispatchEvent(new PointerEvent('pointerdown', { button: 2, bubbles: true }));
+
+  expect(root.matches(':state(dragging)')).toBe(false);
+});
+
+test('keeps native vertical keyboard and orientation behavior', async () => {
+  const root = mount(`<ngui-slider large-step="10">
+    <input type="range" value="50" aria-label="Vertical volume"
+      style="writing-mode: vertical-lr; direction: rtl">
+  </ngui-slider>`);
+  const [thumb] = thumbs(root);
+
+  await keys(thumb, '{ArrowUp}');
+  expect(root.value).toBe(51);
+  await userEvent.keyboard('{ArrowDown}{ArrowDown}');
+  expect(root.value).toBe(49);
+  await userEvent.keyboard('{Shift>}{ArrowUp}{/Shift}');
+  expect(root.value).toBe(59);
+  expect(positions(root)).toEqual(['0', '59']);
+
+  const node = await getAxNodeByName('Vertical volume');
+  expect(node?.role?.value).toBe('slider');
+  expect(axProperty(node, 'orientation')).toBe('vertical');
+});
+
+registerLifecycleTests<NguiSliderElement, HTMLInputElement>({
+  name: 'ngui-slider',
+  actionEvent: 'input',
+  releasedControlAttributes: ['min', 'max', 'step', 'disabled', 'aria-valuetext'],
+  createHost() {
+    const host = document.createElement('ngui-slider') as NguiSliderElement;
+    host.setAttribute('max', '200');
+    host.formatOptions = USD;
+    return host;
+  },
+  createMarkup() {
+    const input = createThumb();
+    const output = document.createElement('output');
+    output.htmlFor.value = input.id;
+    return { nodes: [input, output], control: input };
+  },
+  createReplacement({ control }) {
+    const input = createThumb();
+    input.id = control.id;
+    return input;
+  },
+  async activate(control) {
+    // The center of the track, halfway along the host's range.
+    await userEvent.click(control);
+  },
+  readState(host) {
+    return { value: host.value, outputs: outputs(host), positions: positions(host) };
+  },
+});
+
+function createThumb(): HTMLInputElement {
+  const input = document.createElement('input');
+  input.type = 'range';
+  input.id = 'lifecycle-thumb';
+  input.setAttribute('value', '20');
+  input.setAttribute('aria-label', 'Lifecycle level');
+  return input;
+}

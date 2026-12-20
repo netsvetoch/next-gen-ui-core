@@ -31,9 +31,16 @@ const ARROW_KEYS = new Map([
  *
  * `value` is a number for one thumb and an array for several. Writing it clamps
  * and sorts the values and dispatches no events.
+ *
+ * A direct `output` child whose `for` names one or two thumbs shows their values,
+ * formatted by `Intl.NumberFormat` with the nearest `lang` and the
+ * `formatOptions` property, which also sets each thumb's `aria-valuetext`. The
+ * host publishes `--ngui-slider-start` and `--ngui-slider-end` as unitless 0-100
+ * numbers and matches `:state(dragging)` while a pointer holds a thumb. Vertical
+ * thumbs need only author `writing-mode`.
  */
 export class NguiSliderElement extends HTMLElement {
-  static observedAttributes = ['disabled', ...SHARED_ATTRIBUTES]
+  static observedAttributes = ['disabled', 'lang', ...SHARED_ATTRIBUTES]
 
   /** @type {ElementInternals} */
   #internals
@@ -57,6 +64,15 @@ export class NguiSliderElement extends HTMLElement {
    * @type {WeakMap<HTMLInputElement, { value: string, released: string }>}
    */
   #kept = new WeakMap()
+
+  /** @type {Intl.NumberFormatOptions | undefined} */
+  #formatOptions
+
+  /**
+   * The thumb each pointer is holding.
+   * @type {Map<number, HTMLInputElement>}
+   */
+  #drags = new Map()
 
   constructor() {
     super()
@@ -86,6 +102,21 @@ export class NguiSliderElement extends HTMLElement {
       thumb.value = String(values[index])
       this.#remember(thumb)
     })
+    this.#sync()
+  }
+
+  /** @returns {Intl.NumberFormatOptions | undefined} */
+  get formatOptions() {
+    return this.#formatOptions
+  }
+
+  /** @param {Intl.NumberFormatOptions | null | undefined} value */
+  set formatOptions(value) {
+    const options = value ?? undefined
+    // Unusable options throw here, not from a later event.
+    new Intl.NumberFormat(undefined, options)
+    this.#formatOptions = options
+    this.#sync()
   }
 
   /** @returns {boolean} */
@@ -99,9 +130,9 @@ export class NguiSliderElement extends HTMLElement {
   }
 
   connectedCallback() {
-    /** @type {Array<['value' | 'disabled', unknown]>} */
+    /** @type {Array<['value' | 'disabled' | 'formatOptions', unknown]>} */
     const replayed = []
-    for (const property of /** @type {const} */ (['value', 'disabled'])) {
+    for (const property of /** @type {const} */ (['value', 'disabled', 'formatOptions'])) {
       if (!Object.hasOwn(this, property)) continue
       const value = this[property]
       if (Reflect.deleteProperty(this, property)) replayed.push([property, value])
@@ -125,11 +156,26 @@ export class NguiSliderElement extends HTMLElement {
         options
       )
     }
+    this.addEventListener('pointerdown', (event) => this.#startDrag(event), options)
+    for (const type of /** @type {const} */ (['pointerup', 'pointercancel'])) {
+      // The release may happen anywhere, and capturing sees it when stopped.
+      this.ownerDocument.addEventListener(
+        type,
+        (event) => {
+          if (this.#drags.delete(event.pointerId)) this.#syncDragging()
+        },
+        options
+      )
+    }
 
     observeFormReset(
       this,
       () => this.#thumbs,
-      () => this.#thumbs.forEach((thumb) => this.#remember(thumb)),
+      () => {
+        this.#thumbs.forEach((thumb) => this.#remember(thumb))
+        // The reset also restored the outputs' default text.
+        this.#sync()
+      },
       signal
     )
 
@@ -143,8 +189,10 @@ export class NguiSliderElement extends HTMLElement {
       for (const child of this.children) {
         if (child instanceof HTMLInputElement) {
           observer.observe(child, {
-            attributeFilter: ['type', 'disabled', 'value', ...SHARED_ATTRIBUTES],
+            attributeFilter: ['type', 'id', 'disabled', 'value', ...SHARED_ATTRIBUTES],
           })
+        } else if (child instanceof HTMLOutputElement) {
+          observer.observe(child, { attributeFilter: ['for'] })
         }
       }
     }
@@ -154,7 +202,8 @@ export class NguiSliderElement extends HTMLElement {
 
     for (const [property, value] of replayed) {
       if (property === 'value') this.value = /** @type {number | number[]} */ (value)
-      else this.disabled = Boolean(value)
+      else if (property === 'disabled') this.disabled = Boolean(value)
+      else this.formatOptions = /** @type {Intl.NumberFormatOptions} */ (value)
     }
   }
 
@@ -162,6 +211,10 @@ export class NguiSliderElement extends HTMLElement {
     this.#lifecycle.disconnect()
     for (const thumb of this.#thumbs) this.#release(thumb)
     this.#thumbs = []
+    this.#drags.clear()
+    this.#syncDragging()
+    this.style.removeProperty('--ngui-slider-start')
+    this.style.removeProperty('--ngui-slider-end')
   }
 
   attributeChangedCallback() {
@@ -199,6 +252,82 @@ export class NguiSliderElement extends HTMLElement {
     }
     // After every thumb has its bounds, which may move its value.
     for (const thumb of thumbs) this.#remember(thumb)
+
+    // A removed or disabled thumb is no longer being dragged.
+    for (const [pointerId, thumb] of this.#drags) {
+      if (!thumbs.includes(thumb) || thumb.matches(':disabled')) this.#drags.delete(pointerId)
+    }
+    this.#syncDragging()
+    this.#sync()
+  }
+
+  /** @param {PointerEvent} event */
+  #startDrag(event) {
+    const thumb = this.#thumbOf(event)
+    if (!thumb || event.button !== 0 || thumb.matches(':disabled')) return
+    this.#drags.set(event.pointerId, thumb)
+    this.#syncDragging()
+  }
+
+  #syncDragging() {
+    syncCustomState(this.#internals, 'dragging', this.#drags.size > 0)
+  }
+
+  /** Brings positions, outputs and value text up to date with the thumbs. */
+  #sync() {
+    if (!this.#lifecycle.signal) return
+    const thumbs = this.#thumbs
+    this.#syncPositions()
+
+    const formatter = this.#createFormatter()
+    const texts = new Map(thumbs.map((thumb) => [thumb, formatter.format(thumb.valueAsNumber)]))
+    for (const thumb of thumbs) {
+      this.#attributes.set(
+        thumb,
+        'aria-valuetext',
+        this.#formatOptions
+          ? /** @type {string} */ (texts.get(thumb))
+          : this.#attributes.getBeforeBinding(thumb, 'aria-valuetext', { ignoreOwnChanges: true })
+      )
+    }
+
+    for (const output of this.children) {
+      if (!(output instanceof HTMLOutputElement)) continue
+      const ids = Array.from(output.htmlFor)
+      const named = thumbs.filter((thumb) => ids.includes(thumb.id))
+      if (named.length !== ids.length || named.length < 1 || named.length > 2) continue
+      const text = named.map((thumb) => texts.get(thumb)).join('\u2013')
+      if (output.value !== text) output.value = text
+    }
+  }
+
+  #syncPositions() {
+    const first = this.#thumbs[0]
+    const last = this.#thumbs.at(-1)
+    if (!first || !last) {
+      this.style.removeProperty('--ngui-slider-start')
+      this.style.removeProperty('--ngui-slider-end')
+      return
+    }
+    // Each thumb sits on its own track, with the native default bounds.
+    const percent = (/** @type {HTMLInputElement} */ thumb) => {
+      const min = Number(thumb.min || 0)
+      const range = Number(thumb.max || 100) - min
+      return range > 0 ? ((thumb.valueAsNumber - min) * 100) / range : 0
+    }
+    const start = this.#thumbs.length > 1 ? percent(first) : 0
+    this.style.setProperty('--ngui-slider-start', String(start))
+    this.style.setProperty('--ngui-slider-end', String(percent(last)))
+  }
+
+  #createFormatter() {
+    const locale = this.closest('[lang]')?.getAttribute('lang') || undefined
+    try {
+      return new Intl.NumberFormat(locale, this.#formatOptions)
+    } catch {
+      // A malformed `lang` must not break the slider.
+      return new Intl.NumberFormat(undefined, this.#formatOptions)
+    }
   }
 
   /**
@@ -285,6 +414,8 @@ export class NguiSliderElement extends HTMLElement {
       }
     }
     seen.last = thumb.valueAsNumber
+    // Before listeners read the outputs and positions.
+    this.#sync()
   }
 
   /** @param {Event} event */
