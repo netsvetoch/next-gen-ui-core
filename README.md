@@ -79,7 +79,7 @@ The primitive verification suite targets an explicit Chrome Canary executable (n
 | Baseline launch args | `--no-first-run --no-default-browser-check` |
 | Headless | `true` |
 | Test command | `pnpm run test:canary` |
-| Latest result | 10 test files passed, 93 tests passed (`tests/browser/**/*.test.ts`) |
+| Latest result | 10 test files passed, 100 tests passed (`tests/browser/**/*.test.ts`) |
 
 ### Probed Capabilities
 
@@ -147,7 +147,7 @@ Verified [examples/index.html](examples/index.html) (loading `dist/index.mjs` ov
 | Nested `ngui-dialog` → `ngui-accordion[exclusive]` | Modal autofocus lands on input, opening `Privacy` closes `General`, `Space` collapses final item and clears `:state(open)`, close button restores focus to opener | Passed |
 | Optional `dist/positioning.css` | Popover opens anchored below its invoker (`y: 329.125` below button bottom `329.125`) with `0` axe violations | Passed |
 
-- **Observed native Canary note (`ngui-popover` → `ngui-tooltip` `Escape`)**: When a `popover="hint"` is open inside an open `popover="auto"` and focus is on the nested tooltip trigger, pressing `Escape` once closes **both** the hint and the containing `popover="auto"`, restoring focus to the popover opener. A standalone plain-HTML probe (no custom elements) confirmed the same native event order in Chrome Canary `162.0.8227.0`: `["tip:open->closed", "pop:open->closed"]` with focus returned to the popover opener.
+- **Observed native Canary note (`ngui-popover` → `ngui-tooltip` `Escape`)**: When a `popover="hint"` is open inside an open `popover="auto"` and focus is on the nested tooltip trigger, pressing `Escape` once closes **both** the hint and the containing `popover="auto"`, restoring focus to the popover opener. A standalone plain-HTML probe (no custom elements) confirmed the same native event order in Chrome Canary `162.0.8227.0`: `["tip:open->closed", "pop:open->closed"]` with focus returned to the popover opener. This native dismissal behavior is intentionally preserved without custom `Escape` interception; it is documented as an exception in [openspec/changes/add-headless-ui-primitives/specs/tooltip/spec.md](openspec/changes/add-headless-ui-primitives/specs/tooltip/spec.md) and covered by a regression test in [tests/browser/tooltip.test.ts](tests/browser/tooltip.test.ts).
 - **Screen reader verification (NVDA `2026.3.2` via Guidepup `0.41.0`, `2026-12-20`)**: Verified against [examples/index.html](examples/index.html) over HTTP in a visible Chrome Canary `162.0.8227.0` window (`win32`, `x64`, clean temporary profile, baseline args `--no-first-run --no-default-browser-check`, **no experimental flags**):
   - `ngui-toggle` (`Mute`): `"Mute, toggle button, pressed"` → `Enter` → `"not pressed"`.
   - `ngui-dialog` (`Settings`): `"Settings, dialog, Modal dialog content.. button, Done"` → `Escape` → `"Dialog, region, Open dialog, button"`.

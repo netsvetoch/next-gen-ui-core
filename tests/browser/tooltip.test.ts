@@ -356,6 +356,85 @@ test('opens a tooltip inside an open auto popover without dismissing the popover
   expect(document.activeElement).toBe(tipTrigger);
 });
 
+test('closes both the nested tooltip and parent auto popover on Escape and returns focus to the popover opener', async () => {
+  mountStateStyles();
+  mount<HTMLStyleElement>(
+    `<style>
+      ngui-popover { --popover-state: closed; }
+      ngui-popover:state(open) { --popover-state: open; }
+    </style>`,
+  );
+  const popoverId = nextId('parent-popover-esc');
+  const hintId = nextId('nested-tooltip-esc-hint');
+
+  const popoverHost = mount<NguiPopoverElement>(
+    `<ngui-popover>
+      <button type="button" commandfor="${popoverId}" command="toggle-popover" data-pop-trigger>Open panel</button>
+      <div id="${popoverId}" popover="auto" data-pop-surface>
+        <button type="button" data-pop-lead>First action</button>
+        <ngui-tooltip data-tooltip-host>
+          <button type="button" interestfor="${hintId}" data-tip-trigger>More info</button>
+          <div id="${hintId}" popover="hint" data-tip-surface>Hint inside popover</div>
+        </ngui-tooltip>
+      </div>
+    </ngui-popover>`,
+  );
+
+  const popTrigger = popoverHost.querySelector<HTMLButtonElement>('[data-pop-trigger]')!;
+  const popSurface = popoverHost.querySelector<HTMLElement>('[data-pop-surface]')!;
+  const popLead = popoverHost.querySelector<HTMLButtonElement>('[data-pop-lead]')!;
+  const tooltipHost = popoverHost.querySelector<NguiTooltipElement>('[data-tooltip-host]')!;
+  const tipTrigger = popoverHost.querySelector<HTMLButtonElement>('[data-tip-trigger]')!;
+  const tipSurface = popoverHost.querySelector<HTMLElement>('[data-tip-surface]')!;
+
+  await userEvent.click(popTrigger);
+  await waitForCondition(
+    () => popSurface.matches(':popover-open') && popoverHost.open && popoverHost.matches(':state(open)'),
+    'parent auto popover should open',
+  );
+
+  popLead.focus();
+  await userEvent.keyboard('{Tab}');
+  expect(document.activeElement).toBe(tipTrigger);
+
+  await waitForCondition(
+    () => tipSurface.matches(':popover-open') && tooltipHost.open && tooltipHost.matches(':state(open)'),
+    'tooltip hint should open inside open auto popover',
+  );
+  expect(popSurface.matches(':popover-open')).toBe(true);
+  expect(popoverHost.open).toBe(true);
+
+  const closeOrder: string[] = [];
+  tipSurface.addEventListener('toggle', (event) => {
+    const toggleEvent = event as ToggleEvent;
+    closeOrder.push(`tip:${toggleEvent.oldState}->${toggleEvent.newState}`);
+  });
+  popSurface.addEventListener('toggle', (event) => {
+    const toggleEvent = event as ToggleEvent;
+    closeOrder.push(`pop:${toggleEvent.oldState}->${toggleEvent.newState}`);
+  });
+
+  // Intentionally delegates Escape to native browser dismissal: in Chrome Canary,
+  // one Escape closes both the hint and its containing auto popover.
+  await userEvent.keyboard('{Escape}');
+  await waitForCondition(
+    () =>
+      !tipSurface.matches(':popover-open') &&
+      !tooltipHost.open &&
+      !tooltipHost.matches(':state(open)') &&
+      !popSurface.matches(':popover-open') &&
+      !popoverHost.open &&
+      !popoverHost.matches(':state(open)'),
+    'Escape should close both the nested hint and parent auto popover',
+  );
+
+  expect(closeOrder).toEqual(['tip:open->closed', 'pop:open->closed']);
+  expect(popTrigger.getAttribute('aria-expanded')).toBe('false');
+  expect(document.activeElement).toBe(popTrigger);
+  expect(getComputedStyle(tooltipHost).getPropertyValue('--tooltip-state').trim()).toBe('closed');
+  expect(getComputedStyle(popoverHost).getPropertyValue('--popover-state').trim()).toBe('closed');
+});
+
 test('synchronizes host state when opened and hidden via the native Popover API', async () => {
   mountStateStyles();
   const { host, surface } = createTooltipFixture();
