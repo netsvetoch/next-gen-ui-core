@@ -192,14 +192,16 @@ export class NguiToggleGroupElement extends HTMLElement {
   }
 
   /**
-   * @param {string} _name
+   * @param {string} name
    * @param {string | null} oldValue
    * @param {string | null} newValue
    */
-  attributeChangedCallback(_name, oldValue, newValue) {
+  attributeChangedCallback(name, oldValue, newValue) {
     if (oldValue === newValue) return
     this.#syncRole()
-    if (this.#connected) this.#reconcile()
+    if (this.#connected) {
+      this.#reconcile(null, name === 'multiple' && newValue === null)
+    }
   }
 
   /** @returns {NguiToggleElement[]} */
@@ -248,8 +250,11 @@ export class NguiToggleGroupElement extends HTMLElement {
     return latestPressed
   }
 
-  /** @param {NguiToggleElement | null} [latestPressed] */
-  #reconcile(latestPressed = null) {
+  /**
+   * @param {NguiToggleElement | null} [latestPressed]
+   * @param {boolean} [leavingMultiple] Keep the first pressed item, ignoring press order.
+   */
+  #reconcile(latestPressed = null, leavingMultiple = false) {
     if (this.#observer) {
       const pending = this.#observer.takeRecords()
       if (pending.some((record) => record.type === 'childList')) this.#observeChildren()
@@ -278,7 +283,9 @@ export class NguiToggleGroupElement extends HTMLElement {
       const pressed = items.filter((item) => item.pressed)
       if (pressed.length > 1) {
         const keep =
-          latestPressed && pressed.includes(latestPressed) ? latestPressed : pressed[0]
+          !leavingMultiple && latestPressed && pressed.includes(latestPressed)
+            ? latestPressed
+            : pressed[0]
         for (const item of pressed) {
           if (item !== keep) item.pressed = false
         }

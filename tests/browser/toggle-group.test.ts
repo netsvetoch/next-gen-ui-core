@@ -343,21 +343,33 @@ test('keeps the latest script press when a synchronous group update reconciles f
     expect(group.value).toEqual(['c']);
     group.remove();
   }
+});
 
-  const multipleGroup = mount<NguiToggleGroupElement>(`
-    <ngui-toggle-group multiple aria-label="Synchronous multiple update">
-      <ngui-toggle value="a"><button type="button">A</button></ngui-toggle>
-      <ngui-toggle value="b"><button type="button">B</button></ngui-toggle>
-      <ngui-toggle value="c"><button type="button">C</button></ngui-toggle>
-    </ngui-toggle-group>
-  `);
-  const multipleItems = getItems(multipleGroup);
-  await userEvent.click(getButtons(multipleGroup)[0]!);
+test('keeps the first item in document order when multiple is removed before or after script presses settle', async () => {
+  for (const settle of [false, true]) {
+    const group = mount<NguiToggleGroupElement>(`
+      <ngui-toggle-group multiple aria-label="Leave multiple mode">
+        <ngui-toggle value="a"><button type="button">A</button></ngui-toggle>
+        <ngui-toggle value="b"><button type="button">B</button></ngui-toggle>
+        <ngui-toggle value="c"><button type="button">C</button></ngui-toggle>
+      </ngui-toggle-group>
+    `);
+    const items = getItems(group);
+    let changeCount = 0;
+    group.addEventListener('change', () => {
+      changeCount += 1;
+    });
 
-  multipleItems[2]!.pressed = true;
-  multipleGroup.removeAttribute('multiple');
-  expect(multipleItems.map((item) => item.pressed)).toEqual([false, false, true]);
-  expect(multipleGroup.value).toEqual(['c']);
+    group.value = ['a', 'b', 'c'];
+    if (settle) await nextMicrotask();
+    group.multiple = false;
+
+    expect(items.map((item) => item.pressed), `settle: ${settle}`).toEqual([true, false, false]);
+    await nextMicrotask();
+    expect(group.value, `settle: ${settle}`).toEqual(['a']);
+    expect(changeCount, `settle: ${settle}`).toBe(0);
+    group.remove();
+  }
 });
 
 test('set value in single mode presses only one matching item silently', () => {
