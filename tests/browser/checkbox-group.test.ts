@@ -512,3 +512,37 @@ test('resyncs the parent after a form reset when member inputs are linked throug
   expect(parentInput.indeterminate).toBe(true);
   expect(parentHost.matches(':state(indeterminate)')).toBe(true);
 });
+
+test('keeps the parent in step with member host checked writes, without events', async () => {
+  const group = mount<NguiCheckboxGroupElement>(`
+    <ngui-checkbox-group>
+      <ngui-checkbox parent><input type="checkbox" aria-label="All"></ngui-checkbox>
+      <ngui-checkbox class="alpha"><input type="checkbox" value="alpha" aria-label="Alpha"></ngui-checkbox>
+      <ngui-checkbox class="beta"><input type="checkbox" value="beta" aria-label="Beta"></ngui-checkbox>
+    </ngui-checkbox-group>
+  `);
+  const parent = getCheckbox(group, '[parent]');
+  const alpha = getCheckbox(group, '.alpha');
+  const beta = getCheckbox(group, '.beta');
+  let changeCount = 0;
+  group.addEventListener('change', () => {
+    changeCount += 1;
+  });
+  const parentState = () => [parent.checked, parent.indeterminate];
+
+  expect(parentState()).toEqual([false, false]);
+
+  alpha.checked = true;
+  expect(parentState()).toEqual([false, true]);
+  expect(parent.matches(':state(indeterminate)')).toBe(true);
+
+  beta.checked = true;
+  expect(parentState()).toEqual([true, false]);
+  expect(parent.matches(':state(checked)')).toBe(true);
+  expect(changeCount).toBe(0);
+
+  await userEvent.click(getInput(parent));
+  expect(group.value).toEqual([]);
+  expect(parentState()).toEqual([false, false]);
+  expect(changeCount).toBe(1);
+});

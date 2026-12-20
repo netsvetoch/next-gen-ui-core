@@ -18,7 +18,11 @@ Give a set of checkboxes one scriptable value and an optional parent checkbox th
 - **THEN** only the named member is checked, the unknown value is ignored, the getter returns the named member's value and no `change` event fires
 
 ### Requirement: Parent checkbox
-A descendant `ngui-checkbox` with `parent` SHALL be checked when all enabled members are checked, unchecked when none is, and mixed otherwise. Activating it SHALL uncheck every enabled member when all are checked, and check every enabled member otherwise. Disabled members SHALL keep their state.
+A descendant `ngui-checkbox` with `parent` SHALL be checked when all enabled members are checked, unchecked when none is, and mixed otherwise. Activating it SHALL uncheck every enabled member when all are checked, and check every enabled member otherwise. Disabled members SHALL keep their state. Writing a checkbox host's `checked` property from script SHALL recalculate the parent without dispatching events.
+
+#### Scenario: Check members from script
+- **WHEN** script checks some and then all enabled members through their host `checked` property
+- **THEN** the parent becomes mixed and then checked, no `change` event fires, and activating the parent unchecks every enabled member
 
 #### Scenario: Reflect partial selection
 - **WHEN** a user checks one of three enabled members

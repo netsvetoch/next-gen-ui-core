@@ -1,6 +1,12 @@
 import { createCheckableInput } from './checkable.js'
 
 /**
+ * Key of the group method told about script writes to a member's `checked`,
+ * which fire no event and mutate nothing a group could observe.
+ */
+export const CHECKED_WRITTEN = Symbol('ngui-checked-written')
+
+/**
  * Autonomous custom element enhancing one direct native checkbox input with
  * declarative mixed and read-only states and CSS-visible host state.
  */
@@ -22,6 +28,8 @@ export class NguiCheckboxElement extends HTMLElement {
   /** @param {boolean} value */
   set checked(value) {
     this.#checkable.checked = value
+    const group = /** @type {any} */ (this.closest('ngui-checkbox-group'))
+    group?.[CHECKED_WRITTEN]?.()
   }
 
   /** @returns {boolean} */

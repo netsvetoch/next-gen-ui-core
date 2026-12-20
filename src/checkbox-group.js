@@ -5,7 +5,7 @@ import {
   syncCustomState,
   toggleAttributeIfChanged,
 } from './lifecycle.js'
-import { NguiCheckboxElement } from './checkbox.js'
+import { CHECKED_WRITTEN, NguiCheckboxElement } from './checkbox.js'
 
 const OBSERVED_SUBTREE_ATTRIBUTE_FILTER = [
   'parent',
@@ -31,18 +31,6 @@ function findDirectCheckboxInput(checkbox) {
     }
   }
   return null
-}
-
-/**
- * @param {Element} checkbox
- * @param {boolean} checked
- */
-function setCheckboxChecked(checkbox, checked) {
-  const input = findDirectCheckboxInput(checkbox)
-  if (input) input.checked = checked
-  if (checkbox instanceof NguiCheckboxElement) {
-    checkbox.checked = checked
-  }
 }
 
 /**
@@ -78,6 +66,9 @@ export class NguiCheckboxGroupElement extends HTMLElement {
 
   #connected = false
 
+  /** Set while the group writes `checked`, to ignore its own notifications. */
+  #writing = false
+
   constructor() {
     super()
     this.#internals = this.attachInternals()
@@ -98,7 +89,7 @@ export class NguiCheckboxGroupElement extends HTMLElement {
     const selected = new Set(normalizeGroupValue(value))
     const entries = this.#findEntries()
     for (const { checkbox, input } of entries.members) {
-      setCheckboxChecked(checkbox, selected.has(input.value))
+      this.#setChecked(checkbox, selected.has(input.value))
     }
     this.#syncParents(entries.members, entries.parents)
   }
@@ -177,6 +168,27 @@ export class NguiCheckboxGroupElement extends HTMLElement {
     if (oldValue === newValue) return
     syncCustomState(this.#internals, 'disabled', this.disabled)
     if (this.#connected) this.#reconcile()
+  }
+
+  /** Recalculates parents after a script write to a checkbox, without events. */
+  [CHECKED_WRITTEN]() {
+    if (this.#writing || !this.#connected) return
+    const entries = this.#findEntries()
+    this.#syncParents(entries.members, entries.parents)
+  }
+
+  /**
+   * @param {Element} checkbox
+   * @param {boolean} checked
+   */
+  #setChecked(checkbox, checked) {
+    const input = findDirectCheckboxInput(checkbox)
+    if (input) input.checked = checked
+    if (checkbox instanceof NguiCheckboxElement) {
+      this.#writing = true
+      checkbox.checked = checked
+      this.#writing = false
+    }
   }
 
   /**
@@ -264,7 +276,7 @@ export class NguiCheckboxGroupElement extends HTMLElement {
     const mixed = checkedCount > 0 && checkedCount < enabledCount
 
     for (const { checkbox } of parents) {
-      setCheckboxChecked(checkbox, allChecked)
+      this.#setChecked(checkbox, allChecked)
       setCheckboxIndeterminate(checkbox, mixed)
     }
   }
@@ -334,7 +346,7 @@ export class NguiCheckboxGroupElement extends HTMLElement {
       const nextChecked = target.checked
       for (const member of entries.members) {
         if (!this.#isMemberEnabled(member.input)) continue
-        setCheckboxChecked(member.checkbox, nextChecked)
+        this.#setChecked(member.checkbox, nextChecked)
       }
       this.#syncParents(entries.members, entries.parents)
       return
