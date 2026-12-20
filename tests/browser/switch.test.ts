@@ -190,8 +190,39 @@ test('keeps an author-provided role and does not release it', async () => {
   );
   expect(axProperty(node, 'checked')).toBe('false');
 
-  host.remove();
+  input.removeAttribute('role');
+  await nextMicrotask();
+  expect(input.getAttribute('role')).toBe('switch');
+  await waitForAxNode(
+    (candidate) =>
+      candidate.role?.value === 'switch' && candidate.name?.value === 'Author role switch',
+    'the restored switch role on Author role switch',
+  );
+
+  // A later override wins, and removing it restores the default again.
+  input.setAttribute('role', 'checkbox');
+  await nextMicrotask();
   expect(input.getAttribute('role')).toBe('checkbox');
+  input.removeAttribute('role');
+  await nextMicrotask();
+  expect(input.getAttribute('role')).toBe('switch');
+
+  const replacement = document.createElement('input');
+  replacement.type = 'checkbox';
+  replacement.setAttribute('role', 'checkbox');
+  input.replaceWith(replacement);
+  await nextMicrotask();
+  expect(input.hasAttribute('role')).toBe(false);
+  expect(replacement.getAttribute('role')).toBe('checkbox');
+
+  // The replacement is observed too, and its authored role survives disconnect.
+  replacement.removeAttribute('role');
+  await nextMicrotask();
+  expect(replacement.getAttribute('role')).toBe('switch');
+  replacement.setAttribute('role', 'checkbox');
+  await nextMicrotask();
+  host.remove();
+  expect(replacement.getAttribute('role')).toBe('checkbox');
 });
 
 test('releases the default switch role from a replaced input and adds it to the replacement', async () => {

@@ -167,7 +167,8 @@ export function createCheckableInput(
       observer.observe(host, { childList: true })
       for (const child of host.children) {
         if (child instanceof HTMLInputElement) {
-          observer.observe(child, { attributeFilter: ['type', 'checked'] })
+          // `role` so that removing an override restores the default.
+          observer.observe(child, { attributeFilter: ['type', 'checked', 'role'] })
         }
       }
     }
