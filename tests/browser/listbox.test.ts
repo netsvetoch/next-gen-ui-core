@@ -536,3 +536,42 @@ registerLifecycleTests<NguiListboxElement, HTMLElement>({
     return host.value;
   },
 });
+
+test('never selects a disabled option from markup or script', async () => {
+  const host = mount(`
+    <ngui-listbox aria-label="Fruits">
+      <div role="option" data-value="apple" aria-selected="true" aria-disabled="true">Apple</div>
+      <div role="option" data-value="banana">Banana</div>
+    </ngui-listbox>
+  `);
+  expect(host.value).toBeNull();
+  expect(selectedValues(host)).toEqual([]);
+
+  host.value = 'apple';
+  expect(host.value).toBeNull();
+  expect(selectedValues(host)).toEqual([]);
+});
+
+test('keeps a selection whose option is disabled afterwards, also when set again', async () => {
+  const host = mount(fruits('multiple', ['banana']));
+  getOption(host, 'banana').setAttribute('aria-disabled', 'true');
+  await nextMicrotask();
+
+  host.value = ['banana', 'cherry'];
+  expect(host.value).toEqual(['banana', 'cherry']);
+});
+
+test('selects only the first enabled option of those sharing a value', async () => {
+  const host = mount(`
+    <ngui-listbox aria-label="Fruits" multiple>
+      <div role="option" data-value="apple" aria-disabled="true">Disabled</div>
+      <div role="option" data-value="apple">First</div>
+      <div role="option" data-value="apple">Second</div>
+    </ngui-listbox>
+  `);
+  const [, first, second] = host.querySelectorAll<HTMLElement>('[role="option"]');
+
+  await userEvent.click(second!);
+  expect(host.value).toEqual(['apple']);
+  expect(Array.from(host.querySelectorAll('[aria-selected="true"]'))).toEqual([first]);
+});

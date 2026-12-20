@@ -43,7 +43,7 @@ Typing printable characters SHALL move focus to the next option whose label star
 - **THEN** focus moves to "Blueberry" without changing the selection
 
 ### Requirement: Single and multiple selection
-Without `multiple`, clicking an option or pressing Space or Enter on it SHALL make it the only selected option. With `multiple`, those actions SHALL toggle that option alone. With `multiple="opt-in"`, a plain click or keypress SHALL replace the selection, and Ctrl+click or Cmd+click SHALL toggle one option. Options with `aria-disabled="true"` SHALL never become selected.
+Without `multiple`, clicking an option or pressing Space or Enter on it SHALL make it the only selected option. With `multiple`, those actions SHALL toggle that option alone. With `multiple="opt-in"`, a plain click or keypress SHALL replace the selection, and Ctrl+click or Cmd+click SHALL toggle one option. Options with `aria-disabled="true"` SHALL never become selected. This applies to clicks and keys, script, authored markup. An option disabled after it was selected SHALL stay selected. When several options share a `data-value`, the first enabled one SHALL stand for the value: only it reports selected.
 
 #### Scenario: Select in single mode
 - **WHEN** "Apple" is selected and a user presses ArrowDown and then Space on "Banana"

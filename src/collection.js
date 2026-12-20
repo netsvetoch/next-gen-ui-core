@@ -27,6 +27,29 @@ export function getOptions(root, { requireValue = false } = {}) {
 
 /**
  * @param {Element} option
+ * @returns {boolean} Whether the option may become selected.
+ */
+export const isEnabled = (option) => option.getAttribute('aria-disabled') !== 'true'
+
+/**
+ * Picks the one option that stands for each value: the first enabled one, or
+ * the first when all are disabled. Only it shows the value as selected.
+ * @param {HTMLElement[]} options
+ * @returns {Map<string, HTMLElement>}
+ */
+export function canonicalOptions(options) {
+  /** @type {Map<string, HTMLElement>} */
+  const canonical = new Map()
+  for (const option of options) {
+    const value = option.getAttribute('data-value') ?? ''
+    const current = canonical.get(value)
+    if (!current || (!isEnabled(current) && isEnabled(option))) canonical.set(value, option)
+  }
+  return canonical
+}
+
+/**
+ * @param {Element} option
  * @returns {string}
  */
 export function labelOf(option) {

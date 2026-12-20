@@ -46,7 +46,7 @@ ArrowDown and ArrowUp SHALL open a closed popup and highlight the selected optio
 - **THEN** the first press clears the highlight and the active descendant, and the second highlights the first visible option
 
 ### Requirement: Combobox keys
-Enter SHALL select the highlighted option without submitting the form. With no highlighted option, Enter SHALL keep its native behavior. Escape SHALL close an open popup and keep the input text and value. Options with `aria-disabled="true"` SHALL be skipped by arrow keys and SHALL NOT be selectable.
+Enter SHALL select the highlighted option without submitting the form. With no highlighted option, Enter SHALL keep its native behavior. Escape SHALL close an open popup and keep the input text and value. Options with `aria-disabled="true"` SHALL be skipped by arrow keys and SHALL NOT be selectable. This applies to clicks and keys, script, authored markup, form reset and state restoration. An option disabled after it was selected SHALL stay selected. When several options share a `data-value`, the first enabled one SHALL stand for the value: only it reports selected.
 
 #### Scenario: Choose with the keyboard
 - **WHEN** a user focuses an empty combobox inside a form, presses ArrowDown twice and then Enter

@@ -1,4 +1,11 @@
-import { createMatcher, createTypeahead, getOptions, observeOptions } from './collection.js'
+import {
+  canonicalOptions,
+  createMatcher,
+  createTypeahead,
+  getOptions,
+  isEnabled,
+  observeOptions,
+} from './collection.js'
 import {
   createAttributeTracker,
   createLifecycleController,
@@ -20,12 +27,6 @@ import {
  * @returns {string}
  */
 const valueOf = (option) => option.getAttribute('data-value') ?? ''
-
-/**
- * @param {Element} option
- * @returns {boolean}
- */
-const isEnabled = (option) => option.getAttribute('aria-disabled') !== 'true'
 
 /**
  * Autonomous custom element enhancing an author-written list of options with
@@ -83,7 +84,11 @@ export class NguiListboxElement extends HTMLElement {
     const wanted = new Set(normalizeGroupValue(value))
     const options = this.#findOptions()
     this.#adopt(options)
-    let matches = options.map(valueOf).filter((candidate) => wanted.has(candidate))
+    // A disabled option stays selected, but doesn't become selected.
+    let matches = [...canonicalOptions(options)]
+      .filter(([entry, option]) => isEnabled(option) || this.#selected.has(entry))
+      .map(([entry]) => entry)
+      .filter((entry) => wanted.has(entry))
     if (!this.hasAttribute('multiple')) matches = matches.slice(0, 1)
     this.#selected = new Set(matches)
     this.#anchor = null
@@ -189,8 +194,11 @@ export class NguiListboxElement extends HTMLElement {
   #selectedValues() {
     const options = this.#findOptions()
     this.#adopt(options)
-    const values = new Set(options.map(valueOf).filter((value) => this.#selected.has(value)))
-    return Array.from(values)
+    const canonical = canonicalOptions(options)
+    return options
+      .filter((option) => canonical.get(valueOf(option)) === option)
+      .map(valueOf)
+      .filter((value) => this.#selected.has(value))
   }
 
   /**
@@ -207,7 +215,7 @@ export class NguiListboxElement extends HTMLElement {
       const authored = this.#attributes.getBeforeBinding(option, 'aria-selected', {
         ignoreOwnChanges: true,
       })
-      if (authored !== 'true' || (occupied && !multiple)) continue
+      if (authored !== 'true' || !isEnabled(option) || (occupied && !multiple)) continue
       this.#selected.add(valueOf(option))
       occupied = true
     }
@@ -231,7 +239,7 @@ export class NguiListboxElement extends HTMLElement {
     }
     this.#adopt(options)
     if (!this.hasAttribute('multiple') && this.#selected.size > 1) {
-      const first = options.map(valueOf).find((value) => this.#selected.has(value))
+      const first = this.#selectedValues()[0]
       this.#selected = new Set(first === undefined ? [] : [first])
     }
 
@@ -245,11 +253,14 @@ export class NguiListboxElement extends HTMLElement {
     }
     this.#managed = next
 
+    const canonical = canonicalOptions(options)
     // `focusgroup` skips items with `tabindex="-1"`, so only disabling uses it.
     const tabIndex = this.hasAttribute('disabled') ? '-1' : '0'
     for (const option of options) {
       this.#attributes.set(option, 'tabindex', tabIndex)
-      this.#attributes.set(option, 'aria-selected', String(this.#selected.has(valueOf(option))))
+      const value = valueOf(option)
+      const selected = canonical.get(value) === option && this.#selected.has(value)
+      this.#attributes.set(option, 'aria-selected', String(selected))
     }
   }
 

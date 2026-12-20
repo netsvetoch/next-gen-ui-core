@@ -1,4 +1,11 @@
-import { createMatcher, getOptions, labelOf, observeOptions } from './collection.js'
+import {
+  canonicalOptions,
+  createMatcher,
+  getOptions,
+  isEnabled,
+  labelOf,
+  observeOptions,
+} from './collection.js'
 import {
   createAttributeTracker,
   createLifecycleController,
@@ -15,12 +22,6 @@ const TEXT_TYPES = new Set(['text', 'search', 'email', 'tel', 'url'])
  * @returns {string}
  */
 const valueOf = (option) => option.getAttribute('data-value') ?? ''
-
-/**
- * @param {Element} option
- * @returns {boolean}
- */
-const isEnabled = (option) => option.getAttribute('aria-disabled') !== 'true'
 
 /**
  * @param {Element} list
@@ -129,11 +130,14 @@ export class NguiComboboxElement extends HTMLElement {
     const wanted = this.hasAttribute('multiple') ? [...new Set(next)] : next.slice(0, 1)
     const options = this.#findOptions()
     this.#adopt(options)
-    // An unknown value has no label to show.
-    const known = wanted.filter(
-      (entry) =>
-        this.#values.includes(entry) || options.some((option) => valueOf(option) === entry)
-    )
+    // An unknown value has no label to show, and a disabled option stays
+    // selected but doesn't become selected.
+    const canonical = canonicalOptions(options)
+    const known = wanted.filter((entry) => {
+      if (this.#values.includes(entry)) return true
+      const option = canonical.get(entry)
+      return option !== undefined && isEnabled(option)
+    })
     this.#replaceValues(known, options)
     this.#query = ''
     this.#writeText()
@@ -223,8 +227,9 @@ export class NguiComboboxElement extends HTMLElement {
     this.#adopt(options)
     const authored = options.filter(
       (option) =>
+        isEnabled(option) &&
         this.#attributes.getBeforeBinding(option, 'aria-selected', { ignoreOwnChanges: true }) ===
-        'true'
+          'true'
     )
     this.#interacted = false
     this.#select(authored.map(valueOf), options)
@@ -247,13 +252,19 @@ export class NguiComboboxElement extends HTMLElement {
   }
 
   /**
-   * Replaces the selection, keeping values whose options have yet to arrive.
+   * Replaces the selection, dropping disabled values and keeping those whose
+   * options have yet to arrive.
    * @param {string[]} values
    * @param {HTMLElement[]} options
    */
   #select(values, options) {
-    this.#values = this.hasAttribute('multiple') ? [...new Set(values)] : values.slice(0, 1)
-    const option = options.find((candidate) => valueOf(candidate) === this.#values[0])
+    const canonical = canonicalOptions(options)
+    const eligible = values.filter((value) => {
+      const option = canonical.get(value)
+      return option === undefined || isEnabled(option)
+    })
+    this.#values = this.hasAttribute('multiple') ? [...new Set(eligible)] : eligible.slice(0, 1)
+    const option = canonical.get(this.#values[0] ?? '')
     this.#label = option ? labelOf(option) : ''
     this.#query = ''
     this.#writeText()
@@ -269,7 +280,7 @@ export class NguiComboboxElement extends HTMLElement {
   #replaceValues(values, options) {
     const first = this.#values[0]
     this.#values = values
-    const option = options.find((candidate) => valueOf(candidate) === values[0])
+    const option = canonicalOptions(options).get(values[0] ?? '')
     if (option) this.#label = labelOf(option)
     else if (values[0] !== first) this.#label = ''
   }
@@ -428,10 +439,12 @@ export class NguiComboboxElement extends HTMLElement {
       const authored = this.#attributes.getBeforeBinding(option, 'aria-selected', {
         ignoreOwnChanges: true,
       })
-      if (authored !== 'true') continue
+      if (authored !== 'true' || !isEnabled(option)) continue
       const value = valueOf(option)
       if (multiple ? this.#values.includes(value) : this.#values.length) continue
-      if (!this.#values.length) this.#label = labelOf(option)
+      if (!this.#values.length) {
+        this.#label = labelOf(canonicalOptions(options).get(value) ?? option)
+      }
       this.#values.push(value)
       adopted = true
     }
@@ -445,7 +458,8 @@ export class NguiComboboxElement extends HTMLElement {
     const options = this.#findOptions()
     this.#adopt(options)
 
-    const selected = options.find((option) => valueOf(option) === this.#values[0])
+    const canonical = canonicalOptions(options)
+    const selected = canonical.get(this.#values[0] ?? '')
     if (selected && labelOf(selected) !== this.#label) {
       // Text the user is editing stays as it is.
       const unedited = this.#input?.value === this.#label
@@ -459,7 +473,9 @@ export class NguiComboboxElement extends HTMLElement {
     }
     this.#managed = next
     for (const option of options) {
-      this.#attributes.set(option, 'aria-selected', String(this.#values.includes(valueOf(option))))
+      const value = valueOf(option)
+      const selected = canonical.get(value) === option && this.#values.includes(value)
+      this.#attributes.set(option, 'aria-selected', String(selected))
     }
   }
 

@@ -952,3 +952,41 @@ registerLifecycleTests<NguiComboboxElement, HTMLInputElement>({
     return host.value;
   },
 });
+
+test('never selects a disabled option from markup, script or a form reset', async () => {
+  const root = mount<HTMLFormElement>(`<form>${combobox({ attributes: 'name="country" required' })}</form>`);
+  root.innerHTML = root.innerHTML.replace(
+    'data-value="cm"',
+    'data-value="cm" aria-selected="true" aria-disabled="true"',
+  );
+  const host = root.querySelector('ngui-combobox') as NguiComboboxElement;
+  const expectEmpty = () => {
+    expect(host.value).toBeNull();
+    expect(parts(host).input.value).toBe('');
+    expect(getOption(host, 'cm').getAttribute('aria-selected')).toBe('false');
+    expect(host.matches(':invalid')).toBe(true);
+    expect(new FormData(root).has('country')).toBe(false);
+  };
+  expectEmpty();
+
+  host.value = 'cm';
+  expectEmpty();
+
+  root.reset();
+  expectEmpty();
+});
+
+test('selects and labels only the first enabled option of those sharing a value', async () => {
+  const host = mount(combobox());
+  host.querySelector('[role="listbox"]')!.innerHTML = `
+    <div role="option" data-value="ca" aria-disabled="true">Disabled</div>
+    <div role="option" data-value="ca">Canada</div>
+  `;
+  await new Promise<void>((resolve) => queueMicrotask(resolve));
+
+  host.value = 'ca';
+  expect(parts(host).input.value).toBe('Canada');
+  expect(
+    Array.from(host.querySelectorAll('[aria-selected="true"]'), (option) => option.textContent),
+  ).toEqual(['Canada']);
+});

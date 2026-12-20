@@ -69,6 +69,7 @@ A `customizable-select` probe guards the recipe.
   - The anchor is the last option selected without Shift.
   - `activate-on-focus` selects on `focusin` caused by navigation keys, not by Tab or a pointer press.
 - **State and events.** The selection is stored as values. `aria-selected` is written through the tracker, so authored values are restored on release. `change` is a plain bubbling `Event` dispatched after `aria-selected` is in sync. Script writes are silent.
+- **Eligibility.** Every path into the selection skips disabled options, in Listbox and Combobox. Existing selections survive disabling. Options sharing a value are represented by the first enabled one (`canonicalOptions`), rather than requiring unique values.
 
 ### 4. Picker popup controller (`src/picker-popup.js`), shared by Combobox and Autocomplete
 
