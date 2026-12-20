@@ -50,7 +50,7 @@
   - single, `multiple` and `multiple="opt-in"` selection, the Shift range and its anchor, `activate-on-focus`, typeahead with Space continuation, `change` events and dynamic options.
 
   Add `tests/browser/listbox.test.ts` for every scenario plus the shared lifecycle cases. Verify that the file passes.
-- [ ] 5.2 Add Storybook stories for a single list, a grouped multiple list, an opt-in list and a horizontal list, with `:focus-visible` and `[aria-selected="true"]` styling. Verify that `pnpm build-storybook` succeeds and the a11y addon reports no violations.
+- [x] 5.2 Add Storybook stories for a single list, a grouped multiple list, an opt-in list and a horizontal list, with `:focus-visible` and `[aria-selected="true"]` styling. Verify that `pnpm build-storybook` succeeds and the a11y addon reports no violations.
 
 ## 6. Combobox
 
