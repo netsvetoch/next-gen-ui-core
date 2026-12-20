@@ -13,7 +13,7 @@
 ## 3. Native recipes
 
 - [x] 3.1 Write Button, Input, Separator, Fieldset, Form and Field recipes as Storybook stories under `src/stories/recipes/` and in `examples/recipes.html`, which does not import the package. Each recipe lists its Base UI parity gaps. Verify that `pnpm build-storybook` succeeds and the example page loads with no console errors.
-- [ ] 3.2 Add `tests/browser/recipes.test.ts` covering every native-recipes scenario. Include Enter/Space on `type="button"` inside a form, focusable `aria-disabled` loading buttons, quiet initial state and `:user-invalid` after blur or submit, error text present in the description only while visible, `setCustomValidity()` round-trips, `fieldset[disabled]` and separator AX roles and orientation. Verify that the file passes in `pnpm run test:canary`.
+- [x] 3.2 Add `tests/browser/recipes.test.ts` covering every native-recipes scenario. Include Enter/Space on `type="button"` inside a form, focusable `aria-disabled` loading buttons, quiet initial state and `:user-invalid` after blur or submit, error text present in the description only while visible, `setCustomValidity()` round-trips, `fieldset[disabled]` and separator AX roles and orientation. Verify that the file passes in `pnpm run test:canary`.
 
 ## 4. Checkbox and switch
 
