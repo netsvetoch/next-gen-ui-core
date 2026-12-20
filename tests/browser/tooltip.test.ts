@@ -614,6 +614,33 @@ test('drops the previous hint description when a trigger moves from a disconnect
   expect(source.trigger.ariaDescribedByElements).toEqual([source.helpText, destination.surface]);
 });
 
+test.each([
+  { kind: 'library-owned', hintRole: undefined, roleAfterReplacement: null },
+  { kind: 'author-provided', hintRole: 'tooltip', roleAfterReplacement: 'tooltip' },
+])('handles $kind roles when replacing a transferred tooltip surface', async ({
+  hintRole,
+  roleAfterReplacement,
+}) => {
+  const source = createTooltipFixture({ hintRole });
+  const destination = createTooltipFixture();
+
+  source.host.remove();
+  destination.host.remove();
+  destination.host.replaceChildren(source.trigger, source.surface);
+  document.body.appendChild(destination.host);
+  expect(source.surface.getAttribute('role')).toBe('tooltip');
+
+  destination.host.remove();
+  document.body.appendChild(destination.host);
+  const replacementSurface = document.createElement('div');
+  replacementSurface.popover = 'hint';
+  source.surface.replaceWith(replacementSurface);
+  await nextMicrotask();
+
+  expect(source.surface.getAttribute('role')).toBe(roleAfterReplacement);
+  expect(replacementSurface.getAttribute('role')).toBe('tooltip');
+});
+
 test('preserves trigger node, author styles, listener, and focus indication across upgrade', async () => {
   const iframe = document.createElement('iframe');
   iframe.setAttribute('aria-hidden', 'true');

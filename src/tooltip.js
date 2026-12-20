@@ -1,4 +1,5 @@
 import {
+  createAttributeTracker,
   createLifecycleController,
   observeDirectChildren,
   setAttributeIfChanged,
@@ -84,8 +85,7 @@ export class NguiTooltipElement extends HTMLElement {
   /** @type {WeakMap<HTMLElement, string>} */
   #ownedDescriptionToken = new WeakMap()
 
-  /** @type {WeakSet<HTMLElement>} */
-  #ownedRole = new WeakSet()
+  #attributes = createAttributeTracker()
 
   /** @type {MutationObserver | null} */
   #attributeObserver = null
@@ -169,16 +169,6 @@ export class NguiTooltipElement extends HTMLElement {
     }
   }
 
-  /** @param {HTMLElement | null} previousSurface */
-  #releaseRole(previousSurface) {
-    if (previousSurface && this.#ownedRole.has(previousSurface)) {
-      if (previousSurface.getAttribute('role') === 'tooltip') {
-        previousSurface.removeAttribute('role')
-      }
-      this.#ownedRole.delete(previousSurface)
-    }
-  }
-
   /** @param {HTMLElement | null} previousTrigger */
   #releaseDescription(previousTrigger) {
     if (!previousTrigger) return
@@ -196,14 +186,6 @@ export class NguiTooltipElement extends HTMLElement {
       )
     } else if (previousTrigger.hasAttribute('aria-describedby')) {
       previousTrigger.removeAttribute('aria-describedby')
-    }
-  }
-
-  /** @param {HTMLElement} surface */
-  #syncRole(surface) {
-    if (!surface.hasAttribute('role')) {
-      this.#ownedRole.add(surface)
-      setAttributeIfChanged(surface, 'role', 'tooltip')
     }
   }
 
@@ -241,8 +223,8 @@ export class NguiTooltipElement extends HTMLElement {
     }
 
     if (nextSurface !== this.#surface || (nextSurface && !this.#listenersBound)) {
-      if (nextSurface !== this.#surface) {
-        this.#releaseRole(this.#surface)
+      if (this.#surface && nextSurface !== this.#surface) {
+        this.#attributes.release(this.#surface)
       }
       const signal = this.#lifecycle.rebind()
       this.#surface = nextSurface
@@ -258,7 +240,7 @@ export class NguiTooltipElement extends HTMLElement {
     }
 
     if (this.#surface && this.#surface.parentElement === this) {
-      this.#syncRole(this.#surface)
+      this.#attributes.set(this.#surface, 'role', 'tooltip', { defaultOnly: true })
     }
 
     if (this.#trigger && this.#trigger.parentElement === this) {
