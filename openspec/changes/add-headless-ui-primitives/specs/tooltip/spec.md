@@ -20,8 +20,6 @@ Provide a short, non-interactive description for a named button or link on point
 ### Requirement: Interest and dismissal
 The hint SHALL open on hover or keyboard focus without moving focus. It SHALL remain hoverable and close on loss of interest or Escape using native top-layer dismissal. The host's read-only `open` property and `:state(open)` SHALL follow actual visibility after native events settle.
 
-For a standalone tooltip, Escape leaves focus on the trigger. As an intentional exception when nested inside an open `popover="auto"`, `ngui-tooltip` does not intercept Escape; it preserves native browser dismissal, which in Chrome Canary `162.0.8227.0` closes both the hint and the containing auto popover and restores focus to the popover's invoker.
-
 #### Scenario: Hover over the hint
 - **WHEN** a pointer hovers over the trigger and moves onto the displayed hint
 - **THEN** the hint stays visible and the host reports open until the pointer leaves both elements with no remaining keyboard interest
@@ -36,4 +34,5 @@ For a standalone tooltip, Escape leaves focus on the trigger. As an intentional 
 
 #### Scenario: Dismiss nested tooltip with Escape
 - **WHEN** a tooltip hint is open inside an open auto popover with focus on the nested tooltip trigger and the user presses Escape once
-- **THEN** native dismissal is not intercepted, both the hint and the containing auto popover close (hint first, then parent popover), both hosts report closed, the popover invoker exposes `aria-expanded="false"`, and focus returns to the popover's invoker
+- **THEN** `ngui-tooltip` preserves native Escape dismissal without intercepting it
+- **AND** in Chrome Canary `162.0.8227.0`, the hint closes first, then the containing auto popover closes, both hosts report closed, the popover invoker exposes `aria-expanded="false"`, and focus returns to the popover's invoker
