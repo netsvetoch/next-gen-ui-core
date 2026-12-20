@@ -1,7 +1,8 @@
 import { afterEach, beforeAll, expect, test, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 
-import { defineAll } from '../../src/index.js';
+import { defineAll, NguiNumberFieldElement } from '../../src/index.js';
+import { registerLifecycleTests } from './lifecycle.ts';
 
 const mounted: Element[] = [];
 let nextId = 0;
@@ -632,4 +633,39 @@ test('does not repeat a scrub change on blur after typing', async () => {
   input.blur();
 
   expect(events).toEqual(['input:7', 'change:7']);
+});
+
+function createStepUp(inputId: string): HTMLButtonElement {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.setAttribute('commandfor', inputId);
+  button.setAttribute('command', '--step-up');
+  button.textContent = 'Increase';
+  return button;
+}
+
+registerLifecycleTests<NguiNumberFieldElement, HTMLButtonElement>({
+  name: 'ngui-number-field',
+  actionEvent: 'input',
+  createHost() {
+    return document.createElement('ngui-number-field') as NguiNumberFieldElement;
+  },
+  createMarkup() {
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.id = `quantity-${(nextId += 1)}`;
+    input.setAttribute('value', '5');
+    input.setAttribute('aria-label', 'Lifecycle quantity');
+    const button = createStepUp(input.id);
+    return { nodes: [button, input], control: button };
+  },
+  createReplacement({ host }) {
+    return createStepUp(host.querySelector('input')!.id);
+  },
+  async activate(control) {
+    await userEvent.click(control);
+  },
+  readState(host) {
+    return host.querySelector('input')?.value;
+  },
 });

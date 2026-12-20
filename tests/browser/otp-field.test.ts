@@ -2,6 +2,7 @@ import { afterEach, beforeAll, expect, test } from 'vitest';
 import { cdp, userEvent } from 'vitest/browser';
 
 import { defineAll, NguiOtpFieldElement } from '../../src/index.js';
+import { registerLifecycleTests } from './lifecycle.ts';
 
 type CDPSessionLike = {
   send(method: string, params?: Record<string, unknown>): Promise<unknown>;
@@ -586,4 +587,47 @@ test('releases only its own text on disconnect and resumes on reconnect', async 
 
   form.append(host);
   expect(mirrored(slots.slice(0, 2))).toEqual(['1f', '2f']);
+});
+
+function createCodeInput(): HTMLInputElement {
+  const input = document.createElement('input');
+  input.setAttribute('aria-label', 'Lifecycle code');
+  return input;
+}
+
+// One character completes the code, so a single activation is announced once.
+registerLifecycleTests<NguiOtpFieldElement, HTMLInputElement>({
+  name: 'ngui-otp-field',
+  actionEvent: 'complete',
+  releasedControlAttributes: ['maxlength', 'minlength', 'autocomplete', 'inputmode', 'pattern'],
+  createHost() {
+    const host = document.createElement('ngui-otp-field') as NguiOtpFieldElement;
+    host.setAttribute('length', '1');
+    return host;
+  },
+  createMarkup() {
+    const input = createCodeInput();
+    const slots = document.createElement('div');
+    slots.setAttribute('data-otp-slots', '');
+    slots.setAttribute('aria-hidden', 'true');
+    slots.append(document.createElement('span'));
+    return { nodes: [input, slots], control: input };
+  },
+  createReplacement() {
+    return createCodeInput();
+  },
+  async activate(control) {
+    // `type` alone does not click an input that already has focus.
+    await userEvent.click(control);
+    await userEvent.keyboard('1');
+    // `complete` is dispatched in a later task.
+    await nextTask();
+  },
+  readState(host) {
+    // Only the host writes the slot, so it shows which input the host follows.
+    return {
+      slot: host.querySelector('span')?.textContent,
+      complete: host.matches(':state(complete)'),
+    };
+  },
 });
