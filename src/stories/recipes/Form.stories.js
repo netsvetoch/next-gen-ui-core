@@ -3,7 +3,7 @@ import { expect, userEvent, within } from 'storybook/test';
 import { bindFieldPatterns, fieldPatternCss, fieldPatternHtml } from './field-pattern.js';
 
 const parityGaps = [
-  'React `errors` prop for server-returned errors keyed by field name and consolidated error rendering. The recipe applies messages to a named control with `setCustomValidity()` and `reportValidity()`, and clears them with `setCustomValidity(\'\')`.',
+  'React `errors` prop for server-returned errors keyed by field name and consolidated error rendering. The recipe applies messages to a named control with `setCustomValidity()` and `reportValidity()`, and clears them with `setCustomValidity(\'\')` followed by an `input` event to resynchronize the field.',
   '`onFormSubmit` value objects (`Form.Values`) and `SubmitEventDetails`, plus React server-action / `useActionState` integration. The recipe reads native `FormData` in a native `submit` listener.',
   '`actionsRef.validate()` imperative validation and `validationMode` (`onSubmit`, `onBlur`, `onChange`). The recipe uses native constraint validation and `:user-invalid`.',
   '`render` prop and state-driven `className` / `style` callbacks receiving `Form.State`.',

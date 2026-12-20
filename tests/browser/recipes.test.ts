@@ -779,6 +779,31 @@ test('the recipes page applies and clears a server error by keyboard without the
   expect(status.textContent).toBe('Submitted work email: person@example.com');
 });
 
+test('the recipes page published server error sequence exposes and clears a prefilled field', async () => {
+  const page = await loadRecipesPage();
+  const email = query<HTMLInputElement>(page, '#recipe-form-email-control');
+  const error = query<HTMLElement>(page, '#recipe-form-email-error');
+  const description = email.getAttribute('aria-describedby');
+  email.defaultValue = 'person@example.com';
+
+  // Run the note's code exactly as the page publishes it.
+  const [apply, report, clear, resync] = [
+    ...query(page, '[data-recipe="form"] .recipe-note').querySelectorAll('code'),
+  ].map((code) => code.textContent!);
+  const run = (...statements: Array<string | undefined>) =>
+    new Function('email', statements.join(';\n'))(email);
+
+  run(apply, report);
+  expect(error.hidden).toBe(false);
+  expect(email.getAttribute('aria-invalid')).toBe('true');
+
+  run(clear, resync);
+  expect(email.validity.valid).toBe(true);
+  expect(error.hidden).toBe(true);
+  expect(email.hasAttribute('aria-invalid')).toBe(false);
+  expect(email.getAttribute('aria-describedby')).toBe(description);
+});
+
 test('Button recipe keeps Enter and Space on type="button" inside a form from submitting', async () => {
   const recipe = mountButtonRecipe();
 
