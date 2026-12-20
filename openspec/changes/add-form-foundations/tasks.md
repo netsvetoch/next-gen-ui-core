@@ -23,7 +23,7 @@
 
 ## 5. Checkbox group
 
-- [ ] 5.1 Implement `ngui-checkbox-group` in `src/checkbox-group.js`: live `value` getter and silent setter, nested-group isolation, parent state and capture-phase parent and member reconciliation, and group `disabled` with authored-state restore. Add `tests/browser/checkbox-group.test.ts` for every scenario, including duplicate member values, members added while disabled and bubble listeners seeing settled state. Verify that the file passes.
+- [x] 5.1 Implement `ngui-checkbox-group` in `src/checkbox-group.js`: live `value` getter and silent setter, nested-group isolation, parent state and capture-phase parent and member reconciliation, and group `disabled` with authored-state restore. Add `tests/browser/checkbox-group.test.ts` for every scenario, including duplicate member values, members added while disabled and bubble listeners seeing settled state. Verify that the file passes.
 - [ ] 5.2 Add a Storybook story with a labeled group, a parent checkbox and a nested group. Verify that `pnpm build-storybook` succeeds and that `Tab`, `Space` and screen-reader-visible mixed state work in the story.
 
 ## 6. Radio group

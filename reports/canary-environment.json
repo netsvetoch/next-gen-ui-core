@@ -1,22 +1,42 @@
 {
-  "generatedAt": "2026-12-20T04:55:15.334Z",
+  "generatedAt": "2026-12-20T05:01:15.677Z",
   "browser": null,
   "launchOptions": null,
   "results": {
     "status": "passed",
-    "files": 1,
+    "files": 3,
     "tests": {
-      "passed": 15,
+      "passed": 19,
       "failed": 0,
       "skipped": 0,
       "pending": 0
     },
     "suites": [
       {
-        "file": "tests/browser/switch.test.ts",
+        "file": "tests/browser/checkbox-group.test.ts",
         "status": "passed",
         "tests": {
-          "passed": 15,
+          "passed": 9,
+          "failed": 0,
+          "skipped": 0,
+          "pending": 0
+        }
+      },
+      {
+        "file": "tests/browser/readme-coverage.test.ts",
+        "status": "passed",
+        "tests": {
+          "passed": 3,
+          "failed": 0,
+          "skipped": 0,
+          "pending": 0
+        }
+      },
+      {
+        "file": "tests/browser/registration.test.ts",
+        "status": "passed",
+        "tests": {
+          "passed": 7,
           "failed": 0,
           "skipped": 0,
           "pending": 0
