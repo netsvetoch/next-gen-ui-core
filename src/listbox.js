@@ -314,6 +314,8 @@ export class NguiListboxElement extends HTMLElement {
     const options = this.#findOptions()
     let start = options.findIndex((option) => valueOf(option) === this.#anchor)
     if (start < 0) {
+      // A disabled option alone is no range and doesn't become the anchor.
+      if (origin === target && !isEnabled(target)) return
       start = options.indexOf(origin)
       this.#anchor = valueOf(origin)
     }
@@ -335,14 +337,15 @@ export class NguiListboxElement extends HTMLElement {
   }
 
   /**
-   * A click, Space or Enter on an option.
+   * A click, Space or Enter on an option. A disabled option can end a Shift
+   * range, but is never selected.
    * @param {HTMLElement} option
    * @param {MouseEvent | KeyboardEvent} event
    */
   #activate(option, event) {
-    if (!isEnabled(option)) return
     const mode = this.#mode()
     if (mode !== 'single' && event.shiftKey) this.#selectRange(option, option)
+    else if (!isEnabled(option)) return
     else if (mode === 'multiple' || (mode === 'opt-in' && (event.ctrlKey || event.metaKey))) {
       this.#toggle(option)
     } else this.#replace(option)

@@ -364,6 +364,26 @@ test.each(['multiple', 'multiple="opt-in"'])('selects a range with %s', async (a
   expect(changes()).toBe(6);
 });
 
+test.each(['multiple', 'multiple="opt-in"'])(
+  'selects a range up to a disabled option with %s',
+  async (attribute) => {
+    const host = mount(fruits(attribute));
+    const cherry = getOption(host, 'cherry');
+    cherry.setAttribute('aria-disabled', 'true');
+    const changes = countChanges(host);
+
+    // Without an anchor there is no range, and a disabled option doesn't become one.
+    await userEvent.click(cherry, { force: true, modifiers: ['Shift'] });
+    expect(host.value).toEqual([]);
+    expect(changes()).toBe(0);
+
+    await userEvent.click(getOption(host, 'banana'));
+    await userEvent.click(cherry, { force: true, modifiers: ['Shift'] });
+    expect(host.value).toEqual(['banana', 'blueberry']);
+    expect(changes()).toBe(2);
+  },
+);
+
 test('fires one change event for each action that changes the selection', async () => {
   const host = mount(fruits('multiple'));
   getOption(host, 'cherry').setAttribute('aria-disabled', 'true');
