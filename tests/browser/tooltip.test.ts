@@ -585,16 +585,33 @@ test('cleans up library-owned descriptions and roles across replacement, ID chan
   expect(host.matches(':state(open)')).toBe(false);
   surface.hidePopover();
 
-  // Disconnecting clears host custom state and listeners; reconnecting keeps associations intact.
+  // Disconnecting releases the owned description; reconnecting restores it.
   host.remove();
   expect(host.matches(':state(open)')).toBe(false);
-  expect(replacementTrigger.getAttribute('aria-describedby')).toBe(replacementSurfaceId);
+  expect(replacementTrigger.hasAttribute('aria-describedby')).toBe(false);
   expect(replacementSurface.getAttribute('role')).toBe('tooltip');
 
   document.body.appendChild(host);
   await nextMicrotask();
   expect(replacementTrigger.getAttribute('aria-describedby')).toBe(replacementSurfaceId);
   expect(replacementSurface.getAttribute('role')).toBe('tooltip');
+});
+
+test('drops the previous hint description when a trigger moves from a disconnected tooltip', async () => {
+  const source = createTooltipFixture({ includeHelpText: true });
+  const destination = createTooltipFixture();
+  expect(source.trigger.getAttribute('aria-describedby')).toBe(`${source.helpId} ${source.hintId}`);
+
+  source.host.remove();
+  source.trigger.setAttribute('interestfor', destination.hintId);
+  destination.trigger.replaceWith(source.trigger);
+  mount(`<p id="${source.hintId}">Unrelated content</p>`);
+  await nextMicrotask();
+
+  expect(source.trigger.getAttribute('aria-describedby')).toBe(
+    `${source.helpId} ${destination.hintId}`,
+  );
+  expect(source.trigger.ariaDescribedByElements).toEqual([source.helpText, destination.surface]);
 });
 
 test('preserves trigger node, author styles, listener, and focus indication across upgrade', async () => {
