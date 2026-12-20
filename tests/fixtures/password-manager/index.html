@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>Password manager check</title>
+  </head>
+  <body>
+    <main>
+      <h1>Password manager check</h1>
+      <p>Use test credentials only.</p>
+      <form method="post" action="/signup">
+        <p>
+          <label for="username">Username</label>
+          <input type="text" id="username" name="username" autocomplete="username" required />
+        </p>
+        <p>
+          <label for="password">New password</label>
+          <ngui-password-field>
+            <input type="password" id="password" name="password" autocomplete="new-password" required />
+            <button type="button" commandfor="password" command="--toggle-reveal">Show password</button>
+          </ngui-password-field>
+        </p>
+        <button type="submit">Create account</button>
+      </form>
+    </main>
+    <script type="module">
+      import { defineAll } from '/dist/index.mjs'
+
+      defineAll()
+    </script>
+  </body>
+</html>

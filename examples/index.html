@@ -92,7 +92,8 @@
 
       <section aria-labelledby="form-heading">
         <h2 id="form-heading">Form Controls</h2>
-        <form id="example-form">
+        <p id="example-form-note">This static demo sends nothing: submitting stays on this page.</p>
+        <form id="example-form" method="post" aria-describedby="example-form-note">
           <fieldset>
             <legend>Account form</legend>
             <fieldset>
@@ -380,6 +381,9 @@
       import { defineAll } from '../dist/index.mjs'
 
       defineAll()
+
+      // No server here. `method="post"` also keeps the values out of the URL if this script fails to load.
+      document.getElementById('example-form').addEventListener('submit', (event) => event.preventDefault())
 
       document.getElementById('example-price').formatOptions = { style: 'currency', currency: 'USD' }
 
