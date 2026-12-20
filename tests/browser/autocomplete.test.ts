@@ -173,6 +173,23 @@ test('exposes an open combobox with its active descendant', async () => {
   expect(host.querySelectorAll('[role="option"][tabindex], [role="option"][aria-selected]')).toHaveLength(0);
 });
 
+test('refilters when the text of an existing option is edited in place', async () => {
+  const { host, input } = page({ attributes: 'auto-highlight' });
+  await userEvent.type(input, 'can');
+  expect(visible(host)).toEqual(['Canada']);
+  expect(highlighted(host)).toBe('Canada');
+
+  // Edits the existing text node, so no node is added or removed.
+  getOption(host, 'Canada').firstChild!.nodeValue = 'United States';
+  await nextTask();
+
+  expect(visible(host)).toEqual([]);
+  const active = (input as HTMLInputElement & { ariaActiveDescendantElement: Element | null })
+    .ariaActiveDescendantElement;
+  expect(active === null || !active.closest('[hidden]')).toBe(true);
+  expect(highlighted(host)).toBeNull();
+});
+
 test('skips focusable options with Tab in both directions', async () => {
   const { host, input, clear } = page({ attributes: 'open-on-click' });
   const canada = getOption(host, 'Canada');

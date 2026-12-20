@@ -165,6 +165,24 @@ test('binds a popup added after upgrade', async () => {
   expect(visible(host)).toEqual(['mx']);
 });
 
+test('refilters when the text of an existing option is edited in place', async () => {
+  const { host, input } = page();
+  await userEvent.type(input, 'can');
+  expect(visible(host)).toEqual(['ca']);
+  await userEvent.keyboard('{ArrowDown}');
+  expect(highlighted(host)).toBe('ca');
+  expect(activeDescendant(input)).toBe(getOption(host, 'ca'));
+
+  // Edits the existing text node, so no node is added or removed.
+  getOption(host, 'ca').firstChild!.nodeValue = 'United States';
+  await nextTask();
+
+  expect(visible(host)).toEqual([]);
+  const active = activeDescendant(input);
+  expect(active === null || !active.closest('[hidden]')).toBe(true);
+  expect(highlighted(host)).toBeNull();
+});
+
 test('exposes a collapsed combobox that controls its listbox', async () => {
   const { host, input } = page();
 

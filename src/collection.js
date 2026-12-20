@@ -174,6 +174,8 @@ export function observeOptions(root, onChange) {
   observer.observe(root, {
     childList: true,
     subtree: true,
+    // Labels come from text, so editing an existing text node changes them.
+    characterData: true,
     attributeFilter: ['role', 'data-value', 'data-label', 'aria-disabled'],
   })
   return () => observer.disconnect()
