@@ -143,7 +143,7 @@ The primitive verification suite targets an explicit Chrome Canary executable (n
 | Anchor flipping (`position-area` and `position-try-fallbacks`) | `anchor-flipping` | None (default) | `ngui-popover`, `ngui-tooltip` |
 | Canceled activation (prevented click restores native state) | `canceled-activation` | None (default) | `ngui-checkbox`, `ngui-switch`, `ngui-radio-group` |
 | `ElementInternals` ARIA (`role` and `ariaReadOnly`) | `internals-aria` | None (default) | `ngui-radio-group`, `ngui-toggle-group` |
-| User validity (`:user-valid` and `:user-invalid` after interaction or submission) | `user-validity` | None (default) | Field recipe, Input recipe, Form recipe |
+| User validity (`:user-valid` and `:user-invalid` after an edited blur or submission) | `user-validity` | None (default) | Field recipe, Input recipe, Form recipe |
 
 `ngui-tabs` and `ngui-toggle-group` are not listed for custom states: `ngui-tabs` exposes selection through `aria-selected` on the tab buttons and its read-only `selectedId` property, and `ngui-toggle-group` exposes pressed state through `aria-pressed` on its `ngui-toggle` items and its managed `focusgroup` attribute, without using `ElementInternals.states` or `:state()`. The Button, Separator and Fieldset recipes rely on baseline native HTML behavior (native `button`, `hr` / `role="separator"`, and `fieldset[disabled]`) and need no Canary-specific probe; their checks run in `tests/browser/recipes.test.ts` on the same documented build.
 
@@ -213,7 +213,7 @@ Verified [examples/index.html](examples/index.html) (loading `dist/index.mjs` ov
 | --- | --- | --- |
 | Page boundary | Six recipe sections, no package import or module script, no `ngui-*` tags defined, no library stylesheet, inline non-module script | Passed |
 | Button | Pointer click, `Enter` and `Space` on `type="button"` run the action without submitting; explicit submit works; loading button stays focused with `aria-disabled="true"`, AX `disabled: true` / `focusable: true`, guarded click/`Enter`/`Space`; reset restores it; link-styled action stays an anchor | Passed |
-| Input | Quiet initial state (hidden error, no `:user-invalid`, error absent from AX description), empty blur and submit show `:user-invalid` / visible error / `aria-invalid="true"` / AX `invalid: "true"` with error in description, valid entry shows `:user-valid`, hides and removes error from description, and submits | Passed |
+| Input | Quiet initial state (hidden error, no `:user-invalid`, error absent from AX description), untouched blur stays quiet, edited-then-empty blur and empty submit show `:user-invalid` / visible error / `aria-invalid="true"` / AX `invalid: "true"` with error in description, valid entry shows `:user-valid`, hides and removes error from description, and submits | Passed |
 | Field | Same quiet initial, submit-blocking invalid state, `:user-invalid`, visible error and AX `invalid: "true"` description lifecycle; valid submission clears the error and saves | Passed |
 | Separator | Horizontal `hr` and vertical `role="separator"` expose AX `separator` role with `horizontal` / `vertical` orientation, neither focusable, skipped by `Tab` | Passed |
 | Fieldset | Toggle via `Space` disables the fieldset; native and `ngui-checkbox`-wrapped inputs match `:disabled`, expose AX `disabled: true`, and ignore forced pointer clicks; re-enabling restores typing and checkbox activation | Passed |

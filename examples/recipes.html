@@ -624,7 +624,8 @@
         <p>
           A native control associated with a <code>label</code>, description and hidden error message. Visible
           valid and invalid styling uses <code>:user-valid</code> and <code>:user-invalid</code>. The error
-          becomes visible and joins the accessible description only after interaction or submission.
+          becomes visible and joins the accessible description only after an edited value loses focus or the form is
+          submitted. Focusing and leaving the control without an edit stays quiet.
         </p>
 
         <div class="recipe-field-demo">

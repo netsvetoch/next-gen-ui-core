@@ -720,7 +720,7 @@ test('Button recipe keeps a loading button focusable, unavailable and guarded wh
 });
 
 for (const recipe of [INPUT_RECIPE, FIELD_RECIPE]) {
-  test(`${recipe.name} recipe stays quiet on load and exposes the error in the description only after blur while visible`, async () => {
+  test(`${recipe.name} recipe stays quiet on load and exposes the error in the description only after an edited blur while visible`, async () => {
     const fixture = mountFieldRecipe(recipe.options);
     const { control, description, error, neutral } = fixture;
     const label = recipe.options.label;
@@ -797,6 +797,28 @@ for (const recipe of [INPUT_RECIPE, FIELD_RECIPE]) {
     );
     expect(textboxAx.description?.value).toBe(descriptionText);
     expect(textboxAx.description?.value).not.toContain(errorText);
+  });
+
+  test(`${recipe.name} recipe stays quiet when an untouched control loses focus`, async () => {
+    const { control, description, error } = mountFieldRecipe(recipe.options);
+
+    control.focus();
+    expect(document.activeElement).toBe(control);
+    await userEvent.tab();
+    expect(document.activeElement).not.toBe(control);
+
+    expect(control.matches(':invalid')).toBe(true);
+    expect(control.matches(':user-invalid')).toBe(false);
+    expect(error.hidden).toBe(true);
+    expect(control.hasAttribute('aria-invalid')).toBe(false);
+    expect(control.getAttribute('aria-describedby')).toBe(description.id);
+
+    const textboxAx = await waitForAxNode(
+      (node) => node.role?.value === 'textbox' && node.name?.value === recipe.options.label,
+      `the untouched ${recipe.name} recipe textbox`,
+    );
+    expect(textboxAx.description?.value).toBe(recipe.options.description);
+    expect(axProperty(textboxAx, 'invalid')).toBe('false');
   });
 
   test(`${recipe.name} recipe blocks submission and marks a required empty control :user-invalid with the error in its description`, async () => {

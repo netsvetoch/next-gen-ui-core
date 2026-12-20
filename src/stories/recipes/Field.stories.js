@@ -64,7 +64,7 @@ export default {
           '**Markup contract:**',
           '- Put the `<label for="…">` before the control, or wrap the control in the label.',
           '- Point `aria-describedby` at the description. Keep the error hidden and out of `aria-describedby` until the error is visible.',
-          '- The error stays quiet on load. After blur or submission, `:user-invalid` matches and the author script reveals the error.',
+          '- The error stays quiet on load. After the value is edited and the control loses focus, or after submission, `:user-invalid` matches and the author script reveals the error. Focusing and leaving without an edit stays quiet.',
           '',
           '**Author validation script (required on Canary):** Chrome Canary does not expose native `:invalid` or `:user-invalid` as an invalid state in the accessibility tree, and `aria-errormessage` is only exposed when `aria-invalid="true"` is authored. The smallest script toggles `aria-invalid` and the error reference on `invalid`, `input` and `blur`:',
           '',

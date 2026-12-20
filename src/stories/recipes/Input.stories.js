@@ -64,7 +64,7 @@ export default {
           '**Markup contract:**',
           '- Give the native `<input>` an explicit `type`, `id` and `name`, and associate it with a `<label for="…">`.',
           '- Reference the description with `aria-describedby`. Keep the error element hidden and out of `aria-describedby` until validation becomes user-visible.',
-          '- Style valid and invalid states with `:user-valid` and `:user-invalid`, which stay quiet before interaction or submission.',
+          '- Style valid and invalid states with `:user-valid` and `:user-invalid`, which stay quiet until an edited value loses focus or the form is submitted. Focusing and leaving without an edit stays quiet.',
           '',
           '**Validation script:** on Canary, native validity is not exposed to the accessibility tree and `aria-errormessage` is ignored without `aria-invalid`. The recipe toggles `aria-invalid="true"` and adds the error id to `aria-describedby` on `invalid`, `input` and `blur`, removing them when the control is no longer `:user-invalid`. See the Field recipe for the full snippet.',
           '',

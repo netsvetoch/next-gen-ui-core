@@ -32,8 +32,12 @@ The Button recipe SHALL use a native `button` with an explicit `type`. It SHALL 
 The Field recipe SHALL associate a native control with a `label`, a description and an error message. Visible valid and invalid styling SHALL use `:user-valid` and `:user-invalid`. The error text SHALL reach assistive technology only while it is visible, using native invalid state where Canary exposes it, or else the smallest author script the recipe documents. The Input recipe SHALL be a native `input` within that pattern.
 
 #### Scenario: Show an error after interaction
-- **WHEN** a user leaves a required recipe input empty after focusing it, or submits its form
+- **WHEN** a user edits a required recipe input, leaves it empty and moves focus away, or submits its form while it is empty
 - **THEN** the control matches `:user-invalid`, the author-written error becomes visible, and assistive technology reports the control as invalid with the description and error text
+
+#### Scenario: Stay quiet after an untouched blur
+- **WHEN** a user focuses an empty required recipe input and moves focus away without editing it
+- **THEN** the control matches `:invalid` but not `:user-invalid`, the error stays hidden and the error text is not part of the control's accessible description
 
 #### Scenario: Stay quiet before interaction
 - **WHEN** a page loads with an empty required recipe input
