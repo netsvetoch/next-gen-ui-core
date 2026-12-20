@@ -43,7 +43,7 @@
 
 ## 5. Listbox
 
-- [ ] 5.1 Implement `ngui-listbox` in `src/listbox.js`. It covers:
+- [x] 5.1 Implement `ngui-listbox` in `src/listbox.js`. It covers:
   - the internals role, multiselectable, orientation and disabled state;
   - `focusgroup` with `loop` and horizontal tokens, and `tabindex` management including `disabled`;
   - the authored initial selection, `value` with silent writes, and `aria-selected`;
