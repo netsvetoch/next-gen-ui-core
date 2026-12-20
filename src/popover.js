@@ -173,6 +173,11 @@ export class NguiPopoverElement extends HTMLElement {
       this.#surface = nextSurface
       if (nextSurface && signal) {
         nextSurface.addEventListener(
+          'beforetoggle',
+          (event) => this.#syncBeforeClose(nextSurface, event),
+          { signal }
+        )
+        nextSurface.addEventListener(
           'toggle',
           () => this.#syncFrom(nextSurface),
           { signal }
@@ -181,6 +186,31 @@ export class NguiPopoverElement extends HTMLElement {
     }
 
     this.#sync()
+  }
+
+  /**
+   * Synchronize closed state before native focus restoration runs so screen
+   * readers do not announce stale `aria-expanded="true"` when Escape returns
+   * focus to the invoker. The subsequent `toggle` event reconciles final state.
+   * @param {HTMLElement} surface
+   * @param {Event} event
+   */
+  #syncBeforeClose(surface, event) {
+    if (
+      this.#surface !== surface ||
+      !this.isConnected ||
+      surface.parentElement !== this
+    ) {
+      return
+    }
+    const toggleEvent = /** @type {ToggleEvent} */ (event)
+    if (toggleEvent.newState !== 'closed') {
+      return
+    }
+    syncCustomState(this.#internals, 'open', false)
+    if (this.#trigger && this.#trigger.parentElement === this) {
+      setAttributeIfChanged(this.#trigger, 'aria-expanded', 'false')
+    }
   }
 
   /** @param {HTMLElement} surface */

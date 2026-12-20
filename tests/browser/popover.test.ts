@@ -240,11 +240,24 @@ test('closes on Escape and returns focus to the invoker when focus was inside', 
   await userEvent.keyboard('{Tab}');
   expect(document.activeElement).toBe(insideInput);
 
+  let expandedOnFocusReturn: string | null = null;
+  let stateOpenOnFocusReturn: boolean | null = null;
+  trigger.addEventListener(
+    'focus',
+    () => {
+      expandedOnFocusReturn = trigger.getAttribute('aria-expanded');
+      stateOpenOnFocusReturn = host.matches(':state(open)');
+    },
+    { once: true },
+  );
+
   await userEvent.keyboard('{Escape}');
   await waitForCondition(
     () => !surface.matches(':popover-open') && !host.matches(':state(open)'),
     'Escape should close the popover',
   );
+  expect(expandedOnFocusReturn).toBe('false');
+  expect(stateOpenOnFocusReturn).toBe(false);
   expect(host.open).toBe(false);
   expect(trigger.getAttribute('aria-expanded')).toBe('false');
   expect(document.activeElement).toBe(trigger);

@@ -89,6 +89,77 @@
           </details>
         </ngui-accordion>
       </section>
+
+      <section aria-labelledby="nested-heading">
+        <h2 id="nested-heading">Nested Controls</h2>
+
+        <ngui-popover>
+          <button type="button" commandfor="nested-popover" command="toggle-popover">Open popover with tooltip</button>
+          <div id="nested-popover" popover="auto">
+            <p>Popover containing a nested tooltip.</p>
+            <p id="nested-trigger-help">Additional help text.</p>
+            <ngui-tooltip>
+              <button type="button" interestfor="nested-tooltip" aria-describedby="nested-trigger-help">
+                Nested info
+              </button>
+              <div id="nested-tooltip" popover="hint">Hint inside open popover.</div>
+            </ngui-tooltip>
+          </div>
+        </ngui-popover>
+
+        <ngui-tabs>
+          <div role="tablist" aria-label="Nested control tabs" focusgroup="tablist nomemory wrap">
+            <button
+              type="button"
+              role="tab"
+              id="nested-tab-controls"
+              aria-controls="nested-panel-controls"
+              aria-selected="true"
+              focusgroupstart
+            >
+              Controls
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="nested-tab-notes"
+              aria-controls="nested-panel-notes"
+              aria-selected="false"
+            >
+              Notes
+            </button>
+          </div>
+          <div id="nested-panel-controls" role="tabpanel" aria-labelledby="nested-tab-controls">
+            <form>
+              <ngui-toggle>
+                <button type="button">Enable notifications</button>
+              </ngui-toggle>
+            </form>
+          </div>
+          <div id="nested-panel-notes" role="tabpanel" aria-labelledby="nested-tab-notes" hidden="until-found">
+            <p>Searchable nested panel notes.</p>
+          </div>
+        </ngui-tabs>
+
+        <ngui-dialog>
+          <button type="button" commandfor="nested-dialog" command="show-modal">Open dialog with accordion</button>
+          <dialog id="nested-dialog" aria-labelledby="nested-dialog-title">
+            <h3 id="nested-dialog-title">Preferences</h3>
+            <label>Display name <input type="text" autofocus /></label>
+            <ngui-accordion exclusive>
+              <details open>
+                <summary>General</summary>
+                <p>General preferences.</p>
+              </details>
+              <details>
+                <summary>Privacy</summary>
+                <p>Privacy preferences.</p>
+              </details>
+            </ngui-accordion>
+            <button type="button" commandfor="nested-dialog" command="close">Close preferences</button>
+          </dialog>
+        </ngui-dialog>
+      </section>
     </main>
 
     <script type="module">

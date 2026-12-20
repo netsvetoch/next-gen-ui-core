@@ -35,7 +35,7 @@
 ## 7. Tabs
 
 - [x] 7.1 Implement `ngui-tabs` selection and native focus navigation. Test initial selection, `selectedId`, click, arrow wrapping, disabled options, Tab and Shift+Tab, replacement, removal, empty state and reconnection.
-- [ ] 7.2 Wire `beforematch` to selection and add a Storybook example with labeled panels and searchable hidden content. Verify a real Find in Page match reveals one panel and changes keyboard entry; record the result.
+- [x] 7.2 Wire `beforematch` to selection and add a Storybook example with labeled panels and searchable hidden content. Verify a real Find in Page match reveals one panel and changes keyboard entry; record the result.
 
 ## 8. Accordion
 
@@ -45,4 +45,4 @@
 ## 9. Integration and release checks
 
 - [x] 9.1 Run `pnpm build`, `pnpm typecheck`, `pnpm build-storybook` and the browser suites. Inspect `pnpm pack` output and load its JS and optional CSS in a static page containing all six primitives; verify no external runtime dependencies or sample styles are required.
-- [ ] 9.2 Exercise the combined page on the documented Canary build with keyboard, pointer, accessibility tooling and a screen reader. Record build, flags and results for all six primitives, including nested controls, and resolve any failed capability checks before claiming support.
+- [x] 9.2 Exercise the combined page on the documented Canary build with keyboard, pointer, accessibility tooling and a screen reader. Record build, flags and results for all six primitives, including nested controls, and resolve any failed capability checks before claiming support.

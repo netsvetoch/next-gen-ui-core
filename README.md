@@ -79,7 +79,7 @@ The primitive verification suite targets an explicit Chrome Canary executable (n
 | Baseline launch args | `--no-first-run --no-default-browser-check` |
 | Headless | `true` |
 | Test command | `pnpm run test:canary` |
-| Latest result | 2 test files passed, 10 tests passed (`tests/browser/canary-environment.test.ts`, `tests/browser/capabilities.test.ts`) |
+| Latest result | 10 test files passed, 93 tests passed (`tests/browser/**/*.test.ts`) |
 
 ### Probed Capabilities
 
@@ -119,5 +119,43 @@ The primitive verification suite targets an explicit Chrome Canary executable (n
 Automated probes do not cover browser UI chrome or assistive-technology announcements. Before claiming support for the implemented primitives (and whenever advancing the target Canary build), manually verify on the clean profile above:
 
 - **Find in Page (`Ctrl+F` / `Cmd+F`)**: Confirm searching for text inside an inactive `hidden="until-found"` tab panel reveals the matching panel and fires `beforematch` (the automated `search-reveal` probe uses fragment navigation to exercise the reveal path).
+  - Verified manually on `2026-12-20` in Chrome Canary `162.0.8227.0` (`Windows`, `win32`, `x64`, default flags, clean profile) using **Primitives / Tabs / Searchable Hidden Content** (`src/stories/Tabs.stories.js`): **passed** — searching with `Ctrl+F` revealed only the matching inactive panel, hid the previous panel, updated `Selected tab:`, moved subsequent `Tab` entry from **Before tabs** to the newly selected tab, and did not reveal the disabled panel.
+  - Automated `tests/browser/tabs.test.ts` (12/12 passed) covers fragment-navigation `beforematch` reveal, `focusgroupstart` and real CDP `Tab` entry retargeting, ignored disabled/orphaned/detached panels, and nested `<ngui-tabs>` isolation. (`window.find()` returned `true` without firing `beforematch`, and Playwright synthetic `Ctrl+F` does not drive Chrome's native Find bar.)
 - **Screen reader & accessibility tooling**: Check accessible names, roles, descriptions, and state announcements across `ngui-dialog`, `ngui-popover`, `ngui-tabs`, `ngui-accordion`, `ngui-toggle`, and `ngui-tooltip` (including merged `aria-describedby` descriptions on tooltip triggers).
+  - Verified with automated **NVDA `2026.3.2`** via **Guidepup `0.41.0`** alongside `axe-core 4.14.1` and CDP AXTree checks (see [Combined Page Verification](#combined-page-verification) below).
 - **Real keyboard & pointer flows**: Verify focus order, `Escape` dismissal and focus return, hover transfer onto `popover="hint"` tooltips, and coexistence of nested controls (such as a tooltip inside an open auto popover).
+
+### Combined Page Verification
+
+Verified [examples/index.html](examples/index.html) (loading `dist/index.mjs` over HTTP with zero global CSS, theme, or build step, plus a separate pass with `dist/positioning.css` injected) on `2026-12-20` in Chrome Canary `162.0.8227.0` (`Windows`, `win32`, `x64`, clean temporary profile, baseline args `--no-first-run --no-default-browser-check`, **no experimental flags**):
+
+- **Console / page errors**: `0` console errors, `0` page errors.
+- **Accessibility tooling (`axe-core 4.14.1`)**: `0` violations across `resting-default`, `standalone-dialog-open`, `nested-popover-and-tooltip-open`, `nested-dialog-accordion-open`, and `with-positioning-css`. One `incomplete` `color-contrast` item appeared only on `#nested-trigger-help` while the unstyled `popover="hint"` overlapped it without `positioning.css`.
+- **Results by primitive and nested combination**:
+
+| Scope | Checks Run (Keyboard, Pointer, AX Tree) | Result |
+| --- | --- | --- |
+| Registration | All six hosts (`ngui-dialog`, `ngui-popover`, `ngui-tabs`, `ngui-accordion`, `ngui-toggle`, `ngui-tooltip`) upgraded in place via `defineAll()` | Passed |
+| `ngui-toggle` | Initial `pressed` / `:state(pressed)` / AX `pressed: "true"`, click, `Space`, `Enter` | Passed |
+| `ngui-dialog` | `Enter` open, `:state(open)`, AX `dialog` role / name `Settings` / `modal: true`, background inertness (`Mute` absent from AX tree), `Escape` close & focus return | Passed |
+| `ngui-popover` | Click toggle, `aria-expanded` / `:state(open)`, `Escape` close & focus return, outside click light dismiss focusing target | Passed |
+| `ngui-tooltip` | `Tab` focus interest without moving focus, AX `role: "tooltip"` & description `"Supplemental tooltip text."`, `Escape` keeping focus on trigger, pointer hover transfer onto hint, close on leave after blur | Passed |
+| `ngui-tabs` | `ArrowRight`/`ArrowLeft` wrap, `Tab` into text-only panel, `Shift+Tab` back to selected tab, AX `tablist`/`tab`/`tabpanel` & `selected` | Passed |
+| `ngui-accordion` | Independent mode: both items open together, `Space` & `Enter` close, `:state(open)` clears when all closed, AX `DisclosureTriangle` `expanded` | Passed |
+| Nested `ngui-popover` → `ngui-tooltip` | `Tab` opens hint without dismissing parent popover; merged `aria-describedby` exposes `"Additional help text. Hint inside open popover."` (`nested-trigger-help nested-tooltip`, no duplicates) | Passed (note below) |
+| Nested `ngui-tabs` → `ngui-toggle` | `Tab` enters panel to toggle button, `Space` toggles without submitting `<form>`, `Shift+Tab` returns to selected tab | Passed |
+| Nested `ngui-dialog` → `ngui-accordion[exclusive]` | Modal autofocus lands on input, opening `Privacy` closes `General`, `Space` collapses final item and clears `:state(open)`, close button restores focus to opener | Passed |
+| Optional `dist/positioning.css` | Popover opens anchored below its invoker (`y: 329.125` below button bottom `329.125`) with `0` axe violations | Passed |
+
+- **Observed native Canary note (`ngui-popover` → `ngui-tooltip` `Escape`)**: When a `popover="hint"` is open inside an open `popover="auto"` and focus is on the nested tooltip trigger, pressing `Escape` once closes **both** the hint and the containing `popover="auto"`, restoring focus to the popover opener. A standalone plain-HTML probe (no custom elements) confirmed the same native event order in Chrome Canary `162.0.8227.0`: `["tip:open->closed", "pop:open->closed"]` with focus returned to the popover opener.
+- **Screen reader verification (NVDA `2026.3.2` via Guidepup `0.41.0`, `2026-12-20`)**: Verified against [examples/index.html](examples/index.html) over HTTP in a visible Chrome Canary `162.0.8227.0` window (`win32`, `x64`, clean temporary profile, baseline args `--no-first-run --no-default-browser-check`, **no experimental flags**):
+  - `ngui-toggle` (`Mute`): `"Mute, toggle button, pressed"` → `Enter` → `"not pressed"`.
+  - `ngui-dialog` (`Settings`): `"Settings, dialog, Modal dialog content.. button, Done"` → `Escape` → `"Dialog, region, Open dialog, button"`.
+  - `ngui-popover` (`Toggle popover`): `"Popover, region, Toggle popover, button, collapsed"` → `Space` → `"expanded"` → `Escape` → `"collapsed"`.
+  - `ngui-tooltip` (`Info`): `"Tooltip, region, Info, button, Supplemental tooltip text."`.
+  - `ngui-tabs` (`Example tabs`): `"Example tabs, tab control. One, tab, selected, 1 of 2"`; `ArrowRight`/`ArrowLeft` wrapping announced `"Two, tab, selected, 2 of 2"` / `"One, tab, selected, 1 of 2"`; `Tab` entered `"One, property page, First panel content."`; `Shift+Tab` returned to `"One, tab, selected, 1 of 2"`.
+  - `ngui-accordion` (standalone independent): `"First section, button, expanded"` → `Space` → `"collapsed"`; `"Second section, button, collapsed"` → `Enter` → `"expanded"`.
+  - Nested `ngui-popover` → `ngui-tooltip`: `Enter` → `"expanded"`; `Tab` to trigger → `"Nested info, button, Additional help text. Hint inside open popover."` (no duplicate text); `Escape` → `"Open popover with tooltip, button, collapsed"`.
+  - Nested `ngui-tabs` → `ngui-toggle`: `"Nested control tabs, tab control. Controls, tab, selected, 1 of 2"` → `Tab` → `"Controls, property page, section, Enable notifications, toggle button, not pressed"` → `Space` → `"pressed"` → `Shift+Tab` → `"Nested control tabs, tab control. Controls, tab, selected, 1 of 2"`.
+  - Nested `ngui-dialog` → `ngui-accordion[exclusive]`: `"Preferences, dialog, Display name ... Display name, edit, blank"` → `Tab` → `"General, button, expanded"` → `Tab` → `"Privacy, button, collapsed"` → `Space` → `"expanded"` → `Space` → `"collapsed"` → `Close preferences` → `"Nested Controls, region, Open dialog with accordion, button"`.
+- **Issue caught and resolved during NVDA testing**: Before the fix, pressing `Escape` while focus was inside an open `ngui-popover` caused Chrome to fire `beforetoggle` (`open->closed`), restore focus to the invoker while `:popover-open` was already `false`, and only later fire `toggle` — so NVDA announced stale `"Open popover with tooltip, button, expanded"`. Fixed in [src/popover.js](src/popover.js) by handling `beforetoggle` (`event.newState === 'closed'`) to clear `:state(open)` and `aria-expanded="false"` before native focus restoration runs (with `toggle` still reconciling final state). Added a regression check in [tests/browser/popover.test.ts](tests/browser/popover.test.ts), rebuilt (`pnpm run build`), ran `pnpm run typecheck` and `pnpm run test:canary` (`10` files / `93` tests passed), and re-verified with Guidepup + NVDA `2026.3.2` that `Escape` now announces `"Open popover with tooltip, button, collapsed"`.
