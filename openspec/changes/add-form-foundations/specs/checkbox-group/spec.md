@@ -7,7 +7,7 @@ Give a set of checkboxes one scriptable value and an optional parent checkbox th
 ## ADDED Requirements
 
 ### Requirement: Shared group value
-`ngui-checkbox-group` SHALL treat each descendant `ngui-checkbox` as a member, unless it belongs to a nested group or has `parent`. Its `value` property SHALL return the input values of checked members in document order. Setting `value` SHALL check exactly the members whose input value is listed, without dispatching events.
+`ngui-checkbox-group` SHALL treat each descendant `ngui-checkbox` as a member, unless it belongs to a nested group or has `parent`. Its `value` property SHALL return the input values of checked members in document order. Setting `value` SHALL check exactly the members whose input value is listed, without dispatching events. Setting `value` is a script write and SHALL still reach read-only members.
 
 #### Scenario: Read the value after user input
 - **WHEN** a user checks a member and a listener on the group handles the resulting `change` event
@@ -17,8 +17,8 @@ Give a set of checkboxes one scriptable value and an optional parent checkbox th
 - **WHEN** script sets `value` to a list naming one existing member and one unknown value
 - **THEN** only the named member is checked, the unknown value is ignored, the getter returns the named member's value and no `change` event fires
 
-### Requirement: Parent checkbox
-A descendant `ngui-checkbox` with `parent` SHALL reflect and control the writable members: those that are enabled and not read-only. It SHALL be checked when all writable members are checked, unchecked when none is or there is no writable member, and mixed otherwise. Activating it SHALL uncheck every writable member when all are checked, and check every writable member otherwise. Disabled and read-only members SHALL keep their state. Adding or removing a member's `readonly` SHALL recalculate the parent. Setting the group's `value` is a script write and SHALL still reach read-only members. Writing a checkbox host's `checked` property from script SHALL recalculate the parent without dispatching events.
+### Requirement: Parent checkbox state
+A descendant `ngui-checkbox` with `parent` SHALL reflect and control the writable members: those that are enabled and not read-only. It SHALL be checked when all writable members are checked, unchecked when none is or there is no writable member, and mixed otherwise. Adding or removing a member's `readonly` SHALL recalculate the parent. Writing a checkbox host's `checked` property from script SHALL recalculate the parent without dispatching events.
 
 #### Scenario: Check members from script
 - **WHEN** script checks some and then all writable members through their host `checked` property
@@ -27,6 +27,9 @@ A descendant `ngui-checkbox` with `parent` SHALL reflect and control the writabl
 #### Scenario: Reflect partial selection
 - **WHEN** a user checks one of three writable members
 - **THEN** the parent checkbox reports a mixed state and its host matches `:state(indeterminate)`
+
+### Requirement: Parent checkbox activation
+Activating the parent checkbox SHALL uncheck every writable member when all are checked, and check every writable member otherwise. Disabled and read-only members SHALL keep their state.
 
 #### Scenario: Toggle all from the parent
 - **WHEN** a user activates a mixed parent checkbox and then activates it again
