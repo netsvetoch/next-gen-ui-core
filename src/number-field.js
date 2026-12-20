@@ -426,7 +426,21 @@ export class NguiNumberFieldElement extends HTMLElement {
   }
 
   /**
-   * Writes the stepped value and nothing else.
+   * Keeps the browser from reporting typing that a step has replaced. After
+   * typing, Chromium still fires its own `change` on blur even though the step
+   * was already reported, and no value write clears that. Changing `type` does,
+   * without events or a focus change.
+   * @param {HTMLInputElement} input
+   */
+  #dropPendingEdit(input) {
+    const type = /** @type {string} */ (input.getAttribute('type'))
+    input.type = 'text'
+    input.setAttribute('type', type)
+  }
+
+  /**
+   * Writes the stepped value. On the bound input it also drops a pending edit,
+   * so the caller reports the change.
    * @param {Node} target The input, or a copy to try the step on.
    * @param {1 | -1} direction
    * @param {number} [amount]
@@ -449,7 +463,9 @@ export class NguiNumberFieldElement extends HTMLElement {
       if (direction > 0) input.stepUp(count)
       else input.stepDown(count)
     }
-    return input.value !== before
+    if (input.value === before) return false
+    if (input === this.#input) this.#dropPendingEdit(input)
+    return true
   }
 
   #sync() {

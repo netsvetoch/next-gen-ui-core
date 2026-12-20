@@ -549,3 +549,87 @@ test.each(['host', 'area'])('stops scrubbing when the %s is removed', async (rem
   await vi.waitFor(() => expect(root.matches(':state(scrubbing)')).toBe(false));
   expect(events).toEqual(removed === 'host' ? ['input:2'] : ['input:2', 'change:2']);
 });
+
+/** Types a real edit, which the browser still has to report with `change`. */
+async function type(input: HTMLInputElement, text: string): Promise<void> {
+  input.focus();
+  await userEvent.keyboard(text);
+}
+
+test('reports one change when a stepper is clicked right after typing', async () => {
+  const { input, up } = parts(mount(field()));
+  await type(input, '5');
+  const events = record(input);
+
+  await userEvent.click(up);
+  input.focus();
+  input.blur();
+
+  expect(events).toEqual(['input:6', 'change:6']);
+});
+
+test('reports one change when a stepper is held right after typing', async () => {
+  const { input, up } = parts(mount(field()));
+  await type(input, '5');
+  const events = record(input);
+
+  await hold(up);
+  vi.advanceTimersByTime(400);
+  await release();
+  input.focus();
+  input.blur();
+
+  expect(events).toEqual(['input:6', 'input:7', 'change:7']);
+});
+
+test('keeps the native change for typing that a held stepper cannot step', async () => {
+  const { input, up } = parts(mount(field('max="5"')));
+  await type(input, '5');
+  const events = record(input);
+
+  // Forced, because actionability waits on an `aria-disabled` button.
+  await userEvent.click(up, { force: true });
+
+  expect(events).toEqual(['change:5']);
+});
+
+test('does not repeat a Shift-step change on blur after typing', async () => {
+  const { input } = parts(mount(field('', 'large-step="10"')));
+  await type(input, '5');
+  const events = record(input);
+
+  await userEvent.keyboard('{Shift>}{ArrowUp}{/Shift}');
+  expect(document.activeElement).toBe(input);
+  input.blur();
+
+  expect(events).toEqual(['input:15', 'change:15']);
+});
+
+test('does not repeat a wheel change on blur, and reports later typing', async () => {
+  const { input } = parts(mount(field('', 'wheel-scrub')));
+  await type(input, '5');
+  const events = record(input);
+
+  input.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, cancelable: true }));
+  input.blur();
+  expect(events).toEqual(['input:6', 'change:6']);
+  input.focus();
+  await userEvent.keyboard('0');
+  const typed = input.value;
+  input.blur();
+
+  expect(events).toEqual(['input:6', 'change:6', `input:${typed}`, `change:${typed}`]);
+});
+
+test('does not repeat a scrub change on blur after typing', async () => {
+  const { area, input } = scrubField('');
+  await type(input, '5');
+  const events = record(input);
+
+  await drag(area, 20);
+  await moveTo(area, 24);
+  await release();
+  input.blur();
+
+  expect(events).toEqual(['input:7', 'change:7']);
+});
