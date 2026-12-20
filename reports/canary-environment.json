@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-20T12:45:54.966Z",
+  "generatedAt": "2026-12-20T12:47:58.414Z",
   "browser": {
     "version": "162.0.8228.0",
     "platform": "Windows",
@@ -19,7 +19,7 @@
     "status": "passed",
     "files": 17,
     "tests": {
-      "passed": 269,
+      "passed": 270,
       "failed": 0,
       "skipped": 0,
       "pending": 0
@@ -149,7 +149,7 @@
         "file": "tests/browser/switch.test.ts",
         "status": "passed",
         "tests": {
-          "passed": 19,
+          "passed": 20,
           "failed": 0,
           "skipped": 0,
           "pending": 0

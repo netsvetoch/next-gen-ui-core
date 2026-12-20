@@ -8,6 +8,47 @@ import {
 
 const CHECKABLE_PROPERTIES = ['checked', 'indeterminate', 'readonly']
 
+/** @type {WeakMap<HTMLInputElement, () => boolean>} Getter of each active block. */
+const mixedBlocks = new WeakMap()
+
+/**
+ * Removes the block installed by `blockMixed`, if any.
+ * @param {HTMLInputElement} input
+ */
+function unblockMixed(input) {
+  if (!mixedBlocks.has(input)) return
+  Reflect.deleteProperty(input, 'indeterminate')
+  mixedBlocks.delete(input)
+}
+
+/**
+ * Keeps an input out of the mixed state. Assigning `indeterminate` fires no
+ * event or mutation record, so the only way to prevent it is to shadow the
+ * property on the instance.
+ * @param {HTMLInputElement} input
+ * @param {AbortSignal} signal Releases the block when aborted.
+ */
+function blockMixed(input, signal) {
+  // Clear the native state while the native setter is still reachable.
+  input.indeterminate = false
+  const get = () => false
+  Object.defineProperty(input, 'indeterminate', {
+    configurable: true,
+    enumerable: true,
+    get,
+    set: () => {},
+  })
+  mixedBlocks.set(input, get)
+  signal.addEventListener(
+    'abort',
+    () => {
+      // Another host may have taken the input over before this one let go.
+      if (mixedBlocks.get(input) === get) unblockMixed(input)
+    },
+    { once: true }
+  )
+}
+
 /**
  * Shared controller that binds one direct native checkbox input to an
  * autonomous host element and keeps its `:state()` values and library-added
@@ -82,6 +123,10 @@ export function createCheckableInput(
    * @param {AbortSignal} signal
    */
   function bind(boundInputElement, signal) {
+    // A previous switch may not have released this input yet.
+    unblockMixed(boundInputElement)
+    if (!allowIndeterminate) blockMixed(boundInputElement, signal)
+
     /** @type {ReturnType<typeof setTimeout> | undefined} */
     let clickTimer
     signal.addEventListener(

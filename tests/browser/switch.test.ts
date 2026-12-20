@@ -168,10 +168,52 @@ test('never reports a mixed state even when the host has an indeterminate attrib
   );
   expect(axProperty(node, 'checked')).toBe('false');
 
+  // No event follows the write, so nothing would resynchronize it.
   input.indeterminate = true;
-  input.dispatchEvent(new Event('change', { bubbles: true }));
   expect(input.indeterminate).toBe(false);
+  expect(input.matches(':indeterminate')).toBe(false);
   expect(host.matches(':state(indeterminate)')).toBe(false);
+  const written = await waitForAxNode(
+    (candidate) =>
+      candidate.role?.value === 'switch' && candidate.name?.value === 'Never mixed switch',
+    'the switch named Never mixed switch after a direct write',
+  );
+  expect(axProperty(written, 'checked')).toBe('false');
+});
+
+test('clears a mixed state set before upgrade and releases the input when the switch lets go', async () => {
+  const input = document.createElement('input');
+  input.type = 'checkbox';
+  input.indeterminate = true;
+  const first = document.createElement('ngui-switch');
+  first.append(input);
+  mount('<div></div>').append(first);
+  expect(input.matches(':indeterminate')).toBe(false);
+
+  // The next switch binds before the first one has observed the move.
+  const second = document.createElement('ngui-switch');
+  second.append(input);
+  mount('<div></div>').append(second);
+  await nextMicrotask();
+  input.indeterminate = true;
+  expect(input.matches(':indeterminate')).toBe(false);
+
+  // A checkbox taking the input over gets the native property back at once.
+  const checkbox = document.createElement('ngui-checkbox');
+  checkbox.setAttribute('indeterminate', '');
+  checkbox.append(input);
+  mount('<div></div>').append(checkbox);
+  expect(input.matches(':indeterminate')).toBe(true);
+  await nextMicrotask();
+  expect(input.indeterminate).toBe(true);
+
+  checkbox.remove();
+  second.append(input);
+  await nextMicrotask();
+  expect(input.matches(':indeterminate')).toBe(false);
+  second.remove();
+  input.indeterminate = true;
+  expect(input.matches(':indeterminate')).toBe(true);
 });
 
 test('keeps an author-provided role and does not release it', async () => {

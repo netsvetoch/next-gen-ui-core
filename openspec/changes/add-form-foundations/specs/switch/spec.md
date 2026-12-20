@@ -13,6 +13,10 @@ Let authors present an on/off setting with switch semantics and state exposed to
 - **WHEN** a host upgrades around a labeled, checked input
 - **THEN** assistive technology reports a switch with the label's name in the on state, and the host matches `:state(checked)`
 
+#### Scenario: Write a mixed state from script
+- **WHEN** script sets `indeterminate` to true on the input of an upgraded switch and dispatches no event
+- **THEN** the input stays not mixed and assistive technology still reports the on or off state
+
 #### Scenario: Release on replacement
 - **WHEN** the input is replaced by an equivalent input
 - **THEN** the removed input loses the switch role the library added and the replacement gains it
