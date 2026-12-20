@@ -1,0 +1,840 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>next-gen-ui-core — Native Recipes</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: system-ui, sans-serif;
+        line-height: 1.5;
+        color: #0f172a;
+        background: #ffffff;
+      }
+      body {
+        margin: 0;
+      }
+      main {
+        display: grid;
+        gap: 2.5rem;
+        max-inline-size: 48rem;
+        margin-inline: auto;
+        padding: 2rem 1.25rem 4rem;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin-block: 0;
+      }
+      h1 {
+        font-size: 2rem;
+      }
+      h2 {
+        font-size: 1.5rem;
+      }
+      h3 {
+        font-size: 1rem;
+      }
+      section {
+        display: grid;
+        gap: 0.9rem;
+      }
+      section > ul {
+        margin: 0;
+        padding-inline-start: 1.25rem;
+        display: grid;
+        gap: 0.35rem;
+        color: #334155;
+        font-size: 0.9rem;
+      }
+      nav ul {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      nav a {
+        color: #1d4ed8;
+      }
+      code {
+        font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+        font-size: 0.9em;
+      }
+
+      /* Author styling for the Button recipe. */
+      .recipe-button-demo {
+        display: grid;
+        gap: 1rem;
+      }
+      .recipe-button-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+      }
+      .recipe-button {
+        appearance: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border: 2px solid #334155;
+        border-radius: 6px;
+        background: #ffffff;
+        color: #0f172a;
+        padding: 0.5rem 0.9rem;
+        font: inherit;
+        line-height: 1.2;
+        text-decoration: none;
+        cursor: pointer;
+      }
+      .recipe-button--primary {
+        border-color: #0f766e;
+        background: #0f766e;
+        color: #ffffff;
+      }
+      .recipe-button--secondary {
+        border-color: #94a3b8;
+        color: #334155;
+      }
+      .recipe-button:focus-visible {
+        outline: 3px solid #be123c;
+        outline-offset: 2px;
+      }
+      .recipe-button[aria-disabled="true"] {
+        opacity: 0.6;
+        cursor: progress;
+      }
+      .recipe-button-status {
+        color: #334155;
+        font-size: 0.875rem;
+      }
+      .recipe-button-note {
+        color: #475569;
+        font-size: 0.875rem;
+      }
+
+      /* Author styling for the Input, Field and Form recipes. */
+      .recipe-field {
+        display: grid;
+        gap: 0.35rem;
+        max-inline-size: 24rem;
+      }
+      .recipe-field label {
+        color: #0f172a;
+        font-weight: 600;
+      }
+      .recipe-control {
+        box-sizing: border-box;
+        inline-size: 100%;
+        padding: 0.55rem 0.65rem;
+        border: 2px solid #64748b;
+        border-radius: 6px;
+        background: #ffffff;
+        color: #0f172a;
+        font: inherit;
+      }
+      .recipe-control:focus-visible {
+        outline: 3px solid #1d4ed8;
+        outline-offset: 2px;
+      }
+      .recipe-control:user-invalid {
+        border-color: #b91c1c;
+      }
+      .recipe-control:user-valid {
+        border-color: #15803d;
+      }
+      .recipe-description {
+        margin: 0;
+        color: #475569;
+        font-size: 0.875rem;
+      }
+      .recipe-error {
+        margin: 0;
+        color: #b91c1c;
+        font-size: 0.875rem;
+        font-weight: 600;
+      }
+      .recipe-field-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+        margin-block-start: 0.25rem;
+      }
+      .recipe-field-button {
+        appearance: none;
+        border: 2px solid #334155;
+        border-radius: 6px;
+        background: #ffffff;
+        color: #0f172a;
+        padding: 0.5rem 0.9rem;
+        font: inherit;
+        cursor: pointer;
+      }
+      .recipe-field-button--primary {
+        border-color: #0f766e;
+        background: #0f766e;
+        color: #ffffff;
+      }
+      .recipe-field-button:focus-visible {
+        outline: 3px solid #be123c;
+        outline-offset: 2px;
+      }
+      .recipe-status {
+        display: block;
+        margin-block-start: 0.25rem;
+        color: #334155;
+        font-size: 0.875rem;
+      }
+
+      /* Author styling for the Separator recipe. */
+      .recipe-separator-demo {
+        display: grid;
+        gap: 0.75rem;
+        max-inline-size: 34rem;
+      }
+      .recipe-separator-demo hr {
+        inline-size: 100%;
+        margin: 0;
+        border: 0;
+        border-block-start: 1px solid #94a3b8;
+      }
+      .recipe-separator-row {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+      }
+      .recipe-separator-vertical {
+        inline-size: 1px;
+        block-size: 2rem;
+        background: #94a3b8;
+      }
+
+      /* Author styling for the Fieldset recipe. */
+      .recipe-fieldset-demo {
+        display: grid;
+        gap: 0.75rem;
+        max-inline-size: 28rem;
+      }
+      .recipe-fieldset-demo fieldset {
+        display: grid;
+        gap: 0.75rem;
+        margin: 0;
+        padding: 1rem;
+        border: 1px solid #94a3b8;
+        border-radius: 6px;
+      }
+      .recipe-fieldset-demo legend {
+        padding-inline: 0.25rem;
+        color: #0f172a;
+        font-weight: 700;
+      }
+      .recipe-fieldset-field {
+        display: grid;
+        gap: 0.25rem;
+      }
+      .recipe-fieldset-demo label {
+        color: #0f172a;
+      }
+      .recipe-fieldset-demo input[type="text"] {
+        box-sizing: border-box;
+        padding: 0.45rem 0.55rem;
+        border: 1px solid #64748b;
+        border-radius: 4px;
+        font: inherit;
+      }
+      .recipe-fieldset-demo input:focus-visible {
+        outline: 3px solid #1d4ed8;
+        outline-offset: 2px;
+      }
+      .recipe-fieldset-demo input:disabled {
+        cursor: not-allowed;
+      }
+      .recipe-fieldset-choice {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+      }
+      .recipe-fieldset-hint {
+        margin: 0;
+        color: #475569;
+        font-size: 0.875rem;
+      }
+      .recipe-note {
+        margin: 0;
+        color: #475569;
+        font-size: 0.875rem;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Native Recipes</h1>
+        <p>
+          Plain-HTML patterns for Base UI components that need no custom element: Button, Input, Separator,
+          Fieldset, Form and Field. This page does not import the package and uses no library stylesheet.
+          Each recipe names the Base UI features it does not reproduce.
+        </p>
+      </header>
+
+      <nav aria-label="Recipes">
+        <ul>
+          <li><a href="#recipe-button">Button</a></li>
+          <li><a href="#recipe-input">Input</a></li>
+          <li><a href="#recipe-separator">Separator</a></li>
+          <li><a href="#recipe-fieldset">Fieldset</a></li>
+          <li><a href="#recipe-form">Form</a></li>
+          <li><a href="#recipe-field">Field</a></li>
+        </ul>
+      </nav>
+
+      <section id="recipe-button" data-recipe="button" aria-labelledby="recipe-button-heading">
+        <h2 id="recipe-button-heading">Button</h2>
+        <p>
+          A native <code>button</code> with an explicit <code>type</code>. Actions use
+          <code>type="button"</code> so Enter and Space never submit a surrounding form. A loading state uses
+          <code>aria-disabled="true"</code> with an author guard so focus stays on the button. Link-styled
+          actions use a styled <code>a</code>.
+        </p>
+
+        <div class="recipe-button-demo" data-button-demo>
+          <form class="recipe-button-row" data-button-form>
+            <button type="button" class="recipe-button" data-action-button>Run action</button>
+            <button type="submit" class="recipe-button recipe-button--primary">Submit order</button>
+            <output class="recipe-button-status" aria-live="polite" data-action-status>
+              Actions: 0 · Submissions: 0
+            </output>
+          </form>
+
+          <div class="recipe-button-row">
+            <button
+              type="button"
+              class="recipe-button"
+              aria-labelledby="recipe-button-loading-label"
+              data-loading-button
+            >
+              <span id="recipe-button-loading-label">Save changes</span>
+            </button>
+            <button type="button" class="recipe-button recipe-button--secondary" data-reset-loading>
+              Reset loading demo
+            </button>
+            <output class="recipe-button-status" aria-live="polite" data-loading-status>Idle</output>
+          </div>
+
+          <p class="recipe-button-note">
+            <a class="recipe-button recipe-button--secondary" href="#recipe-button-link-target">
+              Link-styled action
+            </a>
+            stays a real anchor with link semantics.
+          </p>
+          <p class="recipe-button-note" id="recipe-button-link-target">
+            Use a styled <code>a</code> for navigation and a native <code>button</code> for actions.
+          </p>
+        </div>
+
+        <h3>Base UI parity gaps</h3>
+        <ul>
+          <li>
+            <code>render</code> prop and <code>nativeButton</code> for rendering the button as another tag or
+            composing it with another component. The recipe uses a native <code>button</code> and sends
+            link-styled actions to a styled <code>a</code>.
+          </li>
+          <li>
+            <code>focusableWhenDisabled</code> and the automatic disabled guard and <code>data-disabled</code>
+            attribute. The recipe keeps the loading button focusable with author-owned
+            <code>aria-disabled="true"</code>, a click guard and author styling.
+          </li>
+          <li>
+            State-driven <code>className</code> and <code>style</code> callbacks receiving
+            <code>Button.State</code> (<code>disabled</code>).
+          </li>
+        </ul>
+      </section>
+
+      <section id="recipe-input" data-recipe="input" aria-labelledby="recipe-input-heading">
+        <h2 id="recipe-input-heading">Input</h2>
+        <p>
+          A native <code>input</code> inside the Field pattern: a label, description, hidden error message and
+          visible <code>:user-valid</code> / <code>:user-invalid</code> styling.
+        </p>
+
+        <div class="recipe-input-demo">
+          <form data-input-form>
+            <div class="recipe-field" data-recipe-field>
+              <label for="recipe-input-email-control">Work email</label>
+              <input
+                id="recipe-input-email-control"
+                name="email"
+                type="email"
+                class="recipe-control"
+                aria-describedby="recipe-input-email-description"
+                autocomplete="email"
+                placeholder="name@company.com"
+                required
+              />
+              <p id="recipe-input-email-description" class="recipe-description">
+                We only use this address for receipts.
+              </p>
+              <p id="recipe-input-email-error" class="recipe-error" hidden>
+                Enter a valid work email.
+              </p>
+            </div>
+            <div class="recipe-field-actions">
+              <button type="submit" class="recipe-field-button recipe-field-button--primary">Subscribe</button>
+              <output class="recipe-status" aria-live="polite">No submission yet.</output>
+            </div>
+          </form>
+        </div>
+
+        <p class="recipe-note">
+          Validation script: on the documented Canary build, native validity is not exposed in the
+          accessibility tree and <code>aria-errormessage</code> needs <code>aria-invalid</code>. The page script
+          toggles <code>aria-invalid</code> and the error reference on <code>invalid</code>, <code>input</code>
+          and <code>blur</code>; see the Field recipe for the same pattern.
+        </p>
+
+        <h3>Base UI parity gaps</h3>
+        <ul>
+          <li>
+            Controlled and uncontrolled React <code>value</code>, <code>defaultValue</code> and
+            <code>onValueChange</code> props with <code>Input.ChangeEventDetails</code> (<code>reason</code>,
+            <code>event</code>, <code>cancel</code>, <code>allowPropagation</code>). The recipe uses native
+            <code>value</code>, <code>defaultValue</code> and native input events.
+          </li>
+          <li>
+            <code>render</code> prop and state-driven <code>className</code> and <code>style</code> callbacks
+            receiving <code>Input.State</code>.
+          </li>
+          <li>
+            Automatic Field-integration data attributes (<code>data-valid</code>, <code>data-invalid</code>,
+            <code>data-dirty</code>, <code>data-touched</code>, <code>data-filled</code>,
+            <code>data-focused</code>, <code>data-disabled</code>). The recipe uses native CSS states such as
+            <code>:user-valid</code>, <code>:user-invalid</code>, <code>:focus-within</code> and
+            <code>:placeholder-shown</code>.
+          </li>
+          <li>
+            Automatic label, description and error wiring from Base UI <code>Field</code>. The recipe wires
+            ids, <code>aria-describedby</code>, <code>aria-invalid</code> and error visibility with the
+            documented author script.
+          </li>
+          <li>
+            Canary does not expose native <code>:invalid</code> or <code>:user-invalid</code> as an invalid
+            state in the accessibility tree, so the recipe ships the small author script that toggles
+            <code>aria-invalid</code> and the error reference on <code>invalid</code>, <code>input</code> and
+            <code>blur</code>.
+          </li>
+        </ul>
+      </section>
+
+      <section id="recipe-separator" data-recipe="separator" aria-labelledby="recipe-separator-heading">
+        <h2 id="recipe-separator-heading">Separator</h2>
+        <p>
+          Use <code>hr</code> for horizontal separators and an element with <code>role="separator"</code> and
+          <code>aria-orientation="vertical"</code> for vertical separators. Neither is focusable.
+        </p>
+
+        <div class="recipe-separator-demo">
+          <p>Shipping address</p>
+          <hr id="recipe-separator-horizontal" />
+          <p>Billing address</p>
+
+          <div class="recipe-separator-row">
+            <span>Overview</span>
+            <div
+              id="recipe-separator-vertical"
+              class="recipe-separator-vertical"
+              role="separator"
+              aria-orientation="vertical"
+            ></div>
+            <span>Activity</span>
+          </div>
+        </div>
+
+        <h3>Base UI parity gaps</h3>
+        <ul>
+          <li>
+            <code>render</code> prop and state-driven <code>className</code> / <code>style</code> callbacks
+            receiving <code>Separator.State</code> (<code>orientation</code>).
+          </li>
+          <li>
+            The automatic <code>data-orientation</code> attribute on a single <code>div</code> element. The
+            recipe uses a native <code>hr</code> for horizontal separators and
+            <code>&lt;div role="separator" aria-orientation="vertical"&gt;</code> for vertical separators.
+          </li>
+        </ul>
+      </section>
+
+      <section id="recipe-fieldset" data-recipe="fieldset" aria-labelledby="recipe-fieldset-heading">
+        <h2 id="recipe-fieldset-heading">Fieldset</h2>
+        <p>
+          Native <code>fieldset</code> and <code>legend</code> group related controls. Setting
+          <code>fieldset[disabled]</code> disables the whole group, including the native inputs inside library
+          form-control elements.
+        </p>
+
+        <div class="recipe-fieldset-demo">
+          <form>
+            <fieldset id="recipe-fieldset-demo" data-fieldset>
+              <legend>Billing details</legend>
+
+              <div class="recipe-fieldset-field">
+                <label for="recipe-fieldset-company">Company name</label>
+                <input
+                  id="recipe-fieldset-company"
+                  name="company"
+                  type="text"
+                  autocomplete="organization"
+                />
+              </div>
+
+              <div class="recipe-fieldset-field">
+                <label for="recipe-fieldset-tax-id">Tax ID</label>
+                <input id="recipe-fieldset-tax-id" name="tax-id" type="text" />
+              </div>
+
+              <div class="recipe-fieldset-choice">
+                <input id="recipe-fieldset-receipts" name="receipts" type="checkbox" value="yes" />
+                <label for="recipe-fieldset-receipts">Email receipts</label>
+              </div>
+
+              <div class="recipe-fieldset-choice">
+                <ngui-checkbox>
+                  <input id="recipe-fieldset-copy" name="invoice-copy" type="checkbox" value="yes" />
+                </ngui-checkbox>
+                <label for="recipe-fieldset-copy">Send invoice copies</label>
+              </div>
+            </fieldset>
+
+            <div class="recipe-fieldset-choice">
+              <input id="recipe-fieldset-toggle" type="checkbox" />
+              <label for="recipe-fieldset-toggle">Disable billing details</label>
+            </div>
+          </form>
+          <p class="recipe-fieldset-hint">
+            Native inputs, including the input inside a library form-control element, inherit
+            <code>fieldset[disabled]</code> natively.
+          </p>
+        </div>
+
+        <h3>Base UI parity gaps</h3>
+        <ul>
+          <li>
+            React <code>render</code> prop and state-driven <code>className</code> / <code>style</code>
+            callbacks for <code>Fieldset.Root</code> and <code>Fieldset.Legend</code>.
+          </li>
+          <li>
+            Base UI renders <code>Fieldset.Legend</code> as a <code>div</code> with library-managed label
+            association and exposes <code>data-disabled</code> on its parts. The recipe uses a native
+            <code>fieldset</code> with a native <code>legend</code> and the native
+            <code>fieldset[disabled]</code> attribute.
+          </li>
+          <li>
+            No <code>disabled</code> prop or state plumbing is added by the library; the author toggles the
+            native <code>disabled</code> attribute (or property) on the fieldset.
+          </li>
+        </ul>
+      </section>
+
+      <section id="recipe-form" data-recipe="form" aria-labelledby="recipe-form-heading">
+        <h2 id="recipe-form-heading">Form</h2>
+        <p>
+          A native <code>form</code> using native constraint validation and the Field pattern. Server-returned
+          errors are applied to a named control with <code>setCustomValidity()</code> and
+          <code>reportValidity()</code>; clearing the message lets the next submission proceed.
+        </p>
+
+        <div class="recipe-form-demo">
+          <form data-form-recipe>
+            <div class="recipe-field" data-recipe-field>
+              <label for="recipe-form-email-control">Work email</label>
+              <input
+                id="recipe-form-email-control"
+                name="email"
+                type="email"
+                class="recipe-control"
+                aria-describedby="recipe-form-email-description"
+                autocomplete="email"
+                placeholder="name@company.com"
+                required
+              />
+              <p id="recipe-form-email-description" class="recipe-description">
+                We only use this address for receipts.
+              </p>
+              <p id="recipe-form-email-error" class="recipe-error" hidden>Enter your work email.</p>
+            </div>
+            <div class="recipe-field-actions">
+              <button type="submit" class="recipe-field-button recipe-field-button--primary">
+                Create account
+              </button>
+              <button type="button" class="recipe-field-button" data-simulate-server-error>
+                Simulate server error
+              </button>
+              <button type="button" class="recipe-field-button" data-clear-server-error>
+                Clear server error
+              </button>
+            </div>
+            <output class="recipe-status" aria-live="polite">No submission yet.</output>
+          </form>
+        </div>
+
+        <p class="recipe-note">
+          Server error pattern:
+          <code>email.setCustomValidity('This email is already registered.')</code> then
+          <code>email.reportValidity()</code>; clear with <code>email.setCustomValidity('')</code>.
+        </p>
+
+        <h3>Base UI parity gaps</h3>
+        <ul>
+          <li>
+            React <code>errors</code> prop for server-returned errors keyed by field name and consolidated
+            error rendering. The recipe applies messages to a named control with
+            <code>setCustomValidity()</code> and <code>reportValidity()</code>, and clears them with
+            <code>setCustomValidity('')</code>.
+          </li>
+          <li>
+            <code>onFormSubmit</code> value objects (<code>Form.Values</code>) and
+            <code>SubmitEventDetails</code>, plus React server-action / <code>useActionState</code>
+            integration. The recipe reads native <code>FormData</code> in a native <code>submit</code>
+            listener.
+          </li>
+          <li>
+            <code>actionsRef.validate()</code> imperative validation and <code>validationMode</code>
+            (<code>onSubmit</code>, <code>onBlur</code>, <code>onChange</code>). The recipe uses native
+            constraint validation and <code>:user-invalid</code>.
+          </li>
+          <li>
+            <code>render</code> prop and state-driven <code>className</code> / <code>style</code> callbacks
+            receiving <code>Form.State</code>.
+          </li>
+          <li>
+            Canary requires the small author script from the Field recipe to expose native invalid state and
+            the error message to assistive technology.
+          </li>
+        </ul>
+      </section>
+
+      <section id="recipe-field" data-recipe="field" aria-labelledby="recipe-field-heading">
+        <h2 id="recipe-field-heading">Field</h2>
+        <p>
+          A native control associated with a <code>label</code>, description and hidden error message. Visible
+          valid and invalid styling uses <code>:user-valid</code> and <code>:user-invalid</code>. The error
+          becomes visible and joins the accessible description only after interaction or submission.
+        </p>
+
+        <div class="recipe-field-demo">
+          <form data-field-form>
+            <div class="recipe-field" data-recipe-field>
+              <label for="recipe-field-name-control">Full name</label>
+              <input
+                id="recipe-field-name-control"
+                name="full-name"
+                type="text"
+                class="recipe-control"
+                aria-describedby="recipe-field-name-description"
+                autocomplete="name"
+                placeholder="Ada Lovelace"
+                required
+              />
+              <p id="recipe-field-name-description" class="recipe-description">
+                Shown on your public profile.
+              </p>
+              <p id="recipe-field-name-error" class="recipe-error" hidden>Enter your full name.</p>
+            </div>
+            <div class="recipe-field-actions">
+              <button type="submit" class="recipe-field-button recipe-field-button--primary">
+                Save profile
+              </button>
+              <output class="recipe-status" aria-live="polite">Nothing saved yet.</output>
+            </div>
+          </form>
+        </div>
+
+        <p class="recipe-note">
+          The author script toggles <code>aria-invalid</code> and the error reference on
+          <code>invalid</code>, <code>input</code> and <code>blur</code>, and removes them when the control is
+          no longer <code>:user-invalid</code>. The script is in the page source below.
+        </p>
+
+        <h3>Base UI parity gaps</h3>
+        <ul>
+          <li>
+            <code>validate</code> custom validation functions (including async validation),
+            <code>validationMode</code> (<code>onSubmit</code>, <code>onBlur</code>, <code>onChange</code>),
+            <code>validationDebounceTime</code> and <code>actionsRef.validate()</code>. The recipe uses native
+            constraint validation and <code>:user-valid</code> / <code>:user-invalid</code>.
+          </li>
+          <li>
+            <code>Field.Validity</code> render functions and <code>Field.Error</code>
+            <code>match</code> filtering by ValidityState flag. The recipe toggles one author-written message
+            (or the current custom validity message) without per-flag matching.
+          </li>
+          <li>
+            <code>Field.Item</code> grouping for checkbox and radio groups, controlled <code>dirty</code>,
+            <code>touched</code>, <code>invalid</code> and <code>disabled</code> props, and
+            <code>name</code> / <code>id</code> coordination props.
+          </li>
+          <li>
+            Automatic field state data attributes (<code>data-valid</code>, <code>data-invalid</code>,
+            <code>data-dirty</code>, <code>data-touched</code>, <code>data-filled</code>,
+            <code>data-focused</code>, <code>data-disabled</code>) on every part. The recipe uses native CSS
+            states such as <code>:user-valid</code>, <code>:user-invalid</code>,
+            <code>:placeholder-shown</code> and <code>:focus-within</code>.
+          </li>
+          <li>
+            <code>render</code> prop, state-driven <code>className</code> / <code>style</code> callbacks, and
+            <code>Field.Label</code> <code>nativeLabel</code> composition.
+          </li>
+        </ul>
+      </section>
+    </main>
+
+    <script>
+      // Button recipe
+      (() => {
+        const form = document.querySelector('[data-button-form]');
+        const actionButton = document.querySelector('[data-action-button]');
+        const actionStatus = document.querySelector('[data-action-status]');
+        const loadingButton = document.querySelector('[data-loading-button]');
+        const loadingLabel = document.querySelector('#recipe-button-loading-label');
+        const loadingStatus = document.querySelector('[data-loading-status]');
+        const resetButton = document.querySelector('[data-reset-loading]');
+
+        let actions = 0;
+        let submissions = 0;
+        const updateActionStatus = () => {
+          actionStatus.textContent = `Actions: ${actions} · Submissions: ${submissions}`;
+        };
+
+        actionButton.addEventListener('click', () => {
+          actions += 1;
+          updateActionStatus();
+        });
+
+        form.addEventListener('submit', (event) => {
+          event.preventDefault();
+          submissions += 1;
+          updateActionStatus();
+        });
+
+        let requests = 0;
+        loadingButton.addEventListener('click', () => {
+          // aria-disabled does not block native activation, so the author handler guards it.
+          if (loadingButton.getAttribute('aria-disabled') === 'true') return;
+          requests += 1;
+          loadingButton.setAttribute('aria-disabled', 'true');
+          loadingLabel.textContent = 'Saving…';
+          loadingStatus.textContent = `Loading request ${requests}`;
+        });
+
+        resetButton.addEventListener('click', () => {
+          loadingButton.removeAttribute('aria-disabled');
+          loadingLabel.textContent = 'Save changes';
+          loadingStatus.textContent = 'Idle';
+        });
+      })();
+
+      // Input, Field and Form recipes: author validation script for native fields.
+      for (const field of document.querySelectorAll('[data-recipe-field]')) {
+        const control = field.querySelector('.recipe-control');
+        const description = field.querySelector('.recipe-description');
+        const error = field.querySelector('.recipe-error');
+        const descriptionId = description?.id ?? '';
+        const errorId = error.id;
+        const defaultMessage = error.textContent;
+
+        const apply = (invalid) => {
+          error.hidden = !invalid;
+          if (invalid) {
+            error.textContent =
+              control.validity.customError && control.validationMessage
+                ? control.validationMessage
+                : defaultMessage;
+            control.setAttribute('aria-invalid', 'true');
+            const ids = [descriptionId, errorId].filter(Boolean).join(' ');
+            if (ids) control.setAttribute('aria-describedby', ids);
+          } else {
+            error.textContent = defaultMessage;
+            control.removeAttribute('aria-invalid');
+            if (descriptionId) control.setAttribute('aria-describedby', descriptionId);
+            else control.removeAttribute('aria-describedby');
+          }
+        };
+
+        const sync = () => apply(control.matches(':user-invalid'));
+        const syncSoon = () => {
+          sync();
+          queueMicrotask(sync);
+        };
+
+        // invalid fires on submit or reportValidity(), including server errors from setCustomValidity().
+        control.addEventListener('invalid', () => apply(true));
+        control.addEventListener('input', sync);
+        control.addEventListener('change', sync);
+        control.addEventListener('blur', syncSoon);
+        control.form?.addEventListener('submit', () => queueMicrotask(sync));
+        sync();
+      }
+
+      // Input recipe form status
+      (() => {
+        const form = document.querySelector('[data-input-form]');
+        const status = form.querySelector('output');
+        form.addEventListener('submit', (event) => {
+          event.preventDefault();
+          status.textContent = `Submitted work email: ${String(new FormData(form).get('email'))}`;
+        });
+      })();
+
+      // Field recipe form status
+      (() => {
+        const form = document.querySelector('[data-field-form]');
+        const status = form.querySelector('output');
+        form.addEventListener('submit', (event) => {
+          event.preventDefault();
+          status.textContent = `Saved profile for ${String(new FormData(form).get('full-name'))}.`;
+        });
+      })();
+
+      // Fieldset recipe
+      (() => {
+        const fieldset = document.querySelector('#recipe-fieldset-demo');
+        const toggle = document.querySelector('#recipe-fieldset-toggle');
+        toggle.addEventListener('change', () => {
+          fieldset.disabled = toggle.checked;
+        });
+      })();
+
+      // Form recipe
+      (() => {
+        const form = document.querySelector('[data-form-recipe]');
+        const email = form.querySelector('input[name="email"]');
+        const status = form.querySelector('output');
+        const simulate = form.querySelector('[data-simulate-server-error]');
+        const clear = form.querySelector('[data-clear-server-error]');
+
+        form.addEventListener('submit', (event) => {
+          event.preventDefault();
+          status.textContent = `Submitted work email: ${String(new FormData(form).get('email'))}`;
+        });
+
+        simulate.addEventListener('click', () => {
+          email.setCustomValidity('This email is already registered.');
+          email.reportValidity();
+          status.textContent = 'Server error applied; submission is blocked.';
+        });
+
+        clear.addEventListener('click', () => {
+          email.setCustomValidity('');
+          email.dispatchEvent(new Event('input', { bubbles: true }));
+          status.textContent = 'Server error cleared.';
+        });
+      })();
+    </script>
+  </body>
+</html>
