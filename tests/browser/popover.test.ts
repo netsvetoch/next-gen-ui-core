@@ -517,6 +517,25 @@ test('replaces surface cleanly, ignores removed surface events, and cleans up on
   );
 });
 
+test('retains aria-expanded when a receiving popover binds before the former host releases it', async () => {
+  const { trigger, surface } = createPopoverFixture();
+  const receiver = mount<NguiPopoverElement>('<ngui-popover></ngui-popover>');
+  receiver.remove();
+  expect(trigger.getAttribute('aria-expanded')).toBe('false');
+
+  receiver.append(trigger, surface);
+  document.body.append(receiver);
+  await nextMicrotask();
+  expect(trigger.getAttribute('aria-expanded')).toBe('false');
+
+  trigger.click();
+  await waitForCondition(() => trigger.getAttribute('aria-expanded') === 'true', 'receiver should open');
+  expect(receiver.open).toBe(true);
+
+  receiver.remove();
+  expect(trigger.hasAttribute('aria-expanded')).toBe(false);
+});
+
 test('preserves trigger node, author styles, listener, and focus indication across upgrade', async () => {
   const iframe = document.createElement('iframe');
   iframe.setAttribute('aria-hidden', 'true');

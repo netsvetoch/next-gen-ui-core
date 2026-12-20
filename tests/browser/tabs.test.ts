@@ -703,6 +703,44 @@ test('keeps transferred tabs working when their former host reconnects', async (
   expect(panels[1]!.hasAttribute('tabindex')).toBe(false);
 });
 
+test('keeps managed tab attributes when a receiving host binds before the former host releases them', async () => {
+  const firstId = nextId('immediate-a');
+  const secondId = nextId('immediate-b');
+  const thirdId = nextId('immediate-c');
+  const { host, tablist, tabs, panels } = createTabsFixture([
+    { id: firstId, label: 'First' },
+    { id: secondId, label: 'Second' },
+    { id: thirdId, label: 'Third' },
+  ]);
+  const receiver = mount<NguiTabsElement>('<ngui-tabs></ngui-tabs>');
+  receiver.remove();
+
+  receiver.append(tablist, panels[0]!, panels[1]!, panels[2]!);
+  document.body.append(receiver);
+  await nextMicrotask();
+
+  expect(host.selectedId).toBeNull();
+  expect(receiver.selectedId).toBe(firstId);
+  expect(tablist.getAttribute('focusgroup')).toBe('tablist nomemory wrap');
+  expect(tabs[0].getAttribute('aria-selected')).toBe('true');
+  expect(tabs[0].hasAttribute('focusgroupstart')).toBe(true);
+  expect(tabs[1].getAttribute('aria-selected')).toBe('false');
+  expect(panels[0]!.getAttribute('tabindex')).toBe('0');
+  expect(panels[1]!.getAttribute('hidden')).toBe('until-found');
+
+  tabs[2].click();
+  expect(receiver.selectedId).toBe(thirdId);
+  expect(panels[0]!.hasAttribute('tabindex')).toBe(false);
+  expect(panels[2]!.getAttribute('tabindex')).toBe('0');
+
+  receiver.remove();
+  expect(tablist.hasAttribute('focusgroup')).toBe(false);
+  expect(tabs[2].hasAttribute('aria-selected')).toBe(false);
+  expect(tabs[2].hasAttribute('focusgroupstart')).toBe(false);
+  expect(panels[2]!.hasAttribute('tabindex')).toBe(false);
+  expect(panels[1]!.hasAttribute('hidden')).toBe(false);
+});
+
 test('upgrades in place with preserved tab node, author styles, listeners, and focusgroup navigation', async () => {
   const iframe = document.createElement('iframe');
   iframe.setAttribute('aria-hidden', 'true');

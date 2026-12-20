@@ -1,7 +1,7 @@
 import {
+  createAttributeTracker,
   createLifecycleController,
   observeDirectChildren,
-  setAttributeIfChanged,
   syncCustomState,
 } from './lifecycle.js'
 
@@ -58,15 +58,13 @@ export class NguiPopoverElement extends HTMLElement {
   #internals
 
   #lifecycle = createLifecycleController()
+  #attributes = createAttributeTracker()
 
   /** @type {HTMLElement | null} */
   #surface = null
 
   /** @type {HTMLButtonElement | null} */
   #trigger = null
-
-  /** @type {WeakSet<HTMLButtonElement>} */
-  #ownedAriaExpanded = new WeakSet()
 
   /** @type {MutationObserver | null} */
   #attributeObserver = null
@@ -108,7 +106,7 @@ export class NguiPopoverElement extends HTMLElement {
   disconnectedCallback() {
     this.#lifecycle.disconnect()
     this.#listenersBound = false
-    this.#releaseTrigger(this.#trigger)
+    if (this.#trigger) this.#attributes.release(this.#trigger)
     this.#trigger = null
     this.#surface = null
     syncCustomState(this.#internals, 'open', false)
@@ -151,14 +149,6 @@ export class NguiPopoverElement extends HTMLElement {
     }
   }
 
-  /** @param {HTMLButtonElement | null} previousTrigger */
-  #releaseTrigger(previousTrigger) {
-    if (previousTrigger && this.#ownedAriaExpanded.has(previousTrigger)) {
-      previousTrigger.removeAttribute('aria-expanded')
-      this.#ownedAriaExpanded.delete(previousTrigger)
-    }
-  }
-
   #reconcile() {
     this.#observeChildAttributes()
 
@@ -166,11 +156,8 @@ export class NguiPopoverElement extends HTMLElement {
     const nextTrigger = this.#findTrigger(nextSurface)
 
     if (nextTrigger !== this.#trigger) {
-      this.#releaseTrigger(this.#trigger)
+      if (this.#trigger) this.#attributes.release(this.#trigger)
       this.#trigger = nextTrigger
-      if (nextTrigger && !nextTrigger.hasAttribute('aria-expanded')) {
-        this.#ownedAriaExpanded.add(nextTrigger)
-      }
     }
 
     if (nextSurface !== this.#surface || (nextSurface && !this.#listenersBound)) {
@@ -215,9 +202,7 @@ export class NguiPopoverElement extends HTMLElement {
       return
     }
     syncCustomState(this.#internals, 'open', false)
-    if (this.#trigger && this.#trigger.parentElement === this) {
-      setAttributeIfChanged(this.#trigger, 'aria-expanded', 'false')
-    }
+    this.#syncTrigger(false)
   }
 
   /** @param {HTMLElement} surface */
@@ -235,8 +220,16 @@ export class NguiPopoverElement extends HTMLElement {
   #sync() {
     const open = this.open
     syncCustomState(this.#internals, 'open', open)
+    this.#syncTrigger(open)
+  }
+
+  /** @param {boolean} open */
+  #syncTrigger(open) {
     if (this.#trigger && this.#trigger.parentElement === this) {
-      setAttributeIfChanged(this.#trigger, 'aria-expanded', open ? 'true' : 'false')
+      // Leave author-provided aria-expanded in place with its last synced value.
+      this.#attributes.set(this.#trigger, 'aria-expanded', open ? 'true' : 'false', {
+        restoreAuthored: false,
+      })
     }
   }
 }

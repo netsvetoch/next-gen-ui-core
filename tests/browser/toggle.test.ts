@@ -390,6 +390,40 @@ test('restores replaced button attributes without writing to the button before r
   expect(replacement.getAttribute('disabled')).toBe('disabled');
 });
 
+test.each(['disconnected', 'connected'])(
+  'keeps transferred button attributes when the former toggle was %s',
+  async (formerState) => {
+    const former = mount<NguiToggleElement>(
+      '<ngui-toggle pressed disabled><button type="button">Mute</button></ngui-toggle>',
+    );
+    const button = getButton(former);
+    const receiver = mount<NguiToggleElement>('<ngui-toggle pressed disabled></ngui-toggle>');
+    receiver.remove();
+    expect(button.getAttribute('aria-pressed')).toBe('true');
+    expect(button.disabled).toBe(true);
+
+    if (formerState === 'disconnected') {
+      former.remove();
+      expect(button.hasAttribute('aria-pressed')).toBe(false);
+      expect(button.disabled).toBe(false);
+    }
+
+    receiver.append(button);
+    document.body.append(receiver);
+    if (formerState === 'disconnected') document.body.append(former);
+    await nextMicrotask();
+
+    expect(button.getAttribute('aria-pressed')).toBe('true');
+    expect(button.disabled).toBe(true);
+    button.click();
+    expect(receiver.pressed).toBe(true);
+
+    receiver.remove();
+    expect(button.hasAttribute('aria-pressed')).toBe(false);
+    expect(button.disabled).toBe(false);
+  },
+);
+
 test('preserves button node, author styles, listener, and focus indication across upgrade', async () => {
   const iframe = document.createElement('iframe');
   iframe.setAttribute('aria-hidden', 'true');

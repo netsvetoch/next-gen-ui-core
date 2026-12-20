@@ -59,6 +59,8 @@ export class NguiToggleElement extends HTMLElement {
 
   disconnectedCallback() {
     this.#lifecycle.disconnect()
+    if (this.#button) this.#attributes.release(this.#button)
+    this.#button = null
   }
 
   /**
@@ -125,7 +127,9 @@ export class NguiToggleElement extends HTMLElement {
 
     this.#attributes.set(button, 'aria-pressed', pressed ? 'true' : 'false')
     this.#attributes.set(
-      button, 'disabled', this.disabled ? button.getAttribute('disabled') ?? '' : null
+      button,
+      'disabled',
+      this.disabled ? this.#attributes.getBeforeBinding(button, 'disabled') ?? '' : null
     )
   }
 }

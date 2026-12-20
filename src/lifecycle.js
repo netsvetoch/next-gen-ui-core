@@ -106,42 +106,68 @@ export function toggleAttributeIfChanged(element, name, force) {
   }
 }
 
-/** Tracks managed attribute changes so replaced children can be restored. */
-export function createAttributeTracker() {
-  /** @type {WeakMap<Element, Map<string, { original: string | null, value: string | null }>>} */
-  const changes = new WeakMap()
+/** @type {WeakMap<Element, Map<string, { owner: symbol, original: string | null, value: string | null }>>} */
+const managedAttributes = new WeakMap()
 
+/** Tracks managed attributes across hosts so cleanup cannot undo a transfer. */
+export function createAttributeTracker() {
+  const owner = Symbol()
   return {
+    /**
+     * Reads the value without another host's pending changes.
+     * @param {Element} element
+     * @param {string} name
+     */
+    getBeforeBinding(element, name) {
+      const current = element.getAttribute(name)
+      const previous = managedAttributes.get(element)?.get(name)
+      return previous && previous.owner !== owner && previous.value === current
+        ? previous.original
+        : current
+    },
+
     /**
      * @param {Element} element
      * @param {string} name
      * @param {string | null} value
+     * @param {object} [options]
+     * @param {boolean} [options.defaultOnly] Leave author-provided values in place.
+     * @param {boolean} [options.restoreAuthored] Restore author-provided values on release.
      */
-    set(element, name, value) {
+    set(element, name, value, { defaultOnly = false, restoreAuthored = true } = {}) {
       const current = element.getAttribute(name)
-      if (current === value) return
+      let attributes = managedAttributes.get(element)
+      const previous = attributes?.get(name)
+      let original = previous && previous.value === current ? previous.original : current
+      if (defaultOnly && original !== null) value = original
+      if (!restoreAuthored && original !== null) original = value
 
-      let attributes = changes.get(element)
-      if (!attributes) {
-        attributes = new Map()
-        changes.set(element, attributes)
+      // Adopt even an unchanged value so the previous owner can no longer restore it.
+      if (original === value) {
+        attributes?.delete(name)
+      } else {
+        if (!attributes) {
+          attributes = new Map()
+          managedAttributes.set(element, attributes)
+        }
+        attributes.set(name, { owner, original, value })
       }
-      const previous = attributes.get(name)
-      const original = previous && previous.value === current ? previous.original : current
-      attributes.set(name, { original, value })
 
+      if (current === value) return
       if (value === null) element.removeAttribute(name)
       else element.setAttribute(name, value)
     },
 
     /** @param {Element} element */
     release(element) {
-      const attributes = changes.get(element)
+      const attributes = managedAttributes.get(element)
       if (!attributes) return
-      changes.delete(element)
 
-      for (const [name, { original, value }] of attributes) {
-        if (element.getAttribute(name) !== value || original === value) continue
+      for (const [name, change] of attributes) {
+        if (change.owner !== owner) continue
+        attributes.delete(name)
+        const { original, value } = change
+        if (element.getAttribute(name) !== value) continue
         if (original === null) element.removeAttribute(name)
         else element.setAttribute(name, original)
       }
