@@ -535,7 +535,7 @@ test('handles empty state, unmatched panels, and late markup insertion', async (
   const tabAId = nextId('late-a');
   const tabBId = nextId('late-b');
 
-  // Insert tablist and panels late.
+  // Insert the tablist before its matching panels.
   const tablist = document.createElement('div');
   tablist.setAttribute('role', 'tablist');
   tablist.setAttribute('aria-label', 'Late tabs');
@@ -569,11 +569,23 @@ test('handles empty state, unmatched panels, and late markup insertion', async (
   orphanPanel.textContent = 'Orphan panel';
 
   tablist.append(tabA, tabB);
-  emptyHost.append(tablist, panelA, panelB, orphanPanel);
+  emptyHost.append(tablist, orphanPanel);
+  await nextMicrotask();
+
+  expect(emptyHost.selectedId).toBeNull();
+  expect(tabA.disabled).toBe(true);
+  expect(tabB.disabled).toBe(true);
+  expect(tabB.getAttribute('aria-selected')).toBe('false');
+  expect(orphanPanel.getAttribute('hidden')).toBe('');
+
+  emptyHost.append(panelA, panelB);
   await nextMicrotask();
 
   expect(emptyHost.selectedId).toBe(tabBId);
   expect(tablist.getAttribute('focusgroup')).toBe('tablist nomemory wrap');
+  expect(tabA.getAttribute('aria-selected')).toBe('false');
+  expect(tabB.getAttribute('aria-selected')).toBe('true');
+  expect(tabB.hasAttribute('focusgroupstart')).toBe(true);
   expect(panelA.getAttribute('hidden')).toBe('until-found');
   expect(panelB.hasAttribute('hidden')).toBe(false);
   expect(orphanPanel.getAttribute('hidden')).toBe('');

@@ -114,14 +114,16 @@ export function createAttributeTracker() {
   const owner = Symbol()
   return {
     /**
-     * Reads the value without another host's pending changes.
+     * Reads the value without another host's pending changes, and optionally
+     * without this host's managed changes.
      * @param {Element} element
      * @param {string} name
+     * @param {{ ignoreOwnChanges?: boolean }} [options]
      */
-    getBeforeBinding(element, name) {
+    getBeforeBinding(element, name, { ignoreOwnChanges = false } = {}) {
       const current = element.getAttribute(name)
       const previous = managedAttributes.get(element)?.get(name)
-      return previous && previous.owner !== owner && previous.value === current
+      return previous && previous.value === current && (ignoreOwnChanges || previous.owner !== owner)
         ? previous.original
         : current
     },

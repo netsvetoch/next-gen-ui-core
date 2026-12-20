@@ -464,8 +464,11 @@ export class NguiTabsElement extends HTMLElement {
 
     const currentValid = enabledPairs.some((pair) => pair.tab === this.#selectedTab)
     if (!currentValid) {
-      const marked = enabledPairs.find(
-        (pair) => this.#attributes.getBeforeBinding(pair.tab, 'aria-selected') === 'true'
+      // Unpaired tabs are rendered unselected before their panels arrive.
+      const marked = enabledPairs.find(({ tab }) =>
+        this.#attributes.getBeforeBinding(tab, 'aria-selected', {
+          ignoreOwnChanges: this.#selectedTab === null,
+        }) === 'true'
       )
       this.#selectedTab = marked?.tab ?? enabledPairs[0]?.tab ?? null
     }
