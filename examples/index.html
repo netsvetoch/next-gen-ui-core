@@ -11,7 +11,7 @@
       <h1>Plain HTML Example</h1>
       <p>
         Loads the built browser ES module directly by URL with no global CSS, theme, or consumer build step,
-        and registers all six autonomous custom elements via <code>defineAll()</code>.
+        and registers all eleven autonomous custom elements via <code>defineAll()</code>.
       </p>
 
       <section aria-labelledby="registration-heading">
@@ -88,6 +88,157 @@
             <p>Second section content.</p>
           </details>
         </ngui-accordion>
+      </section>
+
+      <section aria-labelledby="form-heading">
+        <h2 id="form-heading">Form Controls</h2>
+        <form id="example-form">
+          <fieldset>
+            <legend>Account form</legend>
+            <fieldset>
+              <legend>Notification preferences</legend>
+              <ngui-checkbox-group aria-label="Notification preferences">
+                <label>
+                  <ngui-checkbox parent>
+                    <input type="checkbox" id="example-notifications-all" />
+                  </ngui-checkbox>
+                  Select all notifications
+                </label>
+                <fieldset>
+                  <legend>Channels</legend>
+                  <label>
+                    <ngui-checkbox>
+                      <input
+                        type="checkbox"
+                        id="example-channel-email"
+                        name="channel"
+                        value="email"
+                        checked
+                      />
+                    </ngui-checkbox>
+                    Email
+                  </label>
+                  <label>
+                    <ngui-checkbox>
+                      <input type="checkbox" id="example-channel-sms" name="channel" value="sms" />
+                    </ngui-checkbox>
+                    SMS
+                  </label>
+                </fieldset>
+                <fieldset>
+                  <legend>Project updates</legend>
+                  <ngui-checkbox-group aria-label="Project updates">
+                    <label>
+                      <ngui-checkbox parent>
+                        <input type="checkbox" id="example-project-all" />
+                      </ngui-checkbox>
+                      Select all project updates
+                    </label>
+                    <label>
+                      <ngui-checkbox>
+                        <input
+                          type="checkbox"
+                          id="example-project-comments"
+                          name="project"
+                          value="comments"
+                          checked
+                        />
+                      </ngui-checkbox>
+                      Comments
+                    </label>
+                    <label>
+                      <ngui-checkbox>
+                        <input
+                          type="checkbox"
+                          id="example-project-mentions"
+                          name="project"
+                          value="mentions"
+                          checked
+                        />
+                      </ngui-checkbox>
+                      Mentions
+                    </label>
+                  </ngui-checkbox-group>
+                </fieldset>
+              </ngui-checkbox-group>
+            </fieldset>
+            <fieldset>
+              <legend>Delivery speed</legend>
+              <ngui-radio-group aria-label="Delivery speed">
+                <label>
+                  <input type="radio" name="delivery" value="standard" checked />
+                  Standard
+                </label>
+                <label>
+                  <input type="radio" name="delivery" value="express" />
+                  Express
+                </label>
+                <label>
+                  <input type="radio" name="delivery" value="pickup" />
+                  Store pickup
+                </label>
+              </ngui-radio-group>
+            </fieldset>
+            <fieldset>
+              <legend>Preferences</legend>
+              <label>
+                <ngui-checkbox>
+                  <input type="checkbox" name="terms" value="accepted" />
+                </ngui-checkbox>
+                Accept terms
+              </label>
+              <label>
+                <ngui-checkbox indeterminate>
+                  <input type="checkbox" name="mixed" value="mixed" />
+                </ngui-checkbox>
+                Mixed selection
+              </label>
+              <label>
+                <ngui-switch>
+                  <input type="checkbox" name="updates" value="on" checked />
+                </ngui-switch>
+                Product updates
+              </label>
+            </fieldset>
+          </fieldset>
+          <button type="submit">Submit</button>
+        </form>
+      </section>
+
+      <section aria-labelledby="toggle-group-heading">
+        <h2 id="toggle-group-heading">Toggle Group</h2>
+        <ngui-toggle-group aria-label="Text style">
+          <ngui-toggle value="bold">
+            <button type="button">Bold</button>
+          </ngui-toggle>
+          <ngui-toggle value="italic" pressed>
+            <button type="button">Italic</button>
+          </ngui-toggle>
+          <ngui-toggle value="underline">
+            <button type="button">Underline</button>
+          </ngui-toggle>
+        </ngui-toggle-group>
+
+        <ngui-dialog>
+          <button type="button" commandfor="toggle-group-dialog" command="show-modal">
+            Open dialog with toggle group
+          </button>
+          <dialog id="toggle-group-dialog" aria-labelledby="toggle-group-dialog-title">
+            <h3 id="toggle-group-dialog-title">Text alignment</h3>
+            <ngui-toggle-group aria-label="Text alignment">
+              <ngui-toggle value="left" pressed>
+                <button type="button">Left</button>
+              </ngui-toggle>
+              <ngui-toggle value="center">
+                <button type="button">Center</button>
+              </ngui-toggle>
+              <ngui-toggle value="right">
+                <button type="button">Right</button>
+              </ngui-toggle>
+            </ngui-toggle-group>
+            <button type="button" commandfor="toggle-group-dialog" command="close">Done</button>
+          </dialog>
+        </ngui-dialog>
       </section>
 
       <section aria-labelledby="nested-heading">
@@ -174,6 +325,11 @@
         'ngui-accordion',
         'ngui-toggle',
         'ngui-tooltip',
+        'ngui-checkbox',
+        'ngui-checkbox-group',
+        'ngui-radio-group',
+        'ngui-switch',
+        'ngui-toggle-group',
       ]
 
       const statusList = document.getElementById('registration-status')

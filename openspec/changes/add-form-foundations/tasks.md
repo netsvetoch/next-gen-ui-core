@@ -38,7 +38,7 @@
 
 ## 8. Integration and release checks
 
-- [ ] 8.1 Extend `examples/index.html` with all five new elements, including a form with fieldset nesting, and a toggle group inside an `ngui-dialog`. Run `pnpm build`, `pnpm typecheck`, `pnpm build-storybook` and `pnpm run test:canary`. Inspect `pnpm pack` output for the new modules and confirm there are no runtime dependencies.
+- [x] 8.1 Extend `examples/index.html` with all five new elements, including a form with fieldset nesting, and a toggle group inside an `ngui-dialog`. Run `pnpm build`, `pnpm typecheck`, `pnpm build-storybook` and `pnpm run test:canary`. Inspect `pnpm pack` output for the new modules and confirm there are no runtime dependencies.
 - [ ] 8.2 On the documented Canary build, check the combined page and `examples/recipes.html` with keyboard, pointer, axe-core and a screen reader. Regenerate `reports/canary-environment.json` and update the README Verified Environment, Probed Capabilities and Combined Page Verification sections for all eleven elements and six recipes. Resolve any failed capability before claiming support.
 
 ## Workflow follow-up
