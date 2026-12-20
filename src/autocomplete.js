@@ -5,6 +5,9 @@ import { createPickerPopup } from './picker-popup.js'
 /** Input types that accept the text the list is filtered by. */
 const TEXT_TYPES = new Set(['text', 'search', 'email', 'tel', 'url'])
 
+/** Text types with a selection, the only ones that can show an inline completion. */
+const INLINE_TYPES = new Set(['text', 'search', 'tel', 'url'])
+
 /**
  * @param {Element} option
  * @returns {string} The text that choosing the option writes into the input.
@@ -37,6 +40,9 @@ export class NguiAutocompleteElement extends HTMLElement {
 
   /** @type {HTMLInputElement | null} */
   #input = null
+
+  /** The input's `type` when its semantics were last written. */
+  #inputType = ''
 
   /** @type {HTMLElement | null} */
   #surface = null
@@ -122,10 +128,20 @@ export class NguiAutocompleteElement extends HTMLElement {
     if (this.#connected) this.#popup.refresh()
   }
 
-  /** @returns {'list' | 'both' | 'inline' | 'none'} */
+  /**
+   * The mode the input can honor. An input type without a selection (`email`)
+   * cannot show an inline completion, so `both` falls back to `list` and
+   * `inline` to `none`, and `aria-autocomplete` reports that.
+   * @returns {'list' | 'both' | 'inline' | 'none'}
+   */
   #mode() {
     const mode = this.getAttribute('mode')?.toLowerCase()
-    return mode === 'both' || mode === 'inline' || mode === 'none' ? mode : 'list'
+    const requested = mode === 'both' || mode === 'inline' || mode === 'none' ? mode : 'list'
+    if (this.#input && !INLINE_TYPES.has(this.#input.type)) {
+      if (requested === 'both') return 'list'
+      if (requested === 'inline') return 'none'
+    }
+    return requested
   }
 
   /** @returns {HTMLInputElement | null} */
@@ -148,10 +164,19 @@ export class NguiAutocompleteElement extends HTMLElement {
   #syncParts() {
     const input = this.#findInput()
     const surface = this.#findSurface()
-    if (input === this.#input && surface === this.#surface) return
+    if (input === this.#input && surface === this.#surface) {
+      // A type change can alter the effective mode without changing the parts.
+      if (input && input.type !== this.#inputType) {
+        this.#inputType = input.type
+        this.#completion = null
+        this.#popup.refresh()
+      }
+      return
+    }
 
     const signal = this.#lifecycle.rebind()
     this.#input = input
+    this.#inputType = input?.type ?? ''
     this.#surface = surface
     this.#query = ''
     this.#completion = null
@@ -238,7 +263,7 @@ export class NguiAutocompleteElement extends HTMLElement {
     const mode = this.#mode()
     if (!input || this.#isLocked() || (mode !== 'both' && mode !== 'inline')) return
     const typed = input.value
-    // Inputs such as `email` have no selection, so nothing can be added to them.
+    // Only the caret at the end of the text can take an added part.
     if (!typed || input.selectionStart !== typed.length) return
 
     const startsWith = createMatcher(this.#lang(), 'starts-with')

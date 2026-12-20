@@ -35,7 +35,11 @@ The `mode` attribute SHALL accept `list` (default), `both`, `inline` or `none`. 
 - **THEN** both options stay visible and the input reads "ca"
 
 ### Requirement: Inline completion
-In `both` and `inline` modes, inserting text at the end of the input SHALL complete it with the rest of the first option whose completion text starts with the typed text. The added part SHALL be selected so further typing replaces it. Deleting SHALL NOT trigger completion.
+In `both` and `inline` modes, inserting text at the end of the input SHALL complete it with the rest of the first option whose completion text starts with the typed text. The added part SHALL be selected so further typing replaces it. Deleting SHALL NOT trigger completion. Only input types with a text selection (`text`, `search`, `tel` and `url`) can show a completion. On other text types, such as `email`, `both` SHALL behave and be reported as `list` and `inline` as `none`: the input's `aria-autocomplete` SHALL report this effective mode, and SHALL follow a change of the input's `type`.
+
+#### Scenario: Request inline completion on an email input
+- **WHEN** a user types "can" into an autocomplete with `mode="both"` whose input has `type="email"`
+- **THEN** the input reads "can", the options are filtered, and the input reports `aria-autocomplete="list"`
 
 #### Scenario: Complete inline
 - **WHEN** a user types "can" at the end of an empty input of an autocomplete with `mode="both"` and the options "Canada" and "Cameroon"

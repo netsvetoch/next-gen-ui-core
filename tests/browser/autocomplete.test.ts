@@ -306,6 +306,23 @@ test('leaves an input without a selection uncompleted', async () => {
   expect(input.value).toBe('Canada');
 });
 
+test('reports the mode an input without a selection can honor', async () => {
+  const { host, input } = page({ attributes: 'mode="both"', inputAttributes: 'type="email"' });
+  expect(input.getAttribute('aria-autocomplete')).toBe('list');
+
+  await userEvent.type(input, 'mex');
+  expect(input.value).toBe('mex');
+  expect(visible(host)).toEqual(['Mexico']);
+
+  host.setAttribute('mode', 'inline');
+  expect(input.getAttribute('aria-autocomplete')).toBe('none');
+
+  input.type = 'text';
+  await Promise.resolve();
+  await new Promise((resolve) => setTimeout(resolve));
+  expect(input.getAttribute('aria-autocomplete')).toBe('inline');
+});
+
 test('fires one change when focus leaves completed text', async () => {
   const { input, after } = page({ attributes: 'mode="inline"' });
   const seen = record(input);
