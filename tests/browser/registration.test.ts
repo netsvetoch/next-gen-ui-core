@@ -24,6 +24,9 @@ const ELEMENT_TAGS = [
   ['ngui-number-field', 'NguiNumberFieldElement'],
   ['ngui-password-field', 'NguiPasswordFieldElement'],
   ['ngui-otp-field', 'NguiOtpFieldElement'],
+  ['ngui-listbox', 'NguiListboxElement'],
+  ['ngui-combobox', 'NguiComboboxElement'],
+  ['ngui-autocomplete', 'NguiAutocompleteElement'],
 ] as const;
 
 interface IsolatedPageResult<T> {
@@ -300,7 +303,7 @@ test('defineAll() replays the pre-upgrade accordion property and preserves later
 });
 
 for (const [entry, moduleUrl] of ENTRY_POINTS) {
-  test.each(['ngui-tabs', 'ngui-tooltip', 'ngui-switch', 'ngui-otp-field'] as const)(
+  test.each(['ngui-tabs', 'ngui-tooltip', 'ngui-switch', 'ngui-otp-field', 'ngui-combobox'] as const)(
     `defineAll() from the ${entry} rejects a conflicting %s definition before registering any other tag`,
     async (conflictingTag) => {
       const snapshot = await runInIsolatedPage<{

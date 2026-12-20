@@ -1,7 +1,10 @@
 import { NguiAccordionElement } from './accordion.js'
+import { NguiAutocompleteElement } from './autocomplete.js'
 import { NguiCheckboxElement } from './checkbox.js'
 import { NguiCheckboxGroupElement } from './checkbox-group.js'
+import { NguiComboboxElement } from './combobox.js'
 import { NguiDialogElement } from './dialog.js'
+import { NguiListboxElement } from './listbox.js'
 import { NguiNumberFieldElement } from './number-field.js'
 import { NguiOtpFieldElement } from './otp-field.js'
 import { NguiPasswordFieldElement } from './password-field.js'
@@ -29,6 +32,9 @@ export { NguiSliderElement }
 export { NguiNumberFieldElement }
 export { NguiPasswordFieldElement }
 export { NguiOtpFieldElement }
+export { NguiListboxElement }
+export { NguiComboboxElement }
+export { NguiAutocompleteElement }
 
 /** @type {ReadonlyArray<[string, CustomElementConstructor]>} */
 const ELEMENT_DEFINITIONS = [
@@ -47,6 +53,9 @@ const ELEMENT_DEFINITIONS = [
   ['ngui-number-field', NguiNumberFieldElement],
   ['ngui-password-field', NguiPasswordFieldElement],
   ['ngui-otp-field', NguiOtpFieldElement],
+  ['ngui-listbox', NguiListboxElement],
+  ['ngui-combobox', NguiComboboxElement],
+  ['ngui-autocomplete', NguiAutocompleteElement],
 ]
 
 export function defineAll() {

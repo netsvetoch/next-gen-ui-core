@@ -9,7 +9,7 @@
 
 ## 2. Registration, coverage and shared rules
 
-- [ ] 2.1 Add placeholder exports for `NguiListboxElement`, `NguiComboboxElement` and `NguiAutocompleteElement`, plus three entries in `ELEMENT_DEFINITIONS` in `src/index.js`. Extend `tests/browser/registration.test.ts` for eighteen tags and the `ngui-combobox` collision. Verify that the registration file passes and `pnpm run typecheck` succeeds.
+- [x] 2.1 Add placeholder exports for `NguiListboxElement`, `NguiComboboxElement` and `NguiAutocompleteElement`, plus three entries in `ELEMENT_DEFINITIONS` in `src/index.js`. Extend `tests/browser/registration.test.ts` for eighteen tags and the `ngui-combobox` collision. Verify that the registration file passes and `pnpm run typecheck` succeeds.
 - [ ] 2.2 Update the README:
   - the coverage table: three element rows and the Select recipe row;
   - the registration, export, custom-state and form-participation text, including the form-associated combobox exception.
