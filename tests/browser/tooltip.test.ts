@@ -585,11 +585,11 @@ test('cleans up library-owned descriptions and roles across replacement, ID chan
   expect(host.matches(':state(open)')).toBe(false);
   surface.hidePopover();
 
-  // Disconnecting releases the owned description; reconnecting restores it.
+  // Disconnecting releases the owned description and role; reconnecting restores both.
   host.remove();
   expect(host.matches(':state(open)')).toBe(false);
   expect(replacementTrigger.hasAttribute('aria-describedby')).toBe(false);
-  expect(replacementSurface.getAttribute('role')).toBe('tooltip');
+  expect(replacementSurface.hasAttribute('role')).toBe(false);
 
   document.body.appendChild(host);
   await nextMicrotask();
@@ -868,7 +868,7 @@ test('releases owned aria-describedby while keeping author-owned interestfor act
   expect(trigger.getAttribute('aria-describedby')).toBe(helpId);
 });
 
-test('reconciles owned descriptions and roles and rebinds listeners when replaced while disconnected', async () => {
+test('releases owned descriptions and roles on disconnect and rebinds listeners on reconnect', async () => {
   mountStateStyles();
   const { host, trigger, surface, hintId, helpId } = createTooltipFixture({
     includeHelpText: true,
@@ -907,8 +907,7 @@ test('reconciles owned descriptions and roles and rebinds listeners when replace
     'hiding tooltip should clear host open state',
   );
 
-  // Replacing a library-owned surface while disconnected releases its role on reconnect.
-  host.remove();
+  // Disconnect before the replacement is reconciled, then reuse the former hint as content.
   const replacementSurfaceId = nextId('disconnected-replacement-hint');
   const replacementSurface = document.createElement('div');
   replacementSurface.id = replacementSurfaceId;
@@ -916,11 +915,14 @@ test('reconciles owned descriptions and roles and rebinds listeners when replace
   replacementSurface.textContent = 'Replacement surface';
   replacementTrigger.setAttribute('interestfor', replacementSurfaceId);
   surface.replaceWith(replacementSurface);
+  host.remove();
+  surface.removeAttribute('popover');
+  reusedContainer.appendChild(surface);
+  expect(surface.hasAttribute('role')).toBe(false);
 
   document.body.appendChild(host);
   await nextMicrotask();
 
-  expect(surface.hasAttribute('role')).toBe(false);
   expect(replacementSurface.getAttribute('role')).toBe('tooltip');
   expect(replacementTrigger.getAttribute('aria-describedby')).toBe(replacementSurfaceId);
 
@@ -932,7 +934,6 @@ test('reconciles owned descriptions and roles and rebinds listeners when replace
     ariaDescribedBy: `${authoredHelpId} ${authoredHintId}`,
     hintRole: 'tooltip',
   });
-  authored.host.remove();
   const authoredNextSurfaceId = nextId('disconnected-authored-next-hint');
   const authoredNextSurface = document.createElement('div');
   authoredNextSurface.id = authoredNextSurfaceId;
@@ -944,6 +945,9 @@ test('reconciles owned descriptions and roles and rebinds listeners when replace
   authoredNextTrigger.textContent = 'Next authored trigger';
   authored.trigger.replaceWith(authoredNextTrigger);
   authored.surface.replaceWith(authoredNextSurface);
+  authored.host.remove();
+  reusedContainer.appendChild(authored.surface);
+  expect(authored.surface.getAttribute('role')).toBe('tooltip');
 
   document.body.appendChild(authored.host);
   await nextMicrotask();
@@ -952,7 +956,6 @@ test('reconciles owned descriptions and roles and rebinds listeners when replace
     authoredHelpId,
     authoredHintId,
   ]);
-  expect(authored.surface.getAttribute('role')).toBe('tooltip');
   expect(authoredNextTrigger.getAttribute('aria-describedby')).toBe(authoredNextSurfaceId);
   expect(authoredNextSurface.getAttribute('role')).toBe('tooltip');
 });

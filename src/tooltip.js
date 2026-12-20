@@ -127,7 +127,9 @@ export class NguiTooltipElement extends HTMLElement {
   disconnectedCallback() {
     this.#lifecycle.disconnect()
     this.#releaseDescription(this.#trigger)
+    if (this.#surface) this.#attributes.release(this.#surface)
     this.#trigger = null
+    this.#surface = null
     this.#listenersBound = false
     syncCustomState(this.#internals, 'open', false)
   }
