@@ -47,6 +47,10 @@ function getMissingMessage() {
  * input. A direct `button type="button"` invoking `toggle-popover` on the
  * surface opens it, and a button invoking `--clear` on the input clears it.
  *
+ * With `multiple`, choosing toggles an option and the input only filters.
+ * Backspace in the empty input removes the last value, and a button invoking
+ * `--deselect` on the input removes the value it carries.
+ *
  * The host is form-associated: it submits the selected values under its `name`,
  * validates `required` and follows form reset, disabling and state restoration.
  */
@@ -125,15 +129,12 @@ export class NguiComboboxElement extends HTMLElement {
     const wanted = this.hasAttribute('multiple') ? [...new Set(next)] : next.slice(0, 1)
     const options = this.#findOptions()
     this.#adopt(options)
-    const first = this.#values[0]
     // An unknown value has no label to show.
-    this.#values = wanted.filter(
+    const known = wanted.filter(
       (entry) =>
         this.#values.includes(entry) || options.some((option) => valueOf(option) === entry)
     )
-    const option = options.find((candidate) => valueOf(candidate) === this.#values[0])
-    if (option) this.#label = labelOf(option)
-    else if (this.#values[0] !== first) this.#label = ''
+    this.#replaceValues(known, options)
     this.#query = ''
     this.#writeText()
     this.#syncForm()
@@ -258,6 +259,19 @@ export class NguiComboboxElement extends HTMLElement {
     this.#writeText()
     this.#syncForm()
     if (this.#connected) this.#refresh()
+  }
+
+  /**
+   * Replaces the values, keeping the cached label while the first one stays.
+   * @param {string[]} values
+   * @param {HTMLElement[]} options
+   */
+  #replaceValues(values, options) {
+    const first = this.#values[0]
+    this.#values = values
+    const option = options.find((candidate) => valueOf(candidate) === values[0])
+    if (option) this.#label = labelOf(option)
+    else if (values[0] !== first) this.#label = ''
   }
 
   /** Brings the submitted value, restore state and validity up to date. */
@@ -477,31 +491,49 @@ export class NguiComboboxElement extends HTMLElement {
   }
 
   /**
-   * Applies a user's selection, closes the popup and reports a changed value
-   * with one event.
-   * @param {string | null} value
-   * @param {string} label
+   * Applies a user's change to the selection and reports it with one event.
+   * @param {string[]} values
+   * @param {object} [options]
+   * @param {boolean} [options.close] Close the popup.
+   * @param {boolean} [options.keepText] Leave the typed filter in place.
    */
-  #commit(value, label) {
-    const next = value === null ? [] : [value]
-    const changed = next.length !== this.#values.length || next[0] !== this.#values[0]
-    this.#values = next
-    this.#label = label
-    this.#query = ''
+  #commit(values, { close = false, keepText = false } = {}) {
+    const changed =
+      values.length !== this.#values.length ||
+      values.some((value, index) => value !== this.#values[index])
+    this.#replaceValues(values, this.#findOptions())
     if (changed) this.#interacted = true
-    this.#writeText()
+    if (!keepText) {
+      this.#query = ''
+      this.#writeText()
+    }
     this.#syncForm()
     this.#reconcile()
-    this.#popup.hide()
+    if (close) this.#popup.hide()
+    else this.#popup.refresh()
     if (changed) this.dispatchEvent(new Event('change', { bubbles: true }))
+  }
+
+  /**
+   * @param {string} value
+   * @returns {string[]} The selection without `value`.
+   */
+  #without(value) {
+    return this.#values.filter((entry) => entry !== value)
   }
 
   /** @param {HTMLElement} option */
   #choose(option) {
     if (this.#isLocked() || !isEnabled(option)) return
-    this.#commit(valueOf(option), labelOf(option))
+    const value = valueOf(option)
+    if (!this.hasAttribute('multiple')) {
+      this.#commit([value], { close: true })
+      return
+    }
+    this.#commit(this.#values.includes(value) ? this.#without(value) : [...this.#values, value])
+    // Clearing the filter can move the highlighted option out of view.
+    this.#popup.highlight(this.#popup.highlighted)
   }
-
   #onInput() {
     if (this.#isLocked()) return
     this.#query = this.#input?.value ?? ''
@@ -511,15 +543,21 @@ export class NguiComboboxElement extends HTMLElement {
 
   /** @param {KeyboardEvent} event */
   #onKeyDown(event) {
-    if (event.key !== 'Enter' || event.defaultPrevented || event.isComposing) return
+    if (event.defaultPrevented || event.isComposing) return
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    if (event.key === 'Backspace') {
+      if (!this.hasAttribute('multiple') || this.#input?.value !== '' || this.#isLocked()) return
+      this.#commit(this.#values.slice(0, -1))
+      return
+    }
+    if (event.key !== 'Enter') return
     const option = this.#popup.highlighted
     if (option) {
       event.preventDefault()
       this.#choose(option)
     } else if (!this.#isLocked() && this.#isEmptied()) {
       // Implicit submission follows, and it sees the cleared value.
-      this.#commit(null, '')
+      this.#commit([], { close: true })
     }
   }
 
@@ -532,7 +570,7 @@ export class NguiComboboxElement extends HTMLElement {
   #onFocusOut(event) {
     if (!this.isConnected || this.contains(/** @type {Node | null} */ (event.relatedTarget))) return
     if (this.#isLocked()) return
-    if (this.#isEmptied()) this.#commit(null, '')
+    if (this.#isEmptied()) this.#commit([], { close: true })
     else this.#writeText()
   }
 
@@ -548,9 +586,15 @@ export class NguiComboboxElement extends HTMLElement {
     const { command, source } = /** @type {Event & { command?: string, source?: Element | null }} */ (
       event
     )
-    if (command !== '--clear' || !(source instanceof HTMLButtonElement)) return
+    if (!(source instanceof HTMLButtonElement)) return
     if (!this.contains(source) || this.#surface?.contains(source) || this.#isLocked()) return
-    this.#commit(null, '')
-    this.#input?.focus()
+    if (command === '--clear') {
+      this.#commit([], { close: true })
+      this.#input?.focus()
+    } else if (command === '--deselect' && this.hasAttribute('multiple')) {
+      // Before the event, on which the author may remove the focused chip.
+      this.#input?.focus()
+      this.#commit(this.#without(source.value), { keepText: true })
+    }
   }
 }

@@ -786,6 +786,143 @@ test('restores the value after history traversal', async () => {
   }
 });
 
+/** A multiple combobox whose chips the author renders from `value`. */
+function chips(attributes = '') {
+  const result = page({ attributes: `multiple ${attributes}` });
+  const { host, input } = result;
+  host.insertAdjacentHTML('afterbegin', '<ul></ul>');
+  const list = host.querySelector('ul')!;
+  const render = () => {
+    list.innerHTML = (host.value as string[])
+      .map(
+        (value) =>
+          `<li><button type="button" command="--deselect" commandfor="${input.id}" value="${value}">Remove ${value}</button></li>`,
+      )
+      .join('');
+  };
+  host.addEventListener('change', render);
+  const chip = (value: string) => list.querySelector<HTMLButtonElement>(`[value="${value}"]`)!;
+  return { ...result, render, chip };
+}
+
+test('builds and trims a multiple selection', async () => {
+  const { host, input } = page({ attributes: 'multiple' });
+  const seen: Array<[unknown, string, boolean]> = [];
+  host.addEventListener('change', () => seen.push([host.value, input.value, host.open]));
+
+  await userEvent.type(input, 'can');
+  await userEvent.click(getOption(host, 'ca'));
+  expect(visible(host)).toEqual(['ca', 'cm', 'mx']);
+  expect(document.activeElement).toBe(input);
+  await userEvent.type(input, 'mex');
+  await userEvent.keyboard('{ArrowDown}{Enter}');
+  expect(highlighted(host)).toBe('mx');
+  await userEvent.keyboard('{Backspace}');
+
+  expect(seen).toEqual([
+    [['ca'], '', true],
+    [['ca', 'mx'], '', true],
+    [['ca'], '', true],
+  ]);
+  expect(getOption(host, 'ca').getAttribute('aria-selected')).toBe('true');
+  expect(getOption(host, 'mx').getAttribute('aria-selected')).toBe('false');
+});
+
+test('toggles options and keeps selection order', async () => {
+  const { host, input } = page({ attributes: 'multiple' });
+  const changes = countChanges(host);
+  await userEvent.click(input);
+
+  await userEvent.click(getOption(host, 'mx'));
+  await userEvent.click(getOption(host, 'ca'));
+  expect(host.value).toEqual(['mx', 'ca']);
+  await userEvent.click(getOption(host, 'mx'));
+
+  expect(host.value).toEqual(['ca']);
+  expect(getOption(host, 'mx').getAttribute('aria-selected')).toBe('false');
+  expect(host.open).toBe(true);
+  expect(changes()).toBe(3);
+});
+
+test('removes with Backspace only from an empty input', async () => {
+  const { host, input } = page({ attributes: 'multiple' });
+  host.value = ['ca', 'mx'];
+  const changes = countChanges(host);
+
+  await userEvent.type(input, 'c');
+  await userEvent.keyboard('{Backspace}');
+  expect(host.value).toEqual(['ca', 'mx']);
+  await userEvent.keyboard('{Escape}{Backspace}');
+  expect(host.value).toEqual(['ca']);
+  expect(host.open).toBe(false);
+  await userEvent.keyboard('{Backspace}{Backspace}');
+
+  expect(host.value).toEqual([]);
+  expect(changes()).toBe(2);
+});
+
+test('discards the filter text of a multiple combobox when focus leaves', async () => {
+  const { host, input } = page({ attributes: 'multiple' });
+  host.value = ['ca'];
+  const changes = countChanges(host);
+
+  await userEvent.type(input, 'Mex');
+  await userEvent.keyboard('{Tab}');
+
+  expect(input.value).toBe('');
+  expect(host.value).toEqual(['ca']);
+  expect(changes()).toBe(0);
+});
+
+test.each(['pointer', 'keyboard'])('removes a chip by %s', async (way) => {
+  const { host, input, render, chip } = chips();
+  host.value = ['ca', 'mx'];
+  render();
+  await userEvent.type(input, 'ca');
+  const changes = countChanges(host);
+
+  if (way === 'pointer') {
+    await userEvent.click(chip('ca'));
+  } else {
+    chip('ca').focus();
+    await userEvent.keyboard('{Enter}');
+  }
+
+  expect(host.value).toEqual(['mx']);
+  expect(changes()).toBe(1);
+  expect(chip('ca')).toBeNull();
+  expect(document.activeElement).toBe(input);
+  expect(input.value).toBe('ca');
+  expect(getOption(host, 'ca').getAttribute('aria-selected')).toBe('false');
+});
+
+test('keeps chips while read-only', async () => {
+  const { host, input, render, chip } = chips('readonly');
+  host.value = ['ca'];
+  render();
+  const changes = countChanges(host);
+
+  await userEvent.click(chip('ca'));
+  input.focus();
+  await userEvent.keyboard('{Backspace}');
+
+  expect(host.value).toEqual(['ca']);
+  expect(changes()).toBe(0);
+});
+
+test('ignores --deselect without multiple', async () => {
+  const { host, input } = page({ selected: 'ca' });
+  host.insertAdjacentHTML(
+    'beforeend',
+    `<button type="button" command="--deselect" commandfor="${input.id}" value="ca">Remove</button>`,
+  );
+  const changes = countChanges(host);
+
+  await userEvent.click(host.querySelector('[command="--deselect"]')!);
+
+  expect(host.value).toBe('ca');
+  expect(changes()).toBe(0);
+});
 function lifecycleInput(): HTMLInputElement {
   const input = document.createElement('input');
   input.setAttribute('aria-label', 'Lifecycle combobox');
