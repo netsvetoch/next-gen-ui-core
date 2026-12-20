@@ -296,6 +296,76 @@ test('Tab enters selected tab, moves into active panel or its first control, and
   expect(document.activeElement).toBe(panels[0]);
 });
 
+test('Tab enters active panel when descendants do not participate in sequential keyboard navigation', async () => {
+  const negButtonId = nextId('tab-neg-btn');
+  const mixedNegId = nextId('tab-mixed-neg');
+  const withSeqId = nextId('tab-with-seq');
+
+  const { host, tabs, panels, trailing } = createTabsFixture(
+    [
+      {
+        id: negButtonId,
+        label: 'Negative tabindex button',
+        panelHtml: '<button type="button" tabindex="-1">Programmatic only</button>',
+      },
+      {
+        id: mixedNegId,
+        label: 'Non-sequential controls',
+        panelHtml: [
+          '<button type="button" tabindex=" -1 ">Whitespace negative</button>',
+          '<a href="#skip" tabindex="-1">Skipped link</a>',
+          '<div tabindex="-2">Negative div</div>',
+          '<div tabindex="invalid">Invalid div tabindex</div>',
+        ].join(''),
+      },
+      {
+        id: withSeqId,
+        label: 'Mixed',
+        panelHtml: [
+          '<button type="button" tabindex="-1">Skipped</button>',
+          '<button type="button" data-seq-btn>Reachable</button>',
+        ].join(''),
+      },
+    ],
+    { withTrailing: true },
+  );
+
+  // Selected panel with only a tabindex="-1" button gets tabindex="0" and receives Tab focus.
+  expect(host.selectedId).toBe(negButtonId);
+  expect(panels[0]!.getAttribute('tabindex')).toBe('0');
+
+  tabs[0].focus();
+  await userEvent.keyboard('{Tab}');
+  expect(document.activeElement).toBe(panels[0]);
+  expect(document.activeElement).not.toBe(trailing);
+
+  await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
+  expect(document.activeElement).toBe(tabs[0]);
+
+  trailing!.focus();
+  await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
+  expect(document.activeElement).toBe(panels[0]);
+
+  // Panel with whitespace negative, link tabindex="-1", tabindex="-2", or invalid div tabindex also stays reachable.
+  await userEvent.click(tabs[1]);
+  expect(host.selectedId).toBe(mixedNegId);
+  expect(panels[1]!.getAttribute('tabindex')).toBe('0');
+
+  tabs[1].focus();
+  await userEvent.keyboard('{Tab}');
+  expect(document.activeElement).toBe(panels[1]);
+
+  // Panel containing both a skipped control and a sequential button focuses the button directly.
+  await userEvent.click(tabs[2]);
+  expect(host.selectedId).toBe(withSeqId);
+  expect(panels[2]!.hasAttribute('tabindex')).toBe(false);
+
+  const reachableButton = panels[2]!.querySelector<HTMLButtonElement>('[data-seq-btn]')!;
+  tabs[2].focus();
+  await userEvent.keyboard('{Tab}');
+  expect(document.activeElement).toBe(reachableButton);
+});
+
 test('falls back when the selected tab is disabled or removed, and clears selection when none remains', async () => {
   const firstId = nextId('fallback-a');
   const secondId = nextId('fallback-b');

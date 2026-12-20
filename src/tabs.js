@@ -17,7 +17,7 @@ const FOCUSABLE_SELECTOR = [
   'textarea:not(:disabled)',
   'iframe',
   'summary',
-  '[tabindex]:not([tabindex="-1"])',
+  '[tabindex]',
   '[contenteditable]:not([contenteditable="false"])',
 ].join(', ')
 
@@ -68,7 +68,11 @@ function isTabpanel(element) {
  */
 function hasFocusableContent(panel) {
   for (const candidate of panel.querySelectorAll(FOCUSABLE_SELECTOR)) {
-    if (!(candidate instanceof HTMLElement) || candidate.matches(':disabled')) {
+    if (
+      !(candidate instanceof HTMLElement) ||
+      candidate.tabIndex < 0 ||
+      candidate.matches(':disabled')
+    ) {
       continue
     }
     const hiddenAncestor = candidate.closest('[hidden], [inert]')
