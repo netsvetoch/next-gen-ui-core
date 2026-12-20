@@ -205,6 +205,54 @@ test('exposes a collapsed combobox that controls its listbox', async () => {
   expect(host.querySelectorAll('[role="option"][tabindex]')).toHaveLength(0);
 });
 
+test('restores authored ARIA relationships when the input is released', async () => {
+  const { host, input } = page();
+  const authored = document.createElement('div');
+  authored.id = `authored-${++ids}`;
+  authored.setAttribute('role', 'listbox');
+  host.after(authored);
+  input.setAttribute('aria-controls', authored.id);
+  input.setAttribute('aria-activedescendant', authored.id);
+  await nextTask();
+  input.focus();
+  await userEvent.keyboard('{ArrowDown}');
+  expect(input.getAttribute('aria-controls')).not.toBe(authored.id);
+
+  // Moves the input out, so the host releases it.
+  host.after(input);
+  await nextTask();
+
+  expect(input.getAttribute('aria-controls')).toBe(authored.id);
+  expect(input.getAttribute('aria-activedescendant')).toBe(authored.id);
+});
+
+test('keeps authored ARIA relationships across a transfer between hosts', async () => {
+  const first = page();
+  const second = page();
+  const target = document.createElement('div');
+  target.id = `authored-${++ids}`;
+  first.root.append(target);
+  first.input.setAttribute('aria-controls', target.id);
+  await nextTask();
+
+  second.host.replaceChild(first.input, second.input);
+  await nextTask();
+  expect((first.input as HTMLInputElement & { ariaControlsElements: Element[] }).ariaControlsElements).toEqual([
+    second.host.querySelector('[role="listbox"]'),
+  ]);
+
+  // The former host releasing must not undo the new host's relationship.
+  first.host.remove();
+  await nextTask();
+  expect((first.input as HTMLInputElement & { ariaControlsElements: Element[] }).ariaControlsElements).toEqual([
+    second.host.querySelector('[role="listbox"]'),
+  ]);
+
+  second.host.after(first.input);
+  await nextTask();
+  expect(first.input.getAttribute('aria-controls')).toBe(target.id);
+});
+
 test('keeps focusable options out of the tab order while bound', async () => {
   const { host, input, after } = page();
   const canada = getOption(host, 'ca');

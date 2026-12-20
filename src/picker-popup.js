@@ -60,6 +60,26 @@ export function createPickerPopup(
   /** Whether a trigger button is closing the popup. */
   let toggling = false
 
+  /**
+   * Sets an element-reflecting ARIA property while remembering the authored attribute, so that
+   * releasing the input restores it unless another host has taken it over.
+   * @param {ReflectingInput} target
+   * @param {string} attribute
+   * @param {'ariaControlsElements' | 'ariaActiveDescendantElement'} property
+   * @param {Element | null} element
+   */
+  const reflect = (target, attribute, property, element) => {
+    if (!element) {
+      // Without an element, the authored value stands again.
+      semantics.set(target, attribute, semantics.getBeforeBinding(target, attribute, { ignoreOwnChanges: true }))
+      return
+    }
+    // Setting the property reflects as an empty attribute, which the tracker then owns.
+    semantics.set(target, attribute, '')
+    if (property === 'ariaControlsElements') target.ariaControlsElements = [element]
+    else target.ariaActiveDescendantElement = element
+  }
+
   /** @returns {Element | null} */
   const findList = () =>
     surface?.matches('[role="listbox"]')
@@ -109,7 +129,7 @@ export function createPickerPopup(
   const highlight = (option, { scroll = true } = {}) => {
     if (highlighted && highlighted !== option) highlighting.release(highlighted)
     highlighted = option
-    if (input) input.ariaActiveDescendantElement = option
+    if (input) reflect(input, 'aria-activedescendant', 'ariaActiveDescendantElement', option)
     if (!option) return
     highlighting.set(option, 'data-highlighted', '')
     if (scroll) option.scrollIntoView({ block: 'nearest' })
@@ -199,7 +219,7 @@ export function createPickerPopup(
     const list = findList()
     semantics.set(input, 'role', 'combobox', { defaultOnly: true })
     semantics.set(input, 'aria-autocomplete', getAutocomplete())
-    input.ariaControlsElements = list ? [list] : null
+    reflect(input, 'aria-controls', 'ariaControlsElements', list)
     syncTabStops()
     syncOpen(isOpen())
     if (!open) return
@@ -316,14 +336,13 @@ export function createPickerPopup(
     if (isOpen()) surface?.hidePopover()
     open = false
     syncCustomState(internals, 'open', false)
-    highlight(null)
+    // The input may already belong to another host, so only the tracker may touch it.
+    if (highlighted) highlighting.release(highlighted)
+    highlighted = null
     releaseFilter()
     for (const option of unsequenced) sequencing.release(option)
     unsequenced.clear()
-    if (input) {
-      semantics.release(input)
-      input.ariaControlsElements = null
-    }
+    if (input) semantics.release(input)
     input = null
     surface = null
   }
