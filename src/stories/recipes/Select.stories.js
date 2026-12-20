@@ -105,15 +105,15 @@ function renderSelectRecipe() {
         <button><selectedcontent></selectedcontent></button>
         <option value="">Choose a fruit</option>
         <optgroup label="Citrus">
-          <option value="lemon"><span aria-hidden="true">🍋</span> Lemon</option>
-          <option value="orange"><span aria-hidden="true">🍊</span> Orange</option>
+          <option value="lemon" label="Lemon"><span aria-hidden="true">🍋</span> Lemon</option>
+          <option value="orange" label="Orange"><span aria-hidden="true">🍊</span> Orange</option>
         </optgroup>
         <optgroup label="Berries">
-          <option value="strawberry"><span aria-hidden="true">🍓</span> Strawberry</option>
-          <option value="blueberry"><span aria-hidden="true">🫐</span> Blueberry</option>
+          <option value="strawberry" label="Strawberry"><span aria-hidden="true">🍓</span> Strawberry</option>
+          <option value="blueberry" label="Blueberry"><span aria-hidden="true">🫐</span> Blueberry</option>
         </optgroup>
         <hr />
-        <option value="kiwi"><span aria-hidden="true">🥝</span> Kiwi</option>
+        <option value="kiwi" label="Kiwi"><span aria-hidden="true">🥝</span> Kiwi</option>
       </select>
       <div>
         <button type="submit">Order fruit</button>
@@ -144,7 +144,7 @@ export default {
     docs: {
       description: {
         component: [
-          'Plain-HTML recipe for Base UI **Select**: a native customizable `<select>` with `appearance: base-select`. It needs no library module or library stylesheet. Keyboard, typeahead, form submission, reset and `required` validation are native.',
+          'Plain-HTML recipe for Base UI **Select**: a native customizable `<select>` with `appearance: base-select`. It needs no library module or library stylesheet. Keyboard, typeahead, form submission, reset and `required` validation are native. An option that starts with an icon repeats its text in `label`, because native typeahead would otherwise match the icon.',
           '',
           '**Markup contract:**',
           '- Name the select with `<label for="…">`.',

@@ -83,7 +83,7 @@
 ## 8. Integration and release checks
 
 - [x] 8.1 Add the picker anchor rules to `src/positioning.css` and cover "Position a picker popup" in `tests/browser/positioning.test.ts`. Add all three elements to `examples/index.html` inside the existing form, with a combobox in `ngui-dialog`. Cover "Reset collection pickers", "Count submitting parts" and "Render without author CSS" in `form-participation.test.ts` and `consumer-owned.test.ts`. Run `pnpm build`, `pnpm typecheck`, `pnpm build-storybook` and `pnpm run test:canary`, and inspect `pnpm pack` for the new modules with no runtime dependencies.
-- [ ] 8.2 On the documented Canary build, check both example pages with keyboard, pointer, axe-core and a screen reader: combobox active-descendant announcements, listbox selection announcements and the select picker. Regenerate `reports/canary-environment.json`. Update the README Verified Environment, Probed Capabilities, Manual Checks and Combined Page Verification sections for eighteen elements and nine recipes. Resolve any failed capability before claiming support.
+- [x] 8.2 On the documented Canary build, check both example pages with keyboard, pointer, axe-core and a screen reader: combobox active-descendant announcements, listbox selection announcements and the select picker. Regenerate `reports/canary-environment.json`. Update the README Verified Environment, Probed Capabilities, Manual Checks and Combined Page Verification sections for eighteen elements and nine recipes. Resolve any failed capability before claiming support.
 
 ## Workflow follow-up
 

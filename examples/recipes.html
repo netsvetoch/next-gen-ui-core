@@ -960,7 +960,9 @@
           <code>selectedcontent</code>. Options carry icons, <code>optgroup</code> and <code>hr</code> organize them,
           and keyboard, typeahead, submission, reset and <code>required</code> validation stay native. The
           placeholder is an empty-value option, styled through <code>:has()</code>. Assistive technology gets a combobox named
-          "Fruit" whose value is the selected option's text, reported as expanded while the picker is open.
+          "Fruit" whose value is the selected option's text, reported as expanded while the picker is open. An option
+          that starts with an icon repeats its text in <code>label</code>, because native typeahead would otherwise match
+          the icon.
         </p>
 
         <div class="recipe-select-demo">
@@ -970,15 +972,15 @@
               <button><selectedcontent></selectedcontent></button>
               <option value="">Choose a fruit</option>
               <optgroup label="Citrus">
-                <option value="lemon"><span aria-hidden="true">🍋</span> Lemon</option>
-                <option value="orange"><span aria-hidden="true">🍊</span> Orange</option>
+                <option value="lemon" label="Lemon"><span aria-hidden="true">🍋</span> Lemon</option>
+                <option value="orange" label="Orange"><span aria-hidden="true">🍊</span> Orange</option>
               </optgroup>
               <optgroup label="Berries">
-                <option value="strawberry"><span aria-hidden="true">🍓</span> Strawberry</option>
-                <option value="blueberry"><span aria-hidden="true">🫐</span> Blueberry</option>
+                <option value="strawberry" label="Strawberry"><span aria-hidden="true">🍓</span> Strawberry</option>
+                <option value="blueberry" label="Blueberry"><span aria-hidden="true">🫐</span> Blueberry</option>
               </optgroup>
               <hr />
-              <option value="kiwi"><span aria-hidden="true">🥝</span> Kiwi</option>
+              <option value="kiwi" label="Kiwi"><span aria-hidden="true">🥝</span> Kiwi</option>
             </select>
             <div>
               <button type="submit" class="recipe-field-button recipe-field-button--primary">Order fruit</button>

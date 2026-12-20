@@ -1698,6 +1698,16 @@ for (const { source, mount, findFrameId } of SELECT_SOURCES) {
     expect(events).toEqual(['input', 'change']);
   });
 
+  test(`Select recipe (${source}) finds an option that starts with an icon by typeahead`, async () => {
+    const { select } = await mountSelect();
+
+    await press(select, '{Enter}');
+    await expect.poll(() => select.matches(':open')).toBe(true);
+    await userEvent.keyboard('k{Enter}');
+
+    await expect.poll(() => select.value).toBe('kiwi');
+  });
+
   test(`Select recipe (${source}) mirrors rich content into a collapsed combobox named Fruit`, async () => {
     const { select, mirror, lemon } = await mountSelect();
 
