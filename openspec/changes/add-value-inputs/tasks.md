@@ -22,7 +22,7 @@
 ## 5. Number field
 
 - [x] 5.1 Implement stepping in `src/number-field.js`: `--step-up` and `--step-down` commands, `stepUp`/`stepDown` with the `step="any"` fallback, native-like `input` and `change` dispatch, `large-step` on Shift+Arrow, and availability (`disabled` mirroring and `aria-disabled` at bounds and when read-only). Add the stepping, availability and Shift-step scenarios to `tests/browser/number-field.test.ts`. Verify that they pass.
-- [ ] 5.2 Add press-and-hold repeat with a swallowed release click, `wheel-scrub`, and the `data-scrub-area` pointer-capture scrubber with `:state(scrubbing)` and `scrub-distance`. Test the hold, wheel and scrub scenarios, stop conditions (`pointercancel`, `pointerleave`, `blur`, disconnect) and the lifecycle cases. Record native wheel behavior without `wheel-scrub`. Verify that the file passes.
+- [x] 5.2 Add press-and-hold repeat with a swallowed release click, `wheel-scrub`, and the `data-scrub-area` pointer-capture scrubber with `:state(scrubbing)` and `scrub-distance`. Test the hold, wheel and scrub scenarios, stop conditions (`pointercancel`, `pointerleave`, `blur`, disconnect) and the lifecycle cases. Record native wheel behavior without `wheel-scrub`. Verify that the file passes.
 - [ ] 5.3 Add a Storybook story with stepper buttons, a scrub-area label, a read-only field and a field inside a form with `min`/`max` validation. Verify that `pnpm build-storybook` succeeds and that keyboard and pointer flows behave as specified.
 
 ## 6. Slider

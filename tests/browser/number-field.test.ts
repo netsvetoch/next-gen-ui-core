@@ -1,10 +1,18 @@
-import { afterEach, beforeAll, expect, test } from 'vitest';
+import { afterEach, beforeAll, expect, test, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 
 import { defineAll } from '../../src/index.js';
 
 const mounted: Element[] = [];
 let nextId = 0;
+
+/** Stays in place, so the mouse can be released after its last target is gone. */
+const sink = document.createElement('div');
+sink.style.cssText = 'position: fixed; right: 0; bottom: 0; width: 20px; height: 20px';
+
+function releaseElsewhere(): Promise<void> {
+  return userEvent.pointer({ target: sink, keys: '[/MouseLeft]' });
+}
 
 function mount<T extends Element = HTMLElement>(html: string): T {
   const wrapper = document.createElement('div');
@@ -59,13 +67,17 @@ function unavailable(button: HTMLButtonElement): boolean {
 }
 
 beforeAll(() => {
+  document.body.append(sink);
   defineAll();
 });
 
-afterEach(() => {
+afterEach(async () => {
+  vi.useRealTimers();
   while (mounted.length > 0) {
     mounted.pop()?.remove();
   }
+  // A failed pointer test must not leave the button held for the next one.
+  await releaseElsewhere();
 });
 
 test('steps with buttons up to the maximum, one input and change per change', async () => {
@@ -255,4 +267,285 @@ test('leaves Shift+Arrow native without large-step', async () => {
   await userEvent.keyboard('{Shift>}{ArrowUp}{/Shift}');
 
   expect(prevented).toBe(false);
+});
+
+/** Presses and keeps holding, with the repeat timers under test control. */
+async function hold(target: Element): Promise<void> {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  await userEvent.pointer({ target, keys: '[MouseLeft>]' });
+}
+
+function release(): Promise<void> {
+  return userEvent.pointer('[/MouseLeft]');
+}
+
+test('repeats while a stepper is held, with one change at release', async () => {
+  const { input, up } = parts(mount(field('value="0"')));
+  const events = record(input);
+
+  await hold(up);
+  expect(events).toEqual(['input:1']);
+  vi.advanceTimersByTime(399);
+  expect(input.value).toBe('1');
+  vi.advanceTimersByTime(1);
+  vi.advanceTimersByTime(60);
+  vi.advanceTimersByTime(60);
+  await release();
+  vi.advanceTimersByTime(1000);
+
+  expect(input.value).toBe('4');
+  expect(events).toEqual(['input:1', 'input:2', 'input:3', 'input:4', 'change:4']);
+});
+
+test('steps once for a short press and keeps later keyboard activation', async () => {
+  const { input, up } = parts(mount(field('value="0"')));
+  const events = record(input);
+
+  await userEvent.click(up);
+  expect(events).toEqual(['input:1', 'change:1']);
+
+  await press(up);
+  expect(input.value).toBe('2');
+});
+
+test('stops repeating at a bound and reports change on release', async () => {
+  const { input, up } = parts(mount(field('max="2" value="0"')));
+  const events = record(input);
+
+  await hold(up);
+  vi.advanceTimersByTime(1000);
+  expect(events).toEqual(['input:1', 'input:2']);
+  expect(document.activeElement).toBe(up);
+  await release();
+
+  expect(events).toEqual(['input:1', 'input:2', 'change:2']);
+});
+
+test('does not repeat on an unavailable or secondary-button press', async () => {
+  const { input, up, down } = parts(mount(field('min="0" value="0"')));
+  const events = record(input);
+
+  await hold(down);
+  vi.advanceTimersByTime(1000);
+  await release();
+  await userEvent.pointer({ target: up, keys: '[MouseRight>]' });
+  vi.advanceTimersByTime(1000);
+  await userEvent.pointer('[/MouseRight]');
+
+  expect(events).toEqual([]);
+});
+
+test.each(['pointerleave', 'pointercancel', 'blur'])('stops repeating on %s', async (type) => {
+  const root = mount(`<div>${field('value="0"')}<button type="button">Elsewhere</button></div>`);
+  const { input, up } = parts(root);
+  const elsewhere = root.lastElementChild as HTMLButtonElement;
+  const events = record(input);
+  let pointerId = 0;
+  up.addEventListener('pointerdown', (event) => (pointerId = event.pointerId));
+
+  await hold(up);
+  if (type === 'pointerleave') await userEvent.pointer({ target: elsewhere });
+  else if (type === 'blur') elsewhere.focus();
+  else up.dispatchEvent(new PointerEvent(type, { pointerId, bubbles: true }));
+  vi.advanceTimersByTime(1000);
+
+  expect(events).toEqual(['input:1', 'change:1']);
+  // Releasing back over the button clicks it, which must not step. A canceled
+  // pointer produces no click.
+  if (type !== 'pointercancel') {
+    await userEvent.pointer({ target: up });
+    await release();
+  }
+  expect(input.value).toBe('1');
+});
+
+test('stops a held stepper on disconnect and works again after reconnecting', async () => {
+  const root = mount(field('value="0"'));
+  const { input, up } = parts(root);
+  const events = record(input);
+
+  await hold(up);
+  // Removal blurs the focused button while the field is still connected, so
+  // the hold ends with its `change`.
+  root.remove();
+  vi.advanceTimersByTime(1000);
+  await releaseElsewhere();
+  expect(events).toEqual(['input:1', 'change:1']);
+
+  vi.useRealTimers();
+  document.body.append(root);
+  await userEvent.click(up);
+  expect(events).toEqual(['input:1', 'change:1', 'input:2', 'change:2']);
+});
+
+test('stops repeating when the input is replaced', async () => {
+  const { input, up } = parts(mount(field('value="0"')));
+  const next = input.cloneNode() as HTMLInputElement;
+
+  await hold(up);
+  input.replaceWith(next);
+  await Promise.resolve();
+  vi.advanceTimersByTime(1000);
+
+  expect([input.value, next.value]).toEqual(['1', '0']);
+});
+
+/** A field on a scrollable page, so that an unhandled wheel would scroll it. */
+function scrollable(html: string): HTMLElement {
+  const root = mount(`<div style="height: 4000px">${html}</div>`);
+  window.scrollTo(0, 0);
+  document.scrollingElement!.scrollTop = 100;
+  return root;
+}
+
+/** Lets the compositor deliver a wheel event and any scroll it causes. */
+function settle(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 200));
+}
+
+test('steps the focused input once per wheel notch without scrolling', async () => {
+  const { input } = parts(scrollable(`<div style="height: 200px"></div>${field('value="5"', 'wheel-scrub')}`));
+  const events = record(input);
+  input.focus({ preventScroll: true });
+  await userEvent.hover(input);
+  const scrolled = document.scrollingElement!.scrollTop;
+
+  await userEvent.wheel(input, { direction: 'up', times: 2 });
+  await vi.waitFor(() => expect(input.value).toBe('7'));
+  await userEvent.wheel(input, { direction: 'down' });
+  await vi.waitFor(() => expect(input.value).toBe('6'));
+  await settle();
+
+  expect(events).toEqual(['input:6', 'change:6', 'input:7', 'change:7', 'input:6', 'change:6']);
+  expect(document.scrollingElement!.scrollTop).toBe(scrolled);
+});
+
+test('leaves the wheel alone when the input is not focused', async () => {
+  const { input } = parts(mount(field('value="5"', 'wheel-scrub')));
+  const events = record(input);
+
+  await userEvent.wheel(input, { direction: 'up' });
+  await settle();
+
+  expect(events).toEqual([]);
+});
+
+test('listens for the wheel only while wheel-scrub is present and connected', async () => {
+  const root = mount(field('value="5"'));
+  const { input } = parts(root);
+  const notch = () => {
+    const event = new WheelEvent('wheel', { deltaY: -100, cancelable: true });
+    input.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  input.focus();
+  expect(notch()).toBe(false);
+
+  root.setAttribute('wheel-scrub', '');
+  expect(notch()).toBe(true);
+  expect(input.value).toBe('6');
+
+  root.remove();
+  document.body.append(root);
+  input.focus();
+  expect(notch()).toBe(true);
+  expect(input.value).toBe('7');
+
+  root.removeAttribute('wheel-scrub');
+  expect(notch()).toBe(false);
+});
+
+// A record of the build's own behavior, which the library does not rely on:
+// Canary steps a focused number input on the wheel by itself.
+test('records native wheel stepping without wheel-scrub', async () => {
+  const { input } = parts(mount(field('value="5"')));
+  input.focus();
+
+  await userEvent.wheel(input, { direction: 'up' });
+  await settle();
+
+  expect(input.value).toBe('6');
+});
+
+function scrubField(inputAttributes = 'value="0"', hostAttributes = '') {
+  const root = mount(field(inputAttributes, hostAttributes));
+  const area = document.createElement('span');
+  area.setAttribute('data-scrub-area', '');
+  area.style.cssText = 'display: inline-block; width: 200px; height: 20px';
+  area.innerHTML = '<b>Drag</b>';
+  root.prepend(area);
+  return { root, area, ...parts(root) };
+}
+
+function moveTo(target: Element, x: number): Promise<void> {
+  return userEvent.pointer({ target, coords: { x, y: 10 } });
+}
+
+function drag(target: Element, x: number): Promise<void> {
+  return userEvent.pointer({ target, coords: { x, y: 10 }, keys: '[MouseLeft>]' });
+}
+
+test('scrubs one step per two pixels, with one change at release', async () => {
+  const { root, area, input } = scrubField();
+  const events = record(input);
+
+  await drag(area, 20);
+  expect(root.matches(':state(scrubbing)')).toBe(true);
+  await moveTo(area, 30);
+  expect(input.value).toBe('5');
+  expect(events).toEqual(['input:5']);
+  await release();
+
+  await vi.waitFor(() => expect(root.matches(':state(scrubbing)')).toBe(false));
+  expect(events).toEqual(['input:5', 'change:5']);
+});
+
+test('uses scrub-distance, carries the remainder and scrubs both ways', async () => {
+  const { area, input } = scrubField('value="0"', 'scrub-distance="10"');
+
+  await drag(area, 20);
+  await moveTo(area, 35);
+  expect(input.value).toBe('1');
+  await moveTo(area, 40);
+  expect(input.value).toBe('2');
+  await moveTo(area, 10);
+  expect(input.value).toBe('-1');
+  await release();
+});
+
+test.each(['readonly', 'disabled'])('does not scrub a %s input', async (attribute) => {
+  const { root, area, input } = scrubField(`value="0" ${attribute}`);
+
+  await drag(area, 20);
+  await moveTo(area, 40);
+
+  expect(root.matches(':state(scrubbing)')).toBe(false);
+  expect(input.value).toBe('0');
+});
+
+test('stops scrubbing on pointercancel', async () => {
+  const { root, area, input } = scrubField();
+  const events = record(input);
+  let pointerId = 0;
+  area.addEventListener('pointerdown', (event) => (pointerId = event.pointerId));
+
+  await drag(area, 20);
+  await moveTo(area, 24);
+  area.dispatchEvent(new PointerEvent('pointercancel', { pointerId, bubbles: true }));
+  await moveTo(area, 40);
+
+  expect(root.matches(':state(scrubbing)')).toBe(false);
+  expect(events).toEqual(['input:2', 'change:2']);
+});
+
+test.each(['host', 'area'])('stops scrubbing when the %s is removed', async (removed) => {
+  const { root, area, input } = scrubField();
+  const events = record(input);
+
+  await drag(area, 20);
+  await moveTo(area, 24);
+  (removed === 'host' ? root : area).remove();
+
+  await vi.waitFor(() => expect(root.matches(':state(scrubbing)')).toBe(false));
+  expect(events).toEqual(removed === 'host' ? ['input:2'] : ['input:2', 'change:2']);
 });
