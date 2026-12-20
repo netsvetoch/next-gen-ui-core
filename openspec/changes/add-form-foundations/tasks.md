@@ -3,7 +3,7 @@
 ## 1. Probe the new platform dependencies
 
 - [x] 1.1 Add the `canceled-activation`, `internals-aria`, `focus-group-axis` and `user-validity` probes to `tests/browser/capability-probes.ts`, each naming its dependent primitives or recipes. Extend the `custom-states` primitive list. Verify with `pnpm run test:canary` that each probe passes on the documented Canary build, or fails with the feature and the affected primitive named.
-- [ ] 1.2 Use the `focus-group-axis` probe to choose the toggle-group `focusgroup` behavior token and decide whether an explicit `role="group"` fallback is needed. Use `user-validity` and AXTree checks to decide whether the Field recipe needs author script. Record both decisions in design.md Open Questions as resolved.
+- [x] 1.2 Use the `focus-group-axis` probe to choose the toggle-group `focusgroup` behavior token and decide whether an explicit `role="group"` fallback is needed. Use `user-validity` and AXTree checks to decide whether the Field recipe needs author script. Record both decisions in design.md Open Questions as resolved.
 
 ## 2. Register the new elements and document coverage
 
