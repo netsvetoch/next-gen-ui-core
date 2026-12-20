@@ -18,7 +18,7 @@ Let authors group native disclosures for independent expansion or allow only one
 - **THEN** its content collapses, the summary exposes collapsed state and the host ceases matching `:state(open)`
 
 ### Requirement: Exclusive groups
-The boolean `exclusive` attribute SHALL limit expansion to at most one direct item per host. Changing one group's disclosures SHALL leave other groups' open states intact.
+Once membership is reconciled, `exclusive` SHALL limit expansion to at most one direct item per host, and opening or closing an item SHALL leave other groups' open states intact. After a DOM move, the accordion SHALL release or reassign the moved item's managed `name` during mutation-observer reconciliation. Consumers must wait for reconciliation before opening a moved item to guarantee isolation; until then, its old `name` can cause the source group's open item to close.
 
 #### Scenario: Switch modes
 - **WHEN** an author enables `exclusive` with several items open
@@ -27,3 +27,7 @@ The boolean `exclusive` attribute SHALL limit expansion to at most one direct it
 #### Scenario: Change the open item
 - **WHEN** a user opens a different item in an exclusive group alongside another exclusive group
 - **THEN** its previously open sibling closes, the other group retains its open item and the user can collapse the new item to leave the first group empty
+
+#### Scenario: Open a transferred item after reconciliation
+- **WHEN** a consumer moves a closed item between two exclusive groups, each with an open item, waits for mutation-observer reconciliation and then sets the moved item's `open` property to `true`
+- **THEN** the moved item stays open, the destination group's previously open item closes and the source group's open item stays open
