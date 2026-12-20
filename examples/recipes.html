@@ -774,9 +774,9 @@
               high="0.8"
               optimum="0"
               value="0.6"
-              aria-describedby="recipe-meter-storage-text"
+              aria-valuetext="6 GB of 10 GB used"
             ></meter>
-            <span id="recipe-meter-storage-text">6 GB of 10 GB used</span>
+            <span>6 GB of 10 GB used</span>
           </div>
 
           <div class="recipe-meter-field">
@@ -790,7 +790,7 @@
               high="60"
               optimum="45"
               value="45"
-              aria-describedby="recipe-meter-humidity-text"
+              aria-valuetext="45% relative humidity"
             ></meter>
             <span id="recipe-meter-humidity-text">45% relative humidity</span>
           </div>
@@ -802,7 +802,7 @@
         </div>
 
         <p class="recipe-note">
-          The author script sets <code>meter.value</code> and rewrites the value text together; see the page
+          The author script sets <code>meter.value</code> and rewrites the value text and <code>aria-valuetext</code> together; see the page
           source below.
         </p>
 
@@ -1028,6 +1028,7 @@
         reading.addEventListener('input', () => {
           meter.value = reading.valueAsNumber;
           text.textContent = `${meter.value}% relative humidity`;
+          meter.setAttribute('aria-valuetext', text.textContent);
         });
       })();
 
@@ -1042,10 +1043,12 @@
           progress.value = Math.min(progress.value + 30, progress.max);
           const done = progress.value === progress.max;
           status.textContent = done ? 'Upload complete' : `Uploading: ${progress.value}%`;
+          progress.setAttribute('aria-valuetext', status.textContent);
           if (done) files.removeAttribute('aria-busy');
         });
         document.querySelector('[data-restart-progress]').addEventListener('click', () => {
           progress.removeAttribute('value');
+          progress.removeAttribute('aria-valuetext');
           status.textContent = 'Preparing upload…';
           files.setAttribute('aria-busy', 'true');
         });

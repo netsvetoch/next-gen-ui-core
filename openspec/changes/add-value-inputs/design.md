@@ -110,4 +110,4 @@ The change is additive. `defineAll()` defines four more tags, and existing colli
 
 ## Open Questions
 
-- Does Canary honor `aria-valuetext` on native `meter` and `progress`? Section 6 covers both outcomes. Only the recipe snippet changes.
+- ~~Does Canary honor `aria-valuetext` on native `meter` and `progress`?~~ **Resolved: yes.** On Canary 162.0.8228.0 (Windows), MSAA reports the author text as the value of both elements, and the number without the attribute. The recipes therefore set `aria-valuetext`, and `meter` no longer points `aria-describedby` at the same text. The CDP accessibility tree does not surface author `aria-valuetext` on any element, `role="slider"` included, so browser tests assert the attribute, not the tree.

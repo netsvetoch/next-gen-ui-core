@@ -54,9 +54,9 @@ function renderMeterRecipe() {
         high="0.8"
         optimum="0"
         value="0.6"
-        aria-describedby="recipe-meter-storage-text"
+        aria-valuetext="6 GB of 10 GB used"
       ></meter>
-      <span id="recipe-meter-storage-text">6 GB of 10 GB used</span>
+      <span>6 GB of 10 GB used</span>
     </div>
 
     <div class="recipe-meter-field">
@@ -70,7 +70,7 @@ function renderMeterRecipe() {
         high="60"
         optimum="45"
         value="45"
-        aria-describedby="recipe-meter-humidity-text"
+        aria-valuetext="45% relative humidity"
       ></meter>
       <span id="recipe-meter-humidity-text">45% relative humidity</span>
     </div>
@@ -87,6 +87,7 @@ function renderMeterRecipe() {
   reading.addEventListener('input', () => {
     meter.value = reading.valueAsNumber;
     text.textContent = `${meter.value}% relative humidity`;
+    meter.setAttribute('aria-valuetext', text.textContent);
   });
 
   return wrapper;
@@ -105,7 +106,7 @@ export default {
           '**Markup contract:**',
           '- Name the meter with `<label for="…">` or `aria-labelledby`, and set `min`, `max` and `value`.',
           '- Where ranges matter, set `low`, `high` and `optimum`. The browser picks the optimum, suboptimum or even-less-good state from `value` alone.',
-          '- Show the value as text and point `aria-describedby` at it. A meter is not a control, so never add `tabindex`.',
+          '- Show the value as text and repeat it in `aria-valuetext`, which assistive technology reads instead of the number. A meter is not a control, so never add `tabindex`.',
           '- To style the bar, set `appearance: none` and use the `::-webkit-meter-*` pseudo-elements. Do not rely on color alone: the value text carries the information.',
           '',
           '**Keeping the value text in sync** is the author script’s job:',
@@ -117,6 +118,7 @@ export default {
           'function setHumidity(value) {',
           '  meter.value = value',
           '  text.textContent = `${meter.value}% relative humidity`',
+          "  meter.setAttribute('aria-valuetext', text.textContent)",
           '}',
           '```',
           '',

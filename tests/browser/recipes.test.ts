@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, expect, test } from 'vitest';
-import { cdp, userEvent } from 'vitest/browser';
+import { cdp, page, userEvent } from 'vitest/browser';
 
 import {
   defineAll,
@@ -14,6 +14,8 @@ import {
   fieldPatternHtml,
 } from '../../src/stories/recipes/field-pattern.js';
 import fieldStories from '../../src/stories/recipes/Field.stories.js';
+import meterStories from '../../src/stories/recipes/Meter.stories.js';
+import progressStories from '../../src/stories/recipes/Progress.stories.js';
 import recipesPage from '../../examples/recipes.html?raw';
 
 type AXPropertyLike = { name: string; value?: { value?: unknown } };
@@ -21,6 +23,7 @@ type AXNodeLike = {
   ignored?: boolean;
   role?: { value?: string };
   name?: { value?: string };
+  value?: { value?: unknown };
   description?: { value?: string };
   properties?: AXPropertyLike[];
 };
@@ -65,10 +68,21 @@ async function getTestFrameId(session: CDPSessionLike): Promise<string | undefin
   );
 }
 
-async function getAxNodes(): Promise<AXNodeLike[]> {
+// The recipes page runs in an iframe nested inside the test frame.
+async function getPageFrameId(session: CDPSessionLike): Promise<string> {
+  type FrameTree = { frame: { id: string; url: string }; childFrames?: FrameTree[] };
+  const { frameTree } = (await session.send('Page.getFrameTree')) as { frameTree: FrameTree };
+  const frames = [frameTree];
+  for (const tree of frames) frames.push(...(tree.childFrames ?? []));
+  const match = frames.find(({ frame }) => frame.url === 'about:srcdoc');
+  if (!match) throw new Error('The recipes page frame was not found.');
+  return match.frame.id;
+}
+
+async function getAxNodes(findFrameId = getTestFrameId): Promise<AXNodeLike[]> {
   const session = cdp() as unknown as CDPSessionLike;
   await session.send('Accessibility.enable');
-  const frameId = await getTestFrameId(session);
+  const frameId = await findFrameId(session);
   const result = (await session.send(
     'Accessibility.getFullAXTree',
     frameId ? { frameId } : {},
@@ -79,10 +93,11 @@ async function getAxNodes(): Promise<AXNodeLike[]> {
 async function waitForAxNode(
   predicate: (node: AXNodeLike) => boolean,
   description: string,
+  findFrameId = getTestFrameId,
 ): Promise<AXNodeLike> {
   const deadline = performance.now() + 3000;
   while (performance.now() < deadline) {
-    const node = (await getAxNodes()).find(predicate);
+    const node = (await getAxNodes(findFrameId)).find(predicate);
     if (node) return node;
     await new Promise((resolve) => setTimeout(resolve, 25));
   }
@@ -1426,4 +1441,186 @@ test('Separator recipe exposes horizontal and vertical separator roles and is no
   expect(verticalAx?.role?.value).toBe('separator');
   expect(axProperty(horizontalAx!, 'focusable')).not.toBe(true);
   expect(axProperty(verticalAx!, 'focusable')).not.toBe(true);
+});
+
+function mountStory(story: { render: () => HTMLElement }): HTMLElement {
+  return appendToBody(story.render());
+}
+
+// Run the snippet exactly as the docs publish it and return the function it declares.
+function publishedSetter(
+  stories: typeof meterStories | typeof progressStories,
+  name: string,
+  root: ParentNode,
+): (value: number) => void {
+  const script = /```js\n([\s\S]*?)\n```/.exec(stories.parameters.docs.description.component)?.[1];
+  if (!script) throw new Error(`The docs publish no ${name} script.`);
+  return new Function('document', `${script}\nreturn ${name}`)(root);
+}
+
+// Meter values come back as single-precision floats.
+function rangeAx(node: AXNodeLike) {
+  return {
+    value: node.value?.value,
+    min: axProperty(node, 'valuemin'),
+    max: axProperty(node, 'valuemax'),
+  };
+}
+
+const isMeter = (name: string) => (node: AXNodeLike) =>
+  node.role?.value === 'meter' && node.name?.value === name;
+const isProgressBar = (node: AXNodeLike) =>
+  node.role?.value === 'progressbar' && node.name?.value === 'Upload report';
+
+// Computed style does not report these UA pseudo-elements, so read painted pixels
+// along the middle row, at fractions of the element's width.
+async function paintedColors(element: Element, ...fractions: number[]): Promise<string[]> {
+  const base64 = await page.screenshot({ element, save: false });
+  const image = new Image();
+  image.src = `data:image/png;base64,${base64}`;
+  await image.decode();
+  const context = new OffscreenCanvas(image.width, image.height).getContext('2d')!;
+  context.drawImage(image, 0, 0);
+  return fractions.map((fraction) => {
+    const x = Math.round(image.width * fraction);
+    return context.getImageData(x, Math.floor(image.height / 2), 1, 1).data.slice(0, 3).join();
+  });
+}
+
+test('Meter recipe exposes a labeled meter with its value and range and is not a focus stop', async () => {
+  const recipe = mountStory(meterStories);
+  const meter = query<HTMLMeterElement>(recipe, '#recipe-meter-storage');
+
+  const ax = await waitForAxNode(isMeter('Storage used'), 'the Storage used meter');
+  expect(rangeAx(ax)).toEqual({ value: expect.closeTo(0.6), min: 0, max: 1 });
+  expect(axProperty(ax, 'focusable')).not.toBe(true);
+  // The CDP tree omits author aria-valuetext, so only the attribute is checked here.
+  expect(meter.getAttribute('aria-valuetext')).toBe('6 GB of 10 GB used');
+  expect(meter.nextElementSibling?.textContent).toBe('6 GB of 10 GB used');
+
+  expect(meter.hasAttribute('tabindex')).toBe(false);
+  meter.focus();
+  expect(document.activeElement).not.toBe(meter);
+  await userEvent.tab();
+  expect(document.activeElement).toBe(query(recipe, '#recipe-meter-reading'));
+});
+
+test('Meter recipe changes from the optimum to the suboptimum rendering by setting value alone', async () => {
+  const meter = query<HTMLMeterElement>(mountStory(meterStories), '#recipe-meter-humidity');
+
+  expect(await paintedColors(meter, 0.1)).toEqual(['21,128,61']);
+  meter.value = 80;
+  expect(meter.value).toBeGreaterThan(meter.high);
+  expect(await paintedColors(meter, 0.1)).toEqual(['180,83,9']);
+});
+
+test('Meter recipe published script keeps the value, visible text and aria-valuetext in sync', async () => {
+  const recipe = mountStory(meterStories);
+  const meter = query<HTMLMeterElement>(recipe, '#recipe-meter-humidity');
+
+  publishedSetter(meterStories, 'setHumidity', recipe)(70);
+
+  expect(meter.value).toBe(70);
+  expect(meter.getAttribute('aria-valuetext')).toBe('70% relative humidity');
+  expect(meter.nextElementSibling?.textContent).toBe('70% relative humidity');
+  const ax = await waitForAxNode(
+    (node) => isMeter('Room humidity')(node) && node.value?.value === 70,
+    'the updated Room humidity meter',
+  );
+  expect(rangeAx(ax)).toEqual({ value: 70, min: 0, max: 100 });
+});
+
+test('Progress recipe moves from indeterminate to a named 30 percent progress bar', async () => {
+  const recipe = mountStory(progressStories);
+  const progress = query<HTMLProgressElement>(recipe, 'progress');
+
+  expect(progress.matches(':indeterminate')).toBe(true);
+  const indeterminate = await waitForAxNode(isProgressBar, 'the indeterminate progress bar');
+  expect(indeterminate.value).toBeUndefined();
+  const fill = '15,118,110';
+  const track = '226,232,240';
+  const across = Array.from({ length: 19 }, (_, index) => (index + 1) / 20);
+  // Stripes: the fill color shows up on both sides of the track color.
+  const striped = await paintedColors(progress, ...across);
+  expect(striped.slice(0, 9)).toContain(fill);
+  expect(striped.slice(10)).toContain(fill);
+  expect(striped).toContain(track);
+
+  progress.setAttribute('value', '30');
+
+  expect(progress.matches(':indeterminate')).toBe(false);
+  expect(await paintedColors(progress, 0.1, 0.2, 0.5, 0.9)).toEqual([fill, fill, track, track]);
+  const ax = await waitForAxNode(
+    (node) => isProgressBar(node) && node.value?.value === 30,
+    'the progress bar at 30 percent',
+  );
+  expect(rangeAx(ax)).toEqual({ value: 30, min: 0, max: 100 });
+});
+
+test('Progress recipe published script reports 100 percent and clears the busy area', async () => {
+  const recipe = mountStory(progressStories);
+  const progress = query<HTMLProgressElement>(recipe, 'progress');
+  const status = query<HTMLOutputElement>(recipe, 'output');
+  const files = query<HTMLElement>(recipe, '#recipe-progress-files');
+  const setProgress = publishedSetter(progressStories, 'setProgress', recipe);
+  const isBusy = (node: AXNodeLike) => Boolean(axProperty(node, 'busy'));
+
+  expect(files.getAttribute('aria-busy')).toBe('true');
+  await waitForAxNode(isBusy, 'the busy area');
+
+  setProgress(progress.max);
+
+  expect(status.textContent).toBe('Upload complete');
+  expect(progress.getAttribute('aria-valuetext')).toBe('Upload complete');
+  expect(files.hasAttribute('aria-busy')).toBe(false);
+  const ax = await waitForAxNode(
+    (node) => isProgressBar(node) && node.value?.value === 100,
+    'the finished progress bar',
+  );
+  expect(rangeAx(ax)).toEqual({ value: 100, min: 0, max: 100 });
+  expect((await getAxNodes()).filter(isBusy)).toEqual([]);
+});
+
+test('Progress recipe buttons drop the stale aria-valuetext on restart', async () => {
+  const recipe = mountStory(progressStories);
+  const progress = query<HTMLProgressElement>(recipe, 'progress');
+
+  await userEvent.click(query(recipe, '[data-advance]'));
+  expect(progress.getAttribute('aria-valuetext')).toBe('Uploading: 30%');
+  await userEvent.click(query(recipe, '[data-restart]'));
+  expect(progress.matches(':indeterminate')).toBe(true);
+  expect(progress.hasAttribute('aria-valuetext')).toBe(false);
+});
+
+test('the recipes page runs Meter and Progress without the library', async () => {
+  const doc = await loadRecipesPage();
+  const storage = query<HTMLMeterElement>(doc, '#recipe-meter-storage');
+  const humidity = query<HTMLMeterElement>(doc, '#recipe-meter-humidity');
+  const reading = query<HTMLInputElement>(doc, '#recipe-meter-reading');
+  const progress = query<HTMLProgressElement>(doc, '#recipe-progress-upload');
+  const files = query<HTMLElement>(doc, '#recipe-progress-files');
+
+  const meterAx = await waitForAxNode(isMeter('Storage used'), 'the page meter', getPageFrameId);
+  expect(rangeAx(meterAx)).toEqual({ value: expect.closeTo(0.6), min: 0, max: 1 });
+  expect(storage.getAttribute('aria-valuetext')).toBe('6 GB of 10 GB used');
+
+  await press(reading, '{ArrowRight}');
+  expect(humidity.value).toBe(46);
+  expect(humidity.getAttribute('aria-valuetext')).toBe('46% relative humidity');
+
+  expect(progress.matches(':indeterminate')).toBe(true);
+  await waitForAxNode(isProgressBar, 'the page progress bar', getPageFrameId);
+
+  const advance = query<HTMLButtonElement>(doc, '[data-advance-progress]');
+  await press(advance, '{Enter}');
+  expect(progress.value).toBe(30);
+  expect(progress.getAttribute('aria-valuetext')).toBe('Uploading: 30%');
+  for (let step = 0; step < 3; step += 1) await press(advance, '{Enter}');
+  expect(progress.value).toBe(100);
+  expect(files.hasAttribute('aria-busy')).toBe(false);
+
+  await press(query<HTMLButtonElement>(doc, '[data-restart-progress]'), '{Enter}');
+  expect(progress.matches(':indeterminate')).toBe(true);
+  expect(progress.hasAttribute('aria-valuetext')).toBe(false);
+  expect(files.getAttribute('aria-busy')).toBe('true');
 });

@@ -62,10 +62,12 @@ function renderProgressRecipe() {
     progress.value = Math.min(progress.value + 30, progress.max);
     const done = progress.value === progress.max;
     status.textContent = done ? 'Upload complete' : `Uploading: ${progress.value}%`;
+    progress.setAttribute('aria-valuetext', status.textContent);
     if (done) files.removeAttribute('aria-busy');
   });
   wrapper.querySelector('[data-restart]')?.addEventListener('click', () => {
     progress.removeAttribute('value');
+    progress.removeAttribute('aria-valuetext');
     status.textContent = 'Preparing upload…';
     files.setAttribute('aria-busy', 'true');
   });
@@ -87,6 +89,7 @@ export default {
           '- Name the progress bar with `<label for="…">` or `aria-labelledby`, and set `max`.',
           '- Omit `value` while the amount of work is unknown. The bar is then indeterminate and matches `:indeterminate`.',
           '- Show the status as text. An `<output>` announces changes politely.',
+          '- Repeat the status in `aria-valuetext`, and remove the attribute when the bar returns to indeterminate.',
           '- Mark the area being updated with `aria-busy="true"` while the task runs, and remove it when the task ends. Keep the progress bar and status outside that area.',
           '- To style the bar, set `appearance: none` and use the `::-webkit-progress-*` pseudo-elements.',
           '',
@@ -101,6 +104,7 @@ export default {
           '  progress.value = value',
           '  const done = progress.value === progress.max',
           "  status.textContent = done ? 'Upload complete' : `Uploading: ${progress.value}%`",
+          "  progress.setAttribute('aria-valuetext', status.textContent)",
           "  if (done) files.removeAttribute('aria-busy')",
           '}',
           '```',
