@@ -479,3 +479,36 @@ test('resyncs the parent after a native form reset', async () => {
   expect(parentInput.indeterminate).toBe(true);
   expect(parentHost.matches(':state(indeterminate)')).toBe(true);
 });
+
+test('resyncs the parent after a form reset when member inputs are linked through the form attribute', async () => {
+  const container = mount<HTMLDivElement>(`
+    <div>
+      <form id="external-checkbox-group-form">
+        <button type="submit">Submit</button>
+      </form>
+      <ngui-checkbox-group>
+        <ngui-checkbox parent><input type="checkbox" aria-label="External reset parent" form="external-checkbox-group-form"></ngui-checkbox>
+        <ngui-checkbox><input type="checkbox" value="a" aria-label="External reset A" form="external-checkbox-group-form" checked></ngui-checkbox>
+        <ngui-checkbox><input type="checkbox" value="b" aria-label="External reset B" form="external-checkbox-group-form"></ngui-checkbox>
+      </ngui-checkbox-group>
+    </div>
+  `);
+  const form = container.querySelector('form')!;
+  const group = getGroup(container);
+  const parentHost = getCheckbox(group, '[parent]');
+  const parentInput = getInput(parentHost);
+  const inputs = getInputs(group).slice(1);
+
+  await userEvent.click(inputs[1]!);
+  expect(group.value).toEqual(['a', 'b']);
+  expect(parentInput.checked).toBe(true);
+  expect(parentInput.indeterminate).toBe(false);
+
+  form.reset();
+  await nextMicrotask();
+
+  expect(group.value).toEqual(['a']);
+  expect(parentInput.checked).toBe(false);
+  expect(parentInput.indeterminate).toBe(true);
+  expect(parentHost.matches(':state(indeterminate)')).toBe(true);
+});
