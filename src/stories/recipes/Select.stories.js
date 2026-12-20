@@ -154,6 +154,7 @@ export default {
           '- Group options with `<optgroup label="…">` and separate them with `<hr>`.',
           '- For a placeholder, make the first option a direct child of the `select` with `value=""`, and add `required`. Style that state with `select:has(option[value=""]:checked)`.',
           '- Style the selected mark with `option::checkmark`, the arrow with `::picker-icon` and the open state with `:open`.',
+          '- Assistive technology gets a combobox named by the label, with the selected option text as its value. Its accessibility node reports `expanded=true` while the picker is open and `false` once it closes, so the recipe needs no ARIA attributes.',
           '- Place the popup with anchor positioning on `::picker(select)`, for example `position-area` and `position-try-fallbacks`. The select is its implicit anchor.',
           '',
           '**Base UI parity gaps (not reproduced):**',

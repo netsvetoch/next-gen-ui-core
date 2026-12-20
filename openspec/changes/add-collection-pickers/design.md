@@ -142,4 +142,6 @@ The change is additive. `defineAll()` defines three more tags, and existing coll
 
 ## Open Questions
 
-- Does the customizable select's accessibility node report `expanded=true` while its picker is open? The recipe test records it, and the recipe documents the result.
+None.
+
+Resolved: the customizable select's accessibility node reports `expanded=true` while its picker is open and `expanded=false` once it closes (documented Canary build). `tests/browser/recipes.test.ts` asserts both, and the recipe documents the result.

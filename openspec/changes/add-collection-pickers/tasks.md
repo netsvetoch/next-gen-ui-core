@@ -25,7 +25,7 @@
   - the parity gap list.
 
   Verify that `pnpm build-storybook` succeeds and `examples/recipes.html` loads with no console errors.
-- [ ] 3.2 Extend `tests/browser/recipes.test.ts` with every Select scenario: keyboard choice with event counts, `selectedcontent` mirroring, the AXTree combobox name and value, required placeholder validation, and reset. Record whether the AX node reports `expanded=true` while the picker is open, update the recipe text, and resolve that Open Question. Verify that the file passes in `pnpm run test:canary`.
+- [x] 3.2 Extend `tests/browser/recipes.test.ts` with every Select scenario: keyboard choice with event counts, `selectedcontent` mirroring, the AXTree combobox name and value, required placeholder validation, and reset. Record whether the AX node reports `expanded=true` while the picker is open, update the recipe text, and resolve that Open Question. Verify that the file passes in `pnpm run test:canary`.
 
 ## 4. Shared option model and popup controller
 

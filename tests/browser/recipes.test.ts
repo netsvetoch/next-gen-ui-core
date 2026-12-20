@@ -16,6 +16,7 @@ import {
 import fieldStories from '../../src/stories/recipes/Field.stories.js';
 import meterStories from '../../src/stories/recipes/Meter.stories.js';
 import progressStories from '../../src/stories/recipes/Progress.stories.js';
+import selectStories from '../../src/stories/recipes/Select.stories.js';
 import recipesPage from '../../examples/recipes.html?raw';
 
 type AXPropertyLike = { name: string; value?: { value?: unknown } };
@@ -1624,4 +1625,130 @@ test('the recipes page runs Meter and Progress without the library', async () =>
   expect(progress.matches(':indeterminate')).toBe(true);
   expect(progress.hasAttribute('aria-valuetext')).toBe(false);
   expect(files.getAttribute('aria-busy')).toBe('true');
+});
+
+// The story and the examples page each carry a copy of the Select markup, so run both.
+const SELECT_SOURCES = [
+  {
+    source: 'story',
+    mount: async (): Promise<ParentNode> => mountStory(selectStories),
+    findFrameId: getTestFrameId,
+  },
+  {
+    source: 'examples page',
+    mount: async (): Promise<ParentNode> => loadRecipesPage(),
+    findFrameId: getPageFrameId,
+  },
+];
+
+for (const { source, mount, findFrameId } of SELECT_SOURCES) {
+  const mountSelect = async () => {
+    const root = await mount();
+    const select = query<HTMLSelectElement>(root, '#recipe-select-fruit');
+    const events: string[] = [];
+    for (const type of ['input', 'change']) select.addEventListener(type, () => events.push(type));
+    return {
+      doc: select.ownerDocument,
+      form: select.form!,
+      select,
+      mirror: query<HTMLElement>(select, 'selectedcontent'),
+      placeholder: query<HTMLOptionElement>(select, 'option[value=""]'),
+      lemon: query<HTMLOptionElement>(select, 'option[value="lemon"]'),
+      status: query<HTMLOutputElement>(select.form!, 'output'),
+      submit: query<HTMLButtonElement>(select.form!, 'button[type="submit"]'),
+      reset: query<HTMLButtonElement>(select.form!, 'button[type="reset"]'),
+      events,
+    };
+  };
+
+  // From the placeholder, ArrowDown reaches Lemon.
+  const chooseLemon = async (select: HTMLSelectElement) => {
+    await press(select, '{Enter}');
+    await expect.poll(() => select.matches(':open')).toBe(true);
+    await userEvent.keyboard('{ArrowDown}{Enter}');
+    await expect.poll(() => select.matches(':open')).toBe(false);
+  };
+
+  const fruitAx = (value: string, expanded: boolean) =>
+    waitForAxNode(
+      (node) =>
+        node.role?.value === 'combobox' &&
+        node.name?.value === 'Fruit' &&
+        String(node.value?.value).trim() === value &&
+        axProperty(node, 'expanded') === expanded,
+      `the ${expanded ? 'expanded' : 'collapsed'} Fruit combobox with value "${value}"`,
+      findFrameId,
+    );
+
+  test(`Select recipe (${source}) chooses with the keyboard and fires one input and one change`, async () => {
+    const { doc, select, placeholder, lemon, events } = await mountSelect();
+
+    await press(select, '{Enter}');
+    await expect.poll(() => select.matches(':open')).toBe(true);
+    await expect.poll(() => doc.activeElement).toBe(placeholder);
+    await fruitAx('Choose a fruit', true);
+    await userEvent.keyboard('{ArrowDown}');
+    expect(doc.activeElement).toBe(lemon);
+    expect(events).toEqual([]);
+    await userEvent.keyboard('{Enter}');
+
+    await expect.poll(() => select.matches(':open')).toBe(false);
+    expect(select.value).toBe('lemon');
+    expect(doc.activeElement).toBe(select);
+    expect(events).toEqual(['input', 'change']);
+  });
+
+  test(`Select recipe (${source}) mirrors rich content into a collapsed combobox named Fruit`, async () => {
+    const { select, mirror, lemon } = await mountSelect();
+
+    await chooseLemon(select);
+
+    await expect.poll(() => mirror.innerHTML.trim()).toBe(lemon.innerHTML.trim());
+    expect(mirror.querySelector('[aria-hidden="true"]')?.textContent).toBe('🍋');
+    await fruitAx('Lemon', false);
+  });
+
+  test(`Select recipe (${source}) blocks submission on the placeholder until a fruit is chosen`, async () => {
+    const { form, select, status, submit, events } = await mountSelect();
+    let submissions = 0;
+    form.addEventListener('submit', () => (submissions += 1));
+
+    await press(submit, '{Enter}');
+    expect(submissions).toBe(0);
+    expect(status.textContent).toBe('No order yet.');
+    expect(select.validity.valueMissing).toBe(true);
+    expect(select.matches(':user-invalid')).toBe(true);
+    expect(events).toEqual([]);
+
+    await chooseLemon(select);
+    expect(select.validity.valid).toBe(true);
+    await press(submit, '{Enter}');
+    expect(submissions).toBe(1);
+    expect(status.textContent).toBe('Ordered: lemon');
+  });
+
+  test(`Select recipe (${source}) resets to the placeholder and mirrors it again`, async () => {
+    const { select, mirror, placeholder, reset } = await mountSelect();
+
+    await chooseLemon(select);
+    await expect.poll(() => mirror.textContent?.trim()).toBe('🍋 Lemon');
+    await press(reset, '{Enter}');
+
+    expect(select.value).toBe('');
+    expect(placeholder.selected).toBe(true);
+    await expect.poll(() => mirror.textContent?.trim()).toBe('Choose a fruit');
+    await fruitAx('Choose a fruit', false);
+  });
+}
+
+test('the Select recipe points multiple selection to Combobox and Checkbox Group', () => {
+  const page = new DOMParser().parseFromString(recipesPage, 'text/html');
+  for (const text of [
+    query(page, '[data-recipe="select"]').textContent!,
+    selectStories.parameters.docs.description.component,
+  ]) {
+    expect(text.replace(/\s+/g, ' ')).toMatch(
+      /Multiple selection in a dropdown .*Use `?ngui-combobox`? with `?multiple`?, or the Checkbox Group/,
+    );
+  }
 });
