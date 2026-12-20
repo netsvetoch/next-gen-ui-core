@@ -1,0 +1,362 @@
+/**
+ * The popup behavior shared by the collection pickers: a text input that keeps
+ * focus while it controls a manual popover of options. Hosts find their parts,
+ * observe their options and decide what choosing an option does.
+ */
+import { createAttributeTracker, syncCustomState } from './lifecycle.js'
+
+/**
+ * @typedef {HTMLInputElement & {
+ *   ariaControlsElements: readonly Element[] | null,
+ *   ariaActiveDescendantElement: Element | null,
+ * }} ReflectingInput
+ */
+
+/**
+ * @param {Element} element
+ * @returns {boolean}
+ */
+const isEnabled = (element) => element.getAttribute('aria-disabled') !== 'true'
+
+/**
+ * @param {HTMLElement} host Receives `:state(open)` through `internals`.
+ * @param {ElementInternals} internals
+ * @param {object} config
+ * @param {(list: Element) => HTMLElement[]} config.getOptions
+ * @param {() => string} config.getAutocomplete The `aria-autocomplete` value.
+ * @param {() => boolean} [config.opensOnClick] Whether clicking the input opens the popup.
+ * @param {() => void} [config.onClose] Runs after the popup closes.
+ * @param {() => void} [config.onPointerLeave] Runs when the pointer leaves the popup.
+ */
+export function createPickerPopup(
+  host,
+  internals,
+  { getOptions, getAutocomplete, opensOnClick = () => true, onClose, onPointerLeave }
+) {
+  const semantics = createAttributeTracker()
+  const highlighting = createAttributeTracker()
+  const filtering = createAttributeTracker()
+
+  /** @type {ReflectingInput | null} */
+  let input = null
+  /** @type {HTMLElement | null} */
+  let surface = null
+  /** @type {HTMLElement | null} */
+  let highlighted = null
+  /** @type {Set<Element>} Elements whose `hidden` attribute may be overridden. */
+  const filtered = new Set()
+  /** @type {(option: HTMLElement) => boolean} */
+  let matches = () => true
+  let open = false
+
+  /** @returns {Element | null} */
+  const findList = () =>
+    surface?.matches('[role="listbox"]')
+      ? surface
+      : (surface?.querySelector('[role="listbox"]') ?? null)
+
+  const findOptions = () => {
+    const list = findList()
+    return list ? getOptions(list) : []
+  }
+
+  /** The options the highlight can move to. */
+  const findNavigable = () =>
+    findOptions().filter((option) => isEnabled(option) && !option.closest('[hidden]'))
+
+  const isOpen = () => Boolean(surface?.matches(':popover-open'))
+
+  /** @param {EventTarget | null} node */
+  const isInside = (node) =>
+    node instanceof Node && (host.contains(node) || Boolean(surface?.contains(node)))
+
+  /**
+   * @param {EventTarget | null} target
+   * @returns {HTMLElement | null} The option of this popup that contains `target`.
+   */
+  const optionFrom = (target) => {
+    if (!(target instanceof Node)) return null
+    return findOptions().find((option) => option.contains(target)) ?? null
+  }
+
+  /**
+   * @param {HTMLElement | null} option
+   * @param {{ scroll?: boolean }} [options]
+   */
+  const highlight = (option, { scroll = true } = {}) => {
+    if (highlighted && highlighted !== option) highlighting.release(highlighted)
+    highlighted = option
+    if (input) input.ariaActiveDescendantElement = option
+    if (!option) return
+    highlighting.set(option, 'data-highlighted', '')
+    if (scroll) option.scrollIntoView({ block: 'nearest' })
+  }
+
+  /**
+   * @param {Element} element
+   * @param {boolean} hidden
+   */
+  const setHidden = (element, hidden) => {
+    filtered.add(element)
+    filtering.set(
+      element,
+      'hidden',
+      hidden ? '' : filtering.getBeforeBinding(element, 'hidden', { ignoreOwnChanges: true })
+    )
+  }
+
+  const applyFilter = () => {
+    const list = findList()
+    const options = findOptions()
+    for (const option of options) setHidden(option, !matches(option))
+
+    for (const group of list?.querySelectorAll('[role="group"]') ?? []) {
+      const empty = !options.some(
+        (option) => group.contains(option) && !option.hasAttribute('hidden')
+      )
+      setHidden(group, empty)
+    }
+
+    const anyVisible = options.some((option) => !option.closest('[hidden]'))
+    for (const part of surface?.querySelectorAll('[data-empty]') ?? []) {
+      filtered.add(part)
+      // An author may start the part hidden, so showing it removes the attribute.
+      filtering.set(part, 'hidden', anyVisible ? '' : null)
+    }
+  }
+
+  const releaseFilter = () => {
+    for (const element of filtered) filtering.release(element)
+    filtered.clear()
+  }
+
+  /** @param {boolean} next */
+  const syncOpen = (next) => {
+    const closed = open && !next
+    open = next
+    syncCustomState(internals, 'open', next)
+    if (input) semantics.set(input, 'aria-expanded', next ? 'true' : 'false')
+    if (next) return
+    highlight(null)
+    releaseFilter()
+    if (closed) onClose?.()
+  }
+
+  /** Reconciles filtering, the highlight and the input's semantics. */
+  const refresh = () => {
+    if (!input) return
+    const list = findList()
+    semantics.set(input, 'role', 'combobox', { defaultOnly: true })
+    semantics.set(input, 'aria-autocomplete', getAutocomplete())
+    input.ariaControlsElements = list ? [list] : null
+    syncOpen(isOpen())
+    if (!open) return
+    applyFilter()
+    if (highlighted && !findNavigable().includes(highlighted)) highlight(null)
+  }
+
+  /** @returns {boolean} Whether the popup is open afterwards. */
+  const show = () => {
+    if (!input || !surface?.isConnected) return false
+    if (isOpen()) return true
+    if (input.matches(':disabled') || input.readOnly) return false
+    // The source is the popup's implicit anchor.
+    const source = /** @type {HTMLElement} */ (input)
+    surface.showPopover(
+      /** @type {Parameters<HTMLElement['showPopover']>[0]} */ (
+        /** @type {unknown} */ ({ source })
+      )
+    )
+    refresh()
+    return isOpen()
+  }
+
+  const hide = () => {
+    if (isOpen()) surface?.hidePopover()
+    syncOpen(false)
+  }
+
+  /**
+   * Moves the highlight, opening a closed popup first. Moving past either end
+   * clears it, so that the next move wraps around.
+   * @param {1 | -1} direction
+   */
+  const move = (direction) => {
+    const wasOpen = isOpen()
+    if (!show()) return
+    const options = findNavigable()
+    const end = direction > 0 ? options[0] : options[options.length - 1]
+    if (!wasOpen) {
+      const selected = options.find((option) => option.getAttribute('aria-selected') === 'true')
+      highlight(selected ?? end ?? null)
+      return
+    }
+    const index = highlighted ? options.indexOf(highlighted) : -1
+    highlight((index < 0 ? end : options[index + direction]) ?? null)
+  }
+
+  /** @param {KeyboardEvent} event */
+  const onKeyDown = (event) => {
+    if (event.defaultPrevented || event.isComposing) return
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+    if (event.key === 'Escape') {
+      if (!isOpen()) return
+      // Also keeps a search input's text and an enclosing dialog open.
+      event.preventDefault()
+      hide()
+      return
+    }
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+    if (!input || input.matches(':disabled') || input.readOnly) return
+    event.preventDefault()
+    move(event.key === 'ArrowDown' ? 1 : -1)
+  }
+
+  /**
+   * @param {EventTarget | null} target
+   * @returns {boolean} Whether `target` is in a button of the host that invokes the surface.
+   */
+  const isTrigger = (target) => {
+    const button = /** @type {(HTMLButtonElement & { commandForElement?: Element | null }) | null} */ (
+      target instanceof Element ? target.closest('button') : null
+    )
+    return Boolean(button && host.contains(button) && button.commandForElement === surface)
+  }
+
+  /** @param {PointerEvent} event */
+  const onPointerDown = (event) => {
+    const target = /** @type {Node} */ (event.target)
+    // Keeps focus in the input. Scrollbars can still be dragged.
+    if (isTrigger(target) || surface?.contains(target)) event.preventDefault()
+  }
+
+  /** @param {Event} event */
+  const onCommand = (event) => {
+    const { command } = /** @type {Event & { command?: string }} */ (event)
+    if (event.target !== surface) return
+    if (command !== 'toggle-popover' && command !== 'show-popover') return
+    // Opening here keeps the input, not the button, as the anchor.
+    event.preventDefault()
+    if (command === 'toggle-popover' && isOpen()) hide()
+    else show()
+    input?.focus()
+  }
+
+  const release = () => {
+    if (isOpen()) surface?.hidePopover()
+    open = false
+    syncCustomState(internals, 'open', false)
+    highlight(null)
+    releaseFilter()
+    if (input) {
+      semantics.release(input)
+      input.ariaControlsElements = null
+    }
+    input = null
+    surface = null
+  }
+
+  return {
+    get open() {
+      return isOpen()
+    },
+
+    /** The option that Enter would choose. */
+    get highlighted() {
+      return isOpen() ? highlighted : null
+    },
+
+    optionFrom,
+    highlight,
+    refresh,
+    show,
+    hide,
+
+    /** Highlights the first option the highlight can move to. */
+    highlightFirst() {
+      if (isOpen()) highlight(findNavigable()[0] ?? null)
+    },
+
+    /**
+     * Sets which options stay visible. It applies while the popup is open.
+     * @param {(option: HTMLElement) => boolean} predicate
+     */
+    filter(predicate) {
+      matches = predicate
+      refresh()
+    },
+
+    /**
+     * Binds the parts until `signal` aborts.
+     * @param {HTMLInputElement} nextInput
+     * @param {HTMLElement} nextSurface A `popover="manual"` element.
+     * @param {AbortSignal} signal
+     */
+    attach(nextInput, nextSurface, signal) {
+      if (signal.aborted) return
+      input = /** @type {ReflectingInput} */ (nextInput)
+      surface = nextSurface
+      signal.addEventListener('abort', release, { once: true })
+
+      input.addEventListener('keydown', onKeyDown, { signal })
+      input.addEventListener(
+        'click',
+        () => {
+          if (opensOnClick()) show()
+        },
+        { signal }
+      )
+
+      surface.addEventListener('command', onCommand, { signal })
+      surface.addEventListener(
+        'beforetoggle',
+        (event) => {
+          // Closing is settled before native focus restoration runs.
+          if (
+            event.target === surface &&
+            /** @type {ToggleEvent} */ (event).newState === 'closed'
+          ) {
+            syncOpen(false)
+          }
+        },
+        { signal }
+      )
+      surface.addEventListener(
+        'toggle',
+        (event) => {
+          if (event.target === surface) refresh()
+        },
+        { signal }
+      )
+      surface.addEventListener(
+        'pointermove',
+        (event) => {
+          const option = optionFrom(event.target)
+          if (option && option !== highlighted && isEnabled(option)) {
+            highlight(option, { scroll: false })
+          }
+        },
+        { signal }
+      )
+      surface.addEventListener('pointerleave', () => onPointerLeave?.(), { signal })
+
+      host.addEventListener('pointerdown', onPointerDown, { signal })
+      host.addEventListener(
+        'focusout',
+        (event) => {
+          if (!isInside(event.relatedTarget)) hide()
+        },
+        { signal }
+      )
+      host.getRootNode().addEventListener(
+        'pointerdown',
+        (event) => {
+          if (!event.composedPath().some((node) => node === host || node === surface)) hide()
+        },
+        { capture: true, signal }
+      )
+
+      refresh()
+    },
+  }
+}

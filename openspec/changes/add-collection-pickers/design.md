@@ -131,7 +131,7 @@ Alternatives considered:
 - [`focusgroup="listbox"` is still evolving. Requiring `tabindex="0"` on every option means the listbox becomes many tab stops if `focusgroup` stops working] → The probe fails loudly with `ngui-listbox` named, and the tests assert the single tab stop.
 - [The form-associated host breaks the "native input owns the value" convention] → It is limited to `ngui-combobox` and recorded in `element-integration`. The library supplies `:state(user-invalid)` because `:user-invalid` doesn't apply.
 - [Manual popovers need library-managed dismissal, which may miss cases such as iframes or window blur] → Close on `focusout` as a backstop, and test nesting inside `ngui-dialog` and `ngui-popover`.
-- [`pointerdown` `preventDefault()` inside the surface blocks text selection and scrollbar drags in some builds] → Skip `preventDefault()` when the press lands on the surface itself rather than an option, and test scrollbar dragging.
+- [`pointerdown` `preventDefault()` inside the surface blocks text selection] → Accepted. It does not block scrollbar drags on the documented Canary build, so every press inside the surface calls it: an exception for the surface itself would let a press on its padding close the popup. Test scrollbar dragging.
 - [Element reflection writes empty `aria-activedescendant` and `aria-controls` content attributes, which author CSS might target] → Document styling through `[data-highlighted]` instead.
 - [Filtering cost grows with collator windows on large lists] → Acceptable up to about 1,000 options. Virtualization is a non-goal, and `filter="none"` hands large lists to the author.
 - [Customizable select is new, and recipe behavior may shift between Canary builds] → The probe and recipe tests pin the documented build.
