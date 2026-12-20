@@ -290,12 +290,12 @@ const FIELD_RECIPE = {
   validValue: 'Ada Lovelace',
 };
 
-function mountFormRecipe(bind = bindFieldPatterns, value = '') {
+function mountFormRecipe(bind = bindFieldPatterns, value = '', id = 'recipe-form-email') {
   const wrapper = createWrapper(`
     <style>${fieldPatternCss}</style>
     <form>
       ${fieldPatternHtml({
-        id: 'recipe-form-email',
+        id,
         label: 'Work email',
         name: 'email',
         type: 'email',
@@ -894,10 +894,6 @@ function bindPublishedSnippet(root: ParentNode) {
   const docs = fieldStories.parameters.docs.description.component;
   const script = /```js\n([\s\S]*?)\n```/.exec(docs)?.[1];
   if (!script) throw new Error('The Field docs publish no script.');
-  const control = query<HTMLInputElement>(root, '.recipe-control');
-  control.id = 'name';
-  query<HTMLLabelElement>(root, 'label').htmlFor = control.id;
-  query<HTMLElement>(root, '.recipe-error').id = 'name-error';
   new Function('document', script)(root);
 }
 
@@ -1342,14 +1338,15 @@ function bindPageFieldPatterns(root: ParentNode) {
   new Function('document', script)(root);
 }
 
-for (const [source, bind] of [
-  ['shared module', bindFieldPatterns],
-  ['examples page', bindPageFieldPatterns],
-  ['published snippet', bindPublishedSnippet],
+// The published snippet selects the Field example's IDs, so its form is built with them.
+for (const [source, bind, id] of [
+  ['shared module', bindFieldPatterns, undefined],
+  ['examples page', bindPageFieldPatterns, undefined],
+  ['published snippet', bindPublishedSnippet, FIELD_RECIPE.options.id],
 ] as const) {
   for (const value of ['', 'person@example.com']) {
     test(`Form recipe (${source}) keeps a first server error visible until cleared with ${value ? 'a prefilled' : 'an empty'} value`, async () => {
-      const { email, description, error, simulate, clear } = mountFormRecipe(bind, value);
+      const { email, description, error, simulate, clear } = mountFormRecipe(bind, value, id);
       const expectExposed = () => {
         expect(error.hidden).toBe(false);
         expect(error.textContent).toBe('This email is already registered.');
@@ -1374,7 +1371,7 @@ for (const [source, bind] of [
   }
 
   test(`Form recipe (${source}) resynchronizes after reset`, async () => {
-    const { form, email, description, error, submitButton, simulate } = mountFormRecipe(bind);
+    const { form, email, description, error, submitButton, simulate } = mountFormRecipe(bind, '', id);
 
     await userEvent.click(submitButton);
     expect(error.hidden).toBe(false);
