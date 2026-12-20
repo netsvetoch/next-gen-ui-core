@@ -119,7 +119,7 @@ The primitive verification suite targets an explicit Chrome Canary executable (n
 
 | Field | Value |
 | --- | --- |
-| Verified date (UTC) | `2026-12-20` (`2026-12-20T03:23:19.645Z`) |
+| Verified date (UTC) | `2026-12-20` (`2026-12-20T05:49:22.652Z`) |
 | Browser | Chrome Canary `162.0.8227.0` |
 | Platform | `Windows` (`win32`, `x64`) |
 | Executable | `%LOCALAPPDATA%\Google\Chrome SxS\Application\chrome.exe` |
@@ -127,21 +127,25 @@ The primitive verification suite targets an explicit Chrome Canary executable (n
 | Baseline launch args | `--no-first-run --no-default-browser-check` |
 | Headless | `true` |
 | Test command | `pnpm run test:canary` |
-| Latest result | 10 test files passed, 127 tests passed (`tests/browser/**/*.test.ts`) |
+| Latest result | 17 test files passed, 210 tests passed (`tests/browser/**/*.test.ts`) |
 
 ### Probed Capabilities
 
-| Feature | Probe ID | Required Flags | Affected Primitives |
+| Feature | Probe ID | Required Flags | Affected Primitives and Recipes |
 | --- | --- | --- | --- |
-| Custom states (`:state()` and `ElementInternals.states`) | `custom-states` | None (default) | `ngui-toggle`, `ngui-dialog`, `ngui-popover`, `ngui-accordion`, `ngui-tooltip` |
+| Custom states (`:state()` and `ElementInternals.states`) | `custom-states` | None (default) | `ngui-toggle`, `ngui-dialog`, `ngui-popover`, `ngui-accordion`, `ngui-tooltip`, `ngui-checkbox`, `ngui-checkbox-group`, `ngui-radio-group`, `ngui-switch` |
 | Invoker commands (`commandfor` and `command`) | `invoker-commands` | None (default) | `ngui-dialog`, `ngui-popover` |
 | Focus group navigation (`focusgroup` and `focusgroupstart`) | `focus-group` | None (default) | `ngui-tabs` |
+| Focus group axes, wrapping and role tokens (`focusgroup` axes and behavior tokens) | `focus-group-axis` | None (default) | `ngui-toggle-group` |
 | Search reveal (`hidden="until-found"` and `beforematch`) | `search-reveal` | None (default) | `ngui-tabs` |
 | Grouped disclosures (`details name`) | `grouped-disclosures` | None (default) | `ngui-accordion` |
 | Hint interest (`interestfor` and `popover="hint"`) | `hint-interest` | None (default) | `ngui-tooltip` |
 | Anchor flipping (`position-area` and `position-try-fallbacks`) | `anchor-flipping` | None (default) | `ngui-popover`, `ngui-tooltip` |
+| Canceled activation (prevented click restores native state) | `canceled-activation` | None (default) | `ngui-checkbox`, `ngui-switch`, `ngui-radio-group` |
+| `ElementInternals` ARIA (`role` and `ariaReadOnly`) | `internals-aria` | None (default) | `ngui-radio-group`, `ngui-toggle-group` |
+| User validity (`:user-valid` and `:user-invalid` after interaction or submission) | `user-validity` | None (default) | Field recipe, Input recipe, Form recipe |
 
-`ngui-tabs` is not listed for custom states: it exposes selection through `aria-selected` on the tab buttons and its read-only `selectedId` property without using `ElementInternals.states` or `:state()`.
+`ngui-tabs` and `ngui-toggle-group` are not listed for custom states: `ngui-tabs` exposes selection through `aria-selected` on the tab buttons and its read-only `selectedId` property, and `ngui-toggle-group` exposes pressed state through `aria-pressed` on its `ngui-toggle` items and its managed `focusgroup` attribute, without using `ElementInternals.states` or `:state()`. The Button, Separator and Fieldset recipes rely on baseline native HTML behavior (native `button`, `hr` / `role="separator"`, and `fieldset[disabled]`) and need no Canary-specific probe; their checks run in `tests/browser/recipes.test.ts` on the same documented build.
 
 ### Environment Overrides
 
@@ -171,41 +175,71 @@ Automated probes do not cover browser UI chrome or assistive-technology announce
 - **Find in Page (`Ctrl+F` / `Cmd+F`)**: Confirm searching for text inside an inactive `hidden="until-found"` tab panel reveals the matching panel and fires `beforematch` (the automated `search-reveal` probe uses fragment navigation to exercise the reveal path).
   - Verified manually on `2026-12-20` in Chrome Canary `162.0.8227.0` (`Windows`, `win32`, `x64`, default flags, clean profile) using **Primitives / Tabs / Searchable Hidden Content** (`src/stories/Tabs.stories.js`): **passed** — searching with `Ctrl+F` revealed only the matching inactive panel, hid the previous panel, updated `Selected tab:`, moved subsequent `Tab` entry from **Before tabs** to the newly selected tab, and did not reveal the disabled panel.
   - Automated `tests/browser/tabs.test.ts` (24/24 passed) covers fragment-navigation `beforematch` reveal, `focusgroupstart` and real CDP `Tab` entry retargeting, ignored disabled/orphaned/detached panels, and nested `<ngui-tabs>` isolation. (`window.find()` returned `true` without firing `beforematch`, and Playwright synthetic `Ctrl+F` does not drive Chrome's native Find bar.)
-- **Screen reader & accessibility tooling**: Check accessible names, roles, descriptions, and state announcements across `ngui-dialog`, `ngui-popover`, `ngui-tabs`, `ngui-accordion`, `ngui-toggle`, and `ngui-tooltip` (including merged `aria-describedby` descriptions on tooltip triggers).
+- **Screen reader & accessibility tooling**: Check accessible names, roles, descriptions, and state announcements across all eleven elements (`ngui-dialog`, `ngui-popover`, `ngui-tabs`, `ngui-accordion`, `ngui-toggle`, `ngui-tooltip`, `ngui-checkbox`, `ngui-checkbox-group`, `ngui-radio-group`, `ngui-switch`, `ngui-toggle-group`) and all six native recipes (including merged `aria-describedby` descriptions on tooltip triggers and invalid/error descriptions on Field, Input and Form recipes).
   - Verified with automated **NVDA `2026.3.2`** via **Guidepup `0.41.0`** alongside `axe-core 4.14.1` and CDP AXTree checks (see [Combined Page Verification](#combined-page-verification) below).
 - **Real keyboard & pointer flows**: Verify focus order, `Escape` dismissal and focus return, hover transfer onto `popover="hint"` tooltips, and coexistence of nested controls (such as a tooltip inside an open auto popover).
 
 ### Combined Page Verification
 
-Verified [examples/index.html](examples/index.html) (loading `dist/index.mjs` over HTTP with zero global CSS, theme, or build step, plus a separate pass with `dist/positioning.css` injected) on `2026-12-20` in Chrome Canary `162.0.8227.0` (`Windows`, `win32`, `x64`, clean temporary profile, baseline args `--no-first-run --no-default-browser-check`, **no experimental flags**):
+Verified [examples/index.html](examples/index.html) (loading `dist/index.mjs` over HTTP with zero global CSS, theme, or build step, plus a separate pass with `dist/positioning.css` injected) and [examples/recipes.html](examples/recipes.html) (plain HTML with no package import, module script, or library stylesheet) on `2026-12-20` in Chrome Canary `162.0.8227.0` (`Windows`, `win32`, `x64`, clean temporary profile, baseline args `--no-first-run --no-default-browser-check`, **no experimental flags**):
 
-- **Console / page errors**: `0` console errors, `0` page errors.
-- **Accessibility tooling (`axe-core 4.14.1`)**: `0` violations across `resting-default`, `standalone-dialog-open`, `nested-popover-and-tooltip-open`, `nested-dialog-accordion-open`, and `with-positioning-css`. One `incomplete` `color-contrast` item appeared only on `#nested-trigger-help` while the unstyled `popover="hint"` overlapped it without `positioning.css`.
-- **Results by primitive and nested combination**:
+- **Console / page errors**: `0` console errors, `0` page errors on both pages.
+- **Accessibility tooling (`axe-core 4.14.1`)**: `0` violations on both pages across `resting-default`, `form-controls-interacted`, `standalone-dialog-open`, `toggle-group-dialog-open`, `nested-popover-and-tooltip-open`, `nested-dialog-accordion-open`, `with-positioning-css`, `recipes-resting-default`, `recipes-button-loading`, `recipes-validation-errors-visible`, `recipes-fieldset-disabled`, and `recipes-server-error-visible`. One `incomplete` `color-contrast` item appeared only on `#nested-trigger-help` while the unstyled `popover="hint"` overlapped it without `positioning.css`.
+- **Combined page results by element and nested combination**:
 
 | Scope | Checks Run (Keyboard, Pointer, AX Tree) | Result |
 | --- | --- | --- |
-| Registration | All six hosts (`ngui-dialog`, `ngui-popover`, `ngui-tabs`, `ngui-accordion`, `ngui-toggle`, `ngui-tooltip`) upgraded in place via `defineAll()` | Passed |
-| `ngui-toggle` | Initial `pressed` / `:state(pressed)` / AX `pressed: "true"`, click, `Space`, `Enter` | Passed |
-| `ngui-dialog` | `Enter` open, `:state(open)`, AX `dialog` role / name `Settings` / `modal: true`, background inertness (`Mute` absent from AX tree), `Escape` close & focus return | Passed |
-| `ngui-popover` | Click toggle, `aria-expanded` / `:state(open)`, `Escape` close & focus return, outside click light dismiss focusing target | Passed |
-| `ngui-tooltip` | `Tab` focus interest without moving focus, AX `role: "tooltip"` & description `"Supplemental tooltip text."`, `Escape` keeping focus on trigger, pointer hover transfer onto hint, close on leave after blur | Passed |
-| `ngui-tabs` | `ArrowRight`/`ArrowLeft` wrap, `Tab` into text-only panel, `Shift+Tab` back to selected tab, AX `tablist`/`tab`/`tabpanel` & `selected` | Passed |
-| `ngui-accordion` | Independent mode: both items open together, `Space` & `Enter` close, `:state(open)` clears when all closed, AX `DisclosureTriangle` `expanded` | Passed |
-| Nested `ngui-popover` → `ngui-tooltip` | `Tab` opens hint without dismissing parent popover; merged `aria-describedby` exposes `"Additional help text. Hint inside open popover."` (`nested-trigger-help nested-tooltip`, no duplicates) | Passed (note below) |
+| Registration | All eleven hosts (`ngui-dialog`, `ngui-popover`, `ngui-tabs`, `ngui-accordion`, `ngui-toggle`, `ngui-tooltip`, `ngui-checkbox`, `ngui-checkbox-group`, `ngui-radio-group`, `ngui-switch`, `ngui-toggle-group`) upgraded in place via `defineAll()` and reported in the live registration list | Passed |
+| `ngui-toggle` | Initial `pressed` / `:state(pressed)` / AX `pressed: "true"`, click, `Space`, and `Enter` toggling `aria-pressed`, host state and AX pressed | Passed |
+| `ngui-dialog` | `Enter` open, `:state(open)`, AX `dialog` role / name `Settings` / `modal: true`, background inertness (`Mute` absent from AX tree), `Escape` close & focus return; pointer `Done` close & focus return | Passed |
+| `ngui-popover` | Click toggle, `aria-expanded` / `:state(open)`, `Escape` close & focus return, outside click light dismiss and focus behavior | Passed |
+| `ngui-tooltip` | `Tab` focus interest without moving focus, AX `role: "tooltip"` & description `"Supplemental tooltip text."`, `Escape` keeping focus on trigger, pointer hover open and leave close | Passed |
+| `ngui-tabs` | `ArrowRight`/`ArrowLeft` wrap, panels toggling, `Tab` into panel, `Shift+Tab` back to selected tab, AX `tablist`/`tab`/`tabpanel` & `selected` | Passed |
+| `ngui-accordion` | Independent mode: both items open together, `Space` & `Enter` toggle, `:state(open)` clears when all closed, AX `DisclosureTriangle` `expanded` | Passed |
+| `ngui-checkbox`, `ngui-switch` | Email and SMS labels, mixed checkbox and switch via label click and `Space`; `:state(checked|indeterminate)`; AX `checkbox` `checked: true/false/mixed` and `switch` `checked: true/false`, focusable | Passed |
+| `ngui-checkbox-group` | Outer parent starts half/mixed, label selects all, member toggles reconcile parent half/checked, nested `Project updates` group stays isolated; native form reset resynchronizes parent and members | Passed |
+| `ngui-radio-group` | Label click and arrow-key selection, AX `radiogroup` / `radio` `checked` and live `value` | Passed |
+| `ngui-toggle-group` | Horizontal `focusgroup="toolbar inline wrap"`, group AX role `group`, single selection (`Bold`/`Italic`/`Underline`), `ArrowRight`/`ArrowLeft` wrapping, `Space`, group `disabled` propagation | Passed |
+| Account form and nested fieldsets | Submit contains exactly the checked named native inputs with no duplicate host values; `form.reset()` restores native states and host states; `fieldset[disabled]` disables native and library-wrapped controls (`:disabled` / AX `disabled: true`) and re-enables | Passed |
+| `ngui-dialog` → `ngui-toggle-group` | Modal `Text alignment` dialog opens, `Left` starts pressed, `ArrowRight`/`ArrowLeft` cycle and wrap `Left`/`Center`/`Right`, `Space` selects `Center`, `Done` closes and restores focus to opener | Passed |
+| Nested `ngui-popover` → `ngui-tooltip` | `Enter` opens popover, `Tab` opens hint without dismissing parent; merged `aria-describedby` exposes `"Additional help text. Hint inside open popover."` with no duplicates; `Escape` closes both and restores opener focus with `aria-expanded="false"` | Passed (note below) |
 | Nested `ngui-tabs` → `ngui-toggle` | `Tab` enters panel to toggle button, `Space` toggles without submitting `<form>`, `Shift+Tab` returns to selected tab | Passed |
 | Nested `ngui-dialog` → `ngui-accordion[exclusive]` | Modal autofocus lands on input, opening `Privacy` closes `General`, `Space` collapses final item and clears `:state(open)`, close button restores focus to opener | Passed |
-| Optional `dist/positioning.css` | Popover opens anchored below its invoker (`y: 329.125` below button bottom `329.125`) with `0` axe violations | Passed |
+| Optional `dist/positioning.css` | Popover opens with `0` axe violations; anchor placement and flipping are covered by `tests/browser/positioning.test.ts` (8/8 passed) | Passed |
+
+- **Native recipes page results**:
+
+| Recipe | Checks Run (Keyboard, Pointer, AX Tree) | Result |
+| --- | --- | --- |
+| Page boundary | Six recipe sections, no package import or module script, no `ngui-*` tags defined, no library stylesheet, inline non-module script | Passed |
+| Button | Pointer click, `Enter` and `Space` on `type="button"` run the action without submitting; explicit submit works; loading button stays focused with `aria-disabled="true"`, AX `disabled: true` / `focusable: true`, guarded click/`Enter`/`Space`; reset restores it; link-styled action stays an anchor | Passed |
+| Input | Quiet initial state (hidden error, no `:user-invalid`, error absent from AX description), empty blur and submit show `:user-invalid` / visible error / `aria-invalid="true"` / AX `invalid: "true"` with error in description, valid entry shows `:user-valid`, hides and removes error from description, and submits | Passed |
+| Field | Same quiet initial, submit-blocking invalid state, `:user-invalid`, visible error and AX `invalid: "true"` description lifecycle; valid submission clears the error and saves | Passed |
+| Separator | Horizontal `hr` and vertical `role="separator"` expose AX `separator` role with `horizontal` / `vertical` orientation, neither focusable, skipped by `Tab` | Passed |
+| Fieldset | Toggle via `Space` disables the fieldset; native and `ngui-checkbox`-wrapped inputs match `:disabled`, expose AX `disabled: true`, and ignore forced pointer clicks; re-enabling restores typing and checkbox activation | Passed |
+| Form | Empty submit blocked with `:user-invalid` and visible error; `setCustomValidity()` + `reportValidity()` applies server error, `customError: true`, `:user-invalid`, visible error, AX `invalid: "true"` and server message in description, blocks submit; clearing restores valid state, hides error, clears AX invalid/description and next submit succeeds | Passed |
 
 - **Observed native Canary note (`ngui-popover` → `ngui-tooltip` `Escape`)**: When a `popover="hint"` is open inside an open `popover="auto"` and focus is on the nested tooltip trigger, pressing `Escape` once closes **both** the hint and the containing `popover="auto"`, restoring focus to the popover opener. A standalone plain-HTML probe (no custom elements) confirmed the same native event order in Chrome Canary `162.0.8227.0`: `["tip:open->closed", "pop:open->closed"]` with focus returned to the popover opener. This native dismissal behavior is intentionally preserved without custom `Escape` interception; it is documented as an exception in [openspec/changes/add-headless-ui-primitives/specs/tooltip/spec.md](openspec/changes/add-headless-ui-primitives/specs/tooltip/spec.md) and covered by a regression test in [tests/browser/tooltip.test.ts](tests/browser/tooltip.test.ts).
-- **Screen reader verification (NVDA `2026.3.2` via Guidepup `0.41.0`, `2026-12-20`)**: Verified against [examples/index.html](examples/index.html) over HTTP in a visible Chrome Canary `162.0.8227.0` window (`win32`, `x64`, clean temporary profile, baseline args `--no-first-run --no-default-browser-check`, **no experimental flags**):
-  - `ngui-toggle` (`Mute`): `"Mute, toggle button, pressed"` → `Enter` → `"not pressed"`.
-  - `ngui-dialog` (`Settings`): `"Settings, dialog, Modal dialog content.. button, Done"` → `Escape` → `"Dialog, region, Open dialog, button"`.
-  - `ngui-popover` (`Toggle popover`): `"Popover, region, Toggle popover, button, collapsed"` → `Space` → `"expanded"` → `Escape` → `"collapsed"`.
-  - `ngui-tooltip` (`Info`): `"Tooltip, region, Info, button, Supplemental tooltip text."`.
-  - `ngui-tabs` (`Example tabs`): `"Example tabs, tab control. One, tab, selected, 1 of 2"`; `ArrowRight`/`ArrowLeft` wrapping announced `"Two, tab, selected, 2 of 2"` / `"One, tab, selected, 1 of 2"`; `Tab` entered `"One, property page, First panel content."`; `Shift+Tab` returned to `"One, tab, selected, 1 of 2"`.
-  - `ngui-accordion` (standalone independent): `"First section, button, expanded"` → `Space` → `"collapsed"`; `"Second section, button, collapsed"` → `Enter` → `"expanded"`.
-  - Nested `ngui-popover` → `ngui-tooltip`: `Enter` → `"expanded"`; `Tab` to trigger → `"Nested info, button, Additional help text. Hint inside open popover."` (no duplicate text); `Escape` → `"Open popover with tooltip, button, collapsed"`.
-  - Nested `ngui-tabs` → `ngui-toggle`: `"Nested control tabs, tab control. Controls, tab, selected, 1 of 2"` → `Tab` → `"Controls, property page, section, Enable notifications, toggle button, not pressed"` → `Space` → `"pressed"` → `Shift+Tab` → `"Nested control tabs, tab control. Controls, tab, selected, 1 of 2"`.
-  - Nested `ngui-dialog` → `ngui-accordion[exclusive]`: `"Preferences, dialog, Display name ... Display name, edit, blank"` → `Tab` → `"General, button, expanded"` → `Tab` → `"Privacy, button, collapsed"` → `Space` → `"expanded"` → `Space` → `"collapsed"` → `Close preferences` → `"Nested Controls, region, Open dialog with accordion, button"`.
-- **Issue caught and resolved during NVDA testing**: Before the fix, pressing `Escape` while focus was inside an open `ngui-popover` caused Chrome to fire `beforetoggle` (`open->closed`), restore focus to the invoker while `:popover-open` was already `false`, and only later fire `toggle` — so NVDA announced stale `"Open popover with tooltip, button, expanded"`. Fixed in [src/popover.js](src/popover.js) by handling `beforetoggle` (`event.newState === 'closed'`) to clear `:state(open)` and `aria-expanded="false"` before native focus restoration runs (with `toggle` still reconciling final state). Added a regression check in [tests/browser/popover.test.ts](tests/browser/popover.test.ts), rebuilt (`pnpm run build`), ran `pnpm run typecheck` and `pnpm run test:canary` (`10` files / `93` tests passed), and re-verified with Guidepup + NVDA `2026.3.2` that `Escape` now announces `"Open popover with tooltip, button, collapsed"`.
+- **Screen reader verification (NVDA `2026.3.2` via Guidepup `0.41.0`, `2026-12-20`)**: Verified against both [examples/index.html](examples/index.html) and [examples/recipes.html](examples/recipes.html) over HTTP in a visible Chrome Canary `162.0.8227.0` window (`win32`, `x64`, clean temporary profile, baseline args `--no-first-run --no-default-browser-check`, **no experimental flags**):
+  - Combined page:
+    - `ngui-toggle` (`Mute`): `"Toggle, region, Mute, toggle button, pressed"` → `Space` → `"not pressed"` → `Enter` → `"pressed"`.
+    - `ngui-dialog` (`Settings`): `"Settings, dialog, Modal dialog content.. Done, button"` → `Escape` → `"Dialog, region, Open dialog, button"`.
+    - `ngui-popover` (`Toggle popover`): `"Popover, region, Toggle popover, button, collapsed"` → `Space` → `"expanded"` → `Escape` → `"collapsed"`.
+    - `ngui-tooltip` (`Info`): `"Tooltip, region, Info, button, Supplemental tooltip text."`.
+    - `ngui-tabs` (`Example tabs`): `"Example tabs, tab control. One, tab, selected, 1 of 2"`; `ArrowRight`/`ArrowLeft` announced `"Two, tab, selected, 2 of 2"` / `"One, tab, selected, 1 of 2"`; `Tab` entered `"One, property page, First panel content."`; `Shift+Tab` returned to tab `One`.
+    - `ngui-accordion` (standalone independent): `"First section, button, expanded"` → `Space` → `"collapsed"`; `"Second section, button, collapsed"` → `Enter` → `"expanded"`.
+    - `ngui-checkbox` and `ngui-checkbox-group`: `"Select all notifications, check box, half checked"` → `Space` → `"checked"`; `"Channels, grouping, Email, check box, checked"` → `Space` → `"not checked"`; parent re-announced `"Select all notifications, check box, half checked"`; `"Project updates, grouping, Select all project updates, check box, checked"` with `Comments` and `Mentions` checked; mixed standalone `"Mixed selection, check box, half checked"` → `Space` → `"checked"`.
+    - `ngui-radio-group`: `"Delivery speed, grouping. Standard, radio button, checked, 1 of 3"` → `ArrowRight` → `"Express, radio button, checked, 2 of 3"` → `ArrowLeft` → `"Standard, radio button, checked, 1 of 3"`.
+    - `ngui-switch`: `"Product updates, switch, on"` → `Space` → `"off"` → `Space` → `"on"`.
+    - `ngui-toggle-group`: `"Toggle Group, region, Text style, grouping, Bold, toggle button, not pressed"`; with NVDA focus mode enabled for arrow keys, `ArrowRight` → `"Italic, toggle button, pressed"` → `ArrowRight` → `"Underline, toggle button, not pressed"` → `Space` → `"pressed"`. Inside the modal dialog, `Left, toggle button, pressed` → `ArrowRight` → `"Center, toggle button, not pressed"` → `Space` → `"pressed"` → `Tab` → `"Done, button"` → `Enter` → `"Open dialog with toggle group, button"`.
+    - Nested `ngui-popover` → `ngui-tooltip`: `Enter` → `"expanded"`; `Tab` to trigger → `"Nested info, button, Additional help text. Hint inside open popover."` (no duplicate text); `Escape` → `"Open popover with tooltip, button, collapsed"`.
+    - Nested `ngui-tabs` → `ngui-toggle`: `"Nested control tabs, tab control. Controls, tab, selected, 1 of 2"` → `Tab` → `"Enable notifications, toggle button, not pressed"` → `Space` → `"pressed"` → `Shift+Tab` → selected `Controls` tab.
+    - Nested `ngui-dialog` → `ngui-accordion[exclusive]`: `"Preferences, dialog ... Display name, edit, blank"` → `Tab` → `"General, button, expanded"` → `Tab` → `"Privacy, button, collapsed"` → `Space` → `"expanded"` → `Space` → `"collapsed"` → `Tab` → `"Close preferences, button"` → `Enter` → `"Open dialog with accordion, button"`.
+  - Native recipes page:
+    - Button: `"Run action, button"`, `"Submit order, button"`, `"Save changes, button"` → `Enter` → `"Loading request 1. Saving.... unavailable"` / `"Saving..., button, unavailable"` → reset → `"Save changes, button"`, `"Link-styled action, same page, link"`.
+    - Input: initial `"Work email, edit, required, We only use this address for receipts., ... blank"` without the hidden error; empty submit → `"Work email, edit, required, invalid entry, We only use this address for receipts. Enter a valid work email."`; valid entry announced `"Work email, edit, required, We only use this address for receipts., selected person at example dot com"`.
+    - Field: initial `"Full name, edit, required, Shown on your public profile., ..."` without the hidden error; empty submit → `"Full name, edit, required, invalid entry, Shown on your public profile. Enter your full name."`; valid entry announced `"Full name, edit, required, Shown on your public profile., selected Ada Lovelace"` without the error.
+    - Separator: NVDA browse-mode separator navigation announced `"Separator, region, separator"` and `"separator"` for the two recipe separators.
+    - Fieldset: `"Billing details, grouping. Company name, edit, blank"`, `"Email receipts, check box, not checked"`, `"Send invoice copies, check box, not checked"` (library-wrapped native input), `"Disable billing details, check box, not checked"`; after disabling, `Tab` skipped every fieldset control to the Form recipe email and `Shift+Tab` returned to `"Disable billing details, check box, checked"`, then `Space` re-enabled the fieldset.
+    - Form: server error via `reportValidity()` focused the email and announced `"Work email, edit, required, invalid entry, We only use this address for receipts. This email is already registered."`; after clearing, the email was announced as `"Work email, edit, required, We only use this address for receipts., selected person at example dot com"` without the server error.
+- **Issue caught and resolved during earlier NVDA testing**: Before the fix, pressing `Escape` while focus was inside an open `ngui-popover` caused Chrome to fire `beforetoggle` (`open->closed`), restore focus to the invoker while `:popover-open` was already `false`, and only later fire `toggle` — so NVDA announced stale `"Open popover with tooltip, button, expanded"`. Fixed in [src/popover.js](src/popover.js) by handling `beforetoggle` (`event.newState === 'closed'`) to clear `:state(open)` and `aria-expanded="false"` before native focus restoration runs (with `toggle` still reconciling final state). Added a regression check in [tests/browser/popover.test.ts](tests/browser/popover.test.ts); the current verification run (`17` files / `210` tests passed) and NVDA re-check confirm `Escape` announces `"Open popover with tooltip, button, collapsed"`.
