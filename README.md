@@ -25,16 +25,62 @@ Build the browser ES module, serve the repository root over HTTP, and open [exam
 </ngui-dialog>
 ```
 
-Importing `dist/index.mjs` does **not** modify `customElements`. Call `defineAll()` explicitly to register all six elements (`ngui-dialog`, `ngui-popover`, `ngui-tabs`, `ngui-accordion`, `ngui-toggle`, and `ngui-tooltip`). Calling `defineAll()` again with the same definitions is safe; if a different constructor already owns any of the six tag names, it throws before registering any additional tags.
+Importing `dist/index.mjs` does **not** modify `customElements`. Call `defineAll()` explicitly to register all eleven elements (`ngui-dialog`, `ngui-popover`, `ngui-tabs`, `ngui-accordion`, `ngui-toggle`, `ngui-tooltip`, `ngui-checkbox`, `ngui-checkbox-group`, `ngui-radio-group`, `ngui-switch`, and `ngui-toggle-group`). Calling `defineAll()` again with the same definitions is safe; if a different constructor already owns any of the eleven tag names, it throws before registering any additional tags.
 
 For `<ngui-tabs>`, use direct, block-level panels such as `<div role="tabpanel" aria-labelledby="tab-id">`. Keep panel containers block-level in your CSS. With inline panels (such as an unstyled `<span>`) or `display: contents`, `hidden="until-found"` can leave inactive content visible and keyboard-focusable.
+
+## Component Coverage
+
+All 39 components in Base UI's component index, and how each is covered: a registered `ngui-*` element, a plain-HTML native recipe, or the planned change that will deliver it.
+
+| Base UI component | Coverage | Example |
+| --- | --- | --- |
+| Accordion | element (`ngui-accordion`) | [Plain HTML example](examples/index.html) |
+| Alert Dialog | planned: `add-overlays-and-feedback` | — |
+| Autocomplete | planned: `add-collection-pickers` | — |
+| Avatar | planned: `add-overlays-and-feedback` | — |
+| Button | recipe | [Recipes example](examples/recipes.html) |
+| Checkbox | element (`ngui-checkbox`) | [Plain HTML example](examples/index.html) |
+| Checkbox Group | element (`ngui-checkbox-group`) | [Plain HTML example](examples/index.html) |
+| Collapsible | planned: `add-overlays-and-feedback` | — |
+| Combobox | planned: `add-collection-pickers` | — |
+| Context Menu | planned: `add-menus-and-navigation` | — |
+| Dialog | element (`ngui-dialog`) | [Plain HTML example](examples/index.html) |
+| Drawer | planned: `add-overlays-and-feedback` | — |
+| Field | recipe | [Recipes example](examples/recipes.html) |
+| Fieldset | recipe | [Recipes example](examples/recipes.html) |
+| Form | recipe | [Recipes example](examples/recipes.html) |
+| Input | recipe | [Recipes example](examples/recipes.html) |
+| Listbox | planned: `add-collection-pickers` | — |
+| Menu | planned: `add-menus-and-navigation` | — |
+| Menubar | planned: `add-menus-and-navigation` | — |
+| Meter | planned: `add-value-inputs` | — |
+| Navigation Menu | planned: `add-menus-and-navigation` | — |
+| Number Field | planned: `add-value-inputs` | — |
+| OTP Field | planned: `add-value-inputs` | — |
+| Password Field | planned: `add-value-inputs` | — |
+| Popover | element (`ngui-popover`) | [Plain HTML example](examples/index.html) |
+| Preview Card | planned: `add-overlays-and-feedback` | — |
+| Progress | planned: `add-value-inputs` | — |
+| Radio Group | element (`ngui-radio-group`) | [Plain HTML example](examples/index.html) |
+| Scroll Area | planned: `add-overlays-and-feedback` | — |
+| Select | planned: `add-collection-pickers` | — |
+| Separator | recipe | [Recipes example](examples/recipes.html) |
+| Slider | planned: `add-value-inputs` | — |
+| Switch | element (`ngui-switch`) | [Plain HTML example](examples/index.html) |
+| Tabs | element (`ngui-tabs`) | [Plain HTML example](examples/index.html) |
+| Toast | planned: `add-overlays-and-feedback` | — |
+| Toggle | element (`ngui-toggle`) | [Plain HTML example](examples/index.html) |
+| Toggle Group | element (`ngui-toggle-group`) | [Plain HTML example](examples/index.html) |
+| Toolbar | planned: `add-menus-and-navigation` | — |
+| Tooltip | element (`ngui-tooltip`) | [Plain HTML example](examples/index.html) |
 
 ## Migration from `fn()`
 
 **Breaking change:** The starter `fn()` export has been removed.
 
 - Remove any imports or calls to `fn()` from `./dist/index.mjs`.
-- Replace them with an explicit import of `defineAll` (and optionally the exported element classes: `NguiDialogElement`, `NguiPopoverElement`, `NguiTabsElement`, `NguiAccordionElement`, `NguiToggleElement`, and `NguiTooltipElement`).
+- Replace them with an explicit import of `defineAll` (and optionally the exported element classes: `NguiDialogElement`, `NguiPopoverElement`, `NguiTabsElement`, `NguiAccordionElement`, `NguiToggleElement`, `NguiTooltipElement`, `NguiCheckboxElement`, `NguiCheckboxGroupElement`, `NguiRadioGroupElement`, `NguiSwitchElement`, and `NguiToggleGroupElement`).
 - Call `defineAll()` in a browser ES module before relying on custom element upgrades.
 - Author the required light DOM markup directly in HTML (see [examples/index.html](examples/index.html)); no bundler, transpilation step, or stylesheet is required to upgrade the elements.
 - To roll back, restore the previous package version, remove the module reference, and reload the page (registered custom elements cannot be unregistered in place).
