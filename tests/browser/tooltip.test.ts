@@ -647,6 +647,9 @@ registerLifecycleTests<NguiTooltipElement, HTMLButtonElement>({
     return { nodes: [button, surface], control: button };
   },
   createReplacement({ host }) {
+    // Re-ID the surface so the shared harness can assert library-level isolation
+    // without native interestfor retargeting the same surface ID. Same-ID native
+    // invoker retention is covered explicitly in the test below.
     const surface = host.querySelector('[popover="hint"]');
     if (!(surface instanceof HTMLElement)) {
       throw new Error('Expected direct hint surface.');
@@ -689,4 +692,55 @@ registerLifecycleTests<NguiTooltipElement, HTMLButtonElement>({
       describedByMatchesSurface: Boolean(surface?.id && tokens.includes(surface.id)),
     };
   },
+});
+
+test('releases owned aria-describedby while keeping author-owned interestfor active on same-ID trigger replacement', async () => {
+  mountStateStyles();
+  const { host, trigger, surface, hintId, helpId } = createTooltipFixture({
+    includeHelpText: true,
+    hintText: 'Same-ID replacement hint',
+  });
+  expect(trigger.getAttribute('aria-describedby')?.split(/\s+/)).toEqual([helpId, hintId]);
+
+  const replacement = document.createElement('button');
+  replacement.type = 'button';
+  replacement.setAttribute('interestfor', hintId);
+  replacement.textContent = 'Tooltip trigger (replacement)';
+
+  trigger.replaceWith(replacement);
+  await nextMicrotask();
+
+  // Only the library-added description token is removed; author token and interestfor remain.
+  expect(trigger.getAttribute('aria-describedby')).toBe(helpId);
+  expect(trigger.getAttribute('interestfor')).toBe(hintId);
+  expect(replacement.getAttribute('aria-describedby')).toBe(hintId);
+  expect(surface.getAttribute('role')).toBe('tooltip');
+
+  const lead = mount<HTMLButtonElement>('<button type="button">Neutral lead</button>');
+  const parking = mount<HTMLDivElement>('<div></div>');
+  parking.appendChild(trigger);
+
+  // Reinserted removed trigger still opens the hint natively via interestfor, while the host
+  // mirrors the native open state and never re-adds the description token to the removed node.
+  await userEvent.hover(trigger);
+  await waitForCondition(
+    () => surface.matches(':popover-open') && host.open && host.matches(':state(open)'),
+    'removed trigger with retained hint ID should still open the native hint popover',
+  );
+  expect(trigger.getAttribute('aria-describedby')).toBe(helpId);
+  expect(replacement.getAttribute('aria-describedby')).toBe(hintId);
+  expect(surface.getAttribute('role')).toBe('tooltip');
+
+  await userEvent.hover(lead);
+  await waitForCondition(
+    () => !surface.matches(':popover-open') && !host.open && !host.matches(':state(open)'),
+    'leaving removed trigger should close the native hint popover',
+  );
+
+  await userEvent.hover(replacement);
+  await waitForCondition(
+    () => surface.matches(':popover-open') && host.open && host.matches(':state(open)'),
+    'replacement trigger should still open the hint popover',
+  );
+  expect(trigger.getAttribute('aria-describedby')).toBe(helpId);
 });

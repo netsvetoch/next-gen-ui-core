@@ -29,7 +29,7 @@ Each primitive SHALL enhance its light DOM children in place and work without a 
 - **THEN** the surface flips to fit beside its invoker and unrelated native popovers retain their original positioning
 
 ### Requirement: Independent lifecycle
-Each host SHALL handle late insertion and replacement of its required children, limit its enhancements to its own parts and release its listeners on disconnection.
+Each host SHALL handle late insertion and replacement of its required children, limit its enhancements and cleanup to its own parts and library-added associations, and release its listeners on disconnection. Native invoker relationships (`commandfor`, `command` and `interestfor`) remain author-owned.
 
 #### Scenario: Children arrive after connection
 - **WHEN** an empty host connects and later receives the documented markup
@@ -37,7 +37,11 @@ Each host SHALL handle late insertion and replacement of its required children, 
 
 #### Scenario: Reconnect and replace
 - **WHEN** a host reconnects twice and a required child is replaced with an equivalent node
-- **THEN** a single activation on the replacement produces one action, and activating the removed node cannot change the host
+- **THEN** a single activation on the replacement produces one action, library listeners and library-added associations are released from the removed node, and activating a removed node cannot change the host through library behavior
+
+#### Scenario: Replaced overlay trigger retains target ID
+- **WHEN** a `ngui-dialog`, `ngui-popover` or `ngui-tooltip` trigger is replaced while its surface retains the original `id`, and the removed trigger is reinserted elsewhere with its original `commandfor` or `interestfor` attribute
+- **THEN** the host releases any library-added attributes from the removed trigger and tracks only the replacement pair, while the author-owned native invoker relationship continues to operate the surface natively and the host reflects the surface's resulting native state
 
 ### Requirement: Reproducible Canary compatibility
 The library SHALL work on a documented Chrome Canary build with its stated experimental flags. Each required feature MUST have a behavior check on that build. Documentation SHALL identify the build, platform, required flags or absence of flags, and affected primitives.

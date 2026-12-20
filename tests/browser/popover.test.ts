@@ -648,6 +648,9 @@ registerLifecycleTests<NguiPopoverElement, HTMLButtonElement>({
     return { nodes: [button, surface], control: button };
   },
   createReplacement({ host }) {
+    // Re-ID the surface so the shared harness can assert library-level isolation
+    // without native commandfor retargeting the same surface ID. Same-ID native
+    // invoker retention is covered explicitly in the test below.
     const surface = host.querySelector('[popover="auto"]');
     if (!(surface instanceof HTMLElement)) {
       throw new Error('Expected direct popover surface.');
@@ -676,4 +679,64 @@ registerLifecycleTests<NguiPopoverElement, HTMLButtonElement>({
       ariaExpanded: trigger?.getAttribute('aria-expanded') ?? null,
     };
   },
+});
+
+test('releases aria-expanded while keeping author-owned commandfor active on same-ID trigger replacement', async () => {
+  mountStateStyles();
+  const { host, trigger, surface } = createPopoverFixture();
+  const popoverId = surface.id;
+  expect(trigger.getAttribute('aria-expanded')).toBe('false');
+
+  const replacement = document.createElement('button');
+  replacement.type = 'button';
+  replacement.setAttribute('commandfor', popoverId);
+  replacement.setAttribute('command', 'toggle-popover');
+  replacement.textContent = 'Actions (replacement)';
+
+  trigger.replaceWith(replacement);
+  await nextMicrotask();
+
+  // Library-added aria-expanded moves to the replacement; author-owned commandfor stays untouched.
+  expect(trigger.hasAttribute('aria-expanded')).toBe(false);
+  expect(trigger.getAttribute('commandfor')).toBe(popoverId);
+  expect(trigger.getAttribute('command')).toBe('toggle-popover');
+  expect(replacement.getAttribute('aria-expanded')).toBe('false');
+
+  const parking = mount<HTMLDivElement>('<div></div>');
+  parking.appendChild(trigger);
+
+  // Reinserted removed trigger still toggles the surface natively, while the host updates only
+  // its current replacement trigger and never re-adds aria-expanded to the removed node.
+  await userEvent.click(trigger);
+  await waitForCondition(
+    () =>
+      surface.matches(':popover-open') &&
+      host.open &&
+      host.matches(':state(open)') &&
+      replacement.getAttribute('aria-expanded') === 'true',
+    'removed trigger with retained popover ID should still toggle the native popover',
+  );
+  expect(trigger.hasAttribute('aria-expanded')).toBe(false);
+
+  await userEvent.click(trigger);
+  await waitForCondition(
+    () =>
+      !surface.matches(':popover-open') &&
+      !host.open &&
+      !host.matches(':state(open)') &&
+      replacement.getAttribute('aria-expanded') === 'false',
+    'removed trigger should natively close the popover',
+  );
+  expect(trigger.hasAttribute('aria-expanded')).toBe(false);
+
+  await userEvent.click(replacement);
+  await waitForCondition(
+    () =>
+      surface.matches(':popover-open') &&
+      host.open &&
+      host.matches(':state(open)') &&
+      replacement.getAttribute('aria-expanded') === 'true',
+    'replacement trigger should still open the popover',
+  );
+  expect(trigger.hasAttribute('aria-expanded')).toBe(false);
 });

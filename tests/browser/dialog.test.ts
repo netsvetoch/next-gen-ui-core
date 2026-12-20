@@ -532,3 +532,49 @@ test('closes cleanly without throwing when opener is removed before dismissal', 
   );
   expect(host.open).toBe(false);
 });
+
+test('keeps author-owned commandfor active when a replaced opener retains the same dialog ID', async () => {
+  mountStateStyles();
+  const { host, opener, dialog } = createDialogFixture();
+  const dialogId = dialog.id;
+
+  const replacement = document.createElement('button');
+  replacement.type = 'button';
+  replacement.setAttribute('commandfor', dialogId);
+  replacement.setAttribute('command', 'show-modal');
+  replacement.textContent = 'Open settings (replacement)';
+
+  opener.replaceWith(replacement);
+  await nextMicrotask();
+
+  // The library leaves author-owned commandfor intact.
+  expect(opener.getAttribute('commandfor')).toBe(dialogId);
+  expect(opener.getAttribute('command')).toBe('show-modal');
+
+  const parking = mount<HTMLDivElement>('<div></div>');
+  parking.appendChild(opener);
+
+  await userEvent.click(replacement);
+  await waitForCondition(
+    () => dialog.open && dialog.matches(':modal') && host.open && host.matches(':state(open)'),
+    'replacement opener should open the dialog',
+  );
+  dialog.close();
+  await waitForCondition(
+    () => !dialog.open && !host.open && !host.matches(':state(open)'),
+    'dialog should close before testing removed opener',
+  );
+
+  // Reinserted removed opener still operates the surface via its native commandfor relationship;
+  // the host faithfully mirrors the dialog's resulting native open state.
+  await userEvent.click(opener);
+  await waitForCondition(
+    () => dialog.open && dialog.matches(':modal') && host.open && host.matches(':state(open)'),
+    'removed opener with retained dialog ID should still invoke the native dialog',
+  );
+  dialog.close();
+  await waitForCondition(
+    () => !dialog.open && !host.open && !host.matches(':state(open)'),
+    'dialog should close after removed opener invocation',
+  );
+});
