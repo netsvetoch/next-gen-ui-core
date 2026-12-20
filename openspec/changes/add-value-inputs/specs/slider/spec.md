@@ -7,7 +7,7 @@ Let users pick one value or an ordered range of values along a track using nativ
 ## ADDED Requirements
 
 ### Requirement: Native range thumbs
-`ngui-slider` SHALL treat each direct `input type="range"` child as a thumb, in document order. Thumbs SHALL share the host's `min`, `max` and `step`; the host SHALL apply them to thumbs that lack their own. The `value` property SHALL return a number for one thumb and an array of numbers for several. Setting it SHALL clamp, order and apply values without dispatching events.
+`ngui-slider` SHALL treat each direct `input type="range"` child as a thumb, in document order. Thumbs SHALL share the host's `min`, `max` and `step`; the host SHALL apply them to thumbs that lack their own. The `value` property SHALL return a number for one thumb and an array of numbers for several. Setting it SHALL clamp, order, space by `min-steps-between` and apply values without dispatching events.
 
 #### Scenario: Read a single-thumb value
 - **WHEN** a slider with one labeled thumb upgrades and a user presses ArrowRight on it
@@ -18,7 +18,7 @@ Let users pick one value or an ordered range of values along a track using nativ
 - **THEN** the thumbs hold 20 and 80 in document order and no `input` or `change` event fires
 
 ### Requirement: Ordered thumbs
-Thumbs SHALL NOT pass each other. A thumb SHALL stop at its neighbor's value plus or minus `min-steps-between` steps (default 0). Listeners on the thumb or host SHALL observe only clamped values. Pointer or keyboard input that leaves the value unchanged after clamping SHALL dispatch no `input` or `change` event.
+Thumbs SHALL NOT pass each other. A thumb SHALL stop at its neighbor's value plus or minus `min-steps-between` steps (default 0). The limit SHALL hold after the value is snapped to the thumb's step: the thumb stops at the last step inside it. Listeners on the thumb or host SHALL observe only clamped values. Pointer or keyboard input that leaves the value unchanged after clamping SHALL dispatch no `input` or `change` event.
 
 #### Scenario: Push against a neighbor with the keyboard
 - **WHEN** a two-thumb slider with `min-steps-between="2"` and `step="5"` holds 20 and 30, and a user presses ArrowRight on the first thumb three times

@@ -155,6 +155,62 @@ test('stops a thumb at its neighbor with no events for blocked presses', async (
   expect([events, own]).toEqual([[], []]);
 });
 
+// Without `min`, each thumb counts its steps from its own default value.
+test('keeps thumbs with different step bases from crossing', async () => {
+  const root = mount(slider([25, 28], 'step="5" large-step="10"'));
+  const [first, second] = thumbs(root);
+  const events = record(root);
+
+  await keys(first, '{ArrowRight}{PageUp}{End}');
+  await keys(second, '{ArrowLeft}{PageDown}{Home}');
+
+  expect(root.value).toEqual([25, 28]);
+  expect(events).toEqual([]);
+});
+
+test('stops on the last step that leaves the minimum gap', async () => {
+  const root = mount(slider([10, 38], 'step="5" min-steps-between="1"'));
+  const [first] = thumbs(root);
+  const events = record(root);
+
+  await keys(first, '{End}');
+
+  expect(root.value).toEqual([30, 38]);
+  expect(events).toEqual(['input:30', 'change:30']);
+});
+
+test('reaches a decimal gap exactly', async () => {
+  const root = mount(slider([0, 1], 'min="0" max="1" step="0.1" min-steps-between="2"'));
+  const [first] = thumbs(root);
+  root.value = [0.1, 0.5];
+
+  await keys(first, '{End}');
+  expect(root.value).toEqual([0.3, 0.5]);
+
+  root.value = [0.1, 0.1];
+  expect(root.value).toEqual([0.1, 0.3]);
+});
+
+test('spaces values written from script, within the bounds and without events', () => {
+  const root = mount(slider([0, 50, 100], 'min="0" max="100" step="5" min-steps-between="2"'));
+  const events = record(root);
+
+  root.value = [55, 55, 55];
+  expect(root.value).toEqual([55, 65, 75]);
+
+  root.value = [100, 100, 100];
+  expect(root.value).toEqual([80, 90, 100]);
+  expect(events).toEqual([]);
+});
+
+test('orders script values after snapping to different step bases', () => {
+  const root = mount(slider([25, 28], 'step="5"'));
+
+  root.value = [30, 30];
+
+  expect(root.value).toEqual([30, 33]);
+});
+
 test('lets thumbs meet without min-steps-between', async () => {
   const root = mount(slider([29, 30]));
   const [first] = thumbs(root);

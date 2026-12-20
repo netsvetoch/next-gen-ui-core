@@ -24,13 +24,21 @@ const ARROW_KEYS = new Map([
 ])
 
 /**
+ * A thumb's step size. `step="any"` and unset steps count as 1.
+ * @param {HTMLInputElement} thumb
+ */
+function stepOf(thumb) {
+  return Number(thumb.step) > 0 ? Number(thumb.step) : 1
+}
+
+/**
  * Autonomous custom element enhancing its direct `input type="range"` children
  * as slider thumbs, in document order. Thumbs share the host's `min`, `max` and
  * `step`, and cannot pass each other or come closer than `min-steps-between`
  * steps. `large-step` sets the amount for PageUp, PageDown and Shift+Arrow.
  *
- * `value` is a number for one thumb and an array for several. Writing it clamps
- * and sorts the values and dispatches no events.
+ * `value` is a number for one thumb and an array for several. Writing it clamps,
+ * sorts and spaces the values and dispatches no events.
  *
  * A direct `output` child whose `for` names one or two thumbs shows their values,
  * formatted by `Intl.NumberFormat` with the nearest `lang` and the
@@ -97,11 +105,21 @@ export class NguiSliderElement extends HTMLElement {
       Number.isFinite(given[index]) ? given[index] : thumb.valueAsNumber
     )
     values.sort((a, b) => a - b)
-    thumbs.forEach((thumb, index) => {
-      // The browser clamps to the bounds and snaps to the step.
-      thumb.value = String(values[index])
-      this.#remember(thumb)
-    })
+    // The browser clamps to the bounds and snaps to the step.
+    thumbs.forEach((thumb, index) => (thumb.value = String(values[index])))
+    // Push later thumbs up to make room, then earlier ones down where the
+    // maximum stopped that.
+    for (let index = 1; index < thumbs.length; index++) {
+      const thumb = thumbs[index]
+      const low = thumbs[index - 1].valueAsNumber + this.#gap(thumb)
+      this.#place(thumb, thumb.valueAsNumber, low, Infinity)
+    }
+    for (let index = thumbs.length - 2; index >= 0; index--) {
+      const thumb = thumbs[index]
+      const high = thumbs[index + 1].valueAsNumber - this.#gap(thumb)
+      this.#place(thumb, thumb.valueAsNumber, -Infinity, high)
+    }
+    thumbs.forEach((thumb) => this.#remember(thumb))
     this.#sync()
   }
 
@@ -380,22 +398,48 @@ export class NguiSliderElement extends HTMLElement {
   }
 
   /**
-   * Keeps a value between the thumb's neighbors. A thumb that script or markup
+   * The least distance a thumb keeps from its neighbors.
+   * @param {HTMLInputElement} thumb
+   */
+  #gap(thumb) {
+    const steps = Number(this.getAttribute('min-steps-between'))
+    return steps > 0 ? steps * stepOf(thumb) : 0
+  }
+
+  /**
+   * The range a thumb's neighbors leave it. A thumb that script or markup
    * already placed too close may move away but no closer.
    * @param {HTMLInputElement} thumb
-   * @param {number} value
    * @param {number} last
+   * @returns {[low: number, high: number]}
    */
-  #limit(thumb, value, last) {
+  #between(thumb, last) {
     const index = this.#thumbs.indexOf(thumb)
     const previous = this.#thumbs[index - 1]
     const next = this.#thumbs[index + 1]
-    const steps = Number(this.getAttribute('min-steps-between'))
-    // `step="any"` and unset steps count as 1.
-    const gap = (steps > 0 ? steps : 0) * (Number(thumb.step) > 0 ? Number(thumb.step) : 1)
-    if (previous) value = Math.max(value, Math.min(previous.valueAsNumber + gap, last))
-    if (next) value = Math.min(value, Math.max(next.valueAsNumber - gap, last))
-    return value
+    const gap = this.#gap(thumb)
+    return [
+      previous ? Math.min(previous.valueAsNumber + gap, last) : -Infinity,
+      next ? Math.max(next.valueAsNumber - gap, last) : Infinity,
+    ]
+  }
+
+  /**
+   * Writes a value to a thumb, keeping it within the limits after the browser
+   * has snapped it: rounding to the nearest step may land past a limit.
+   * @param {HTMLInputElement} thumb
+   * @param {number} value
+   * @param {number} low
+   * @param {number} high
+   */
+  #place(thumb, value, low, high) {
+    thumb.value = String(Math.min(Math.max(value, low), high))
+    const step = stepOf(thumb)
+    // Absorbs floating-point error in sums of decimal steps.
+    const slack = step * 1e-6
+    const snapped = thumb.valueAsNumber
+    if (snapped > high + slack) thumb.value = String(snapped - step)
+    else if (snapped < low - slack) thumb.value = String(snapped + step)
   }
 
   /** @param {Event} event */
@@ -404,9 +448,9 @@ export class NguiSliderElement extends HTMLElement {
     const seen = thumb && this.#seen.get(thumb)
     if (!thumb || !seen) return
     const value = thumb.valueAsNumber
-    const limited = this.#limit(thumb, value, seen.last)
-    if (limited !== value) {
-      thumb.value = String(limited)
+    const [low, high] = this.#between(thumb, seen.last)
+    if (value < low || value > high) {
+      this.#place(thumb, value, low, high)
       seen.clamped = true
       if (thumb.valueAsNumber === seen.last) {
         event.stopImmediatePropagation()
@@ -452,7 +496,7 @@ export class NguiSliderElement extends HTMLElement {
     // The native step must not happen, even when nothing changes.
     event.preventDefault()
     const before = thumb.valueAsNumber
-    thumb.value = String(this.#limit(thumb, before + direction * largeStep, before))
+    this.#place(thumb, before + direction * largeStep, ...this.#between(thumb, before))
     if (thumb.valueAsNumber === before) return
     thumb.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
     thumb.dispatchEvent(new Event('change', { bubbles: true }))
