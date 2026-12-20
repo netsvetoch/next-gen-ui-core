@@ -483,6 +483,17 @@ test.each(['readonly', 'disabled'])('does not clear a %s input', async (lock) =>
   expect(seen).toEqual([]);
 });
 
+test.each(['readonly', 'disabled'])('stays closed on native opening of a %s input', (lock) => {
+  const { host, input } = page({ inputAttributes: lock });
+  const surface = host.querySelector<HTMLElement>('[popover]')!;
+
+  surface.showPopover();
+
+  expect(surface.matches(':popover-open')).toBe(false);
+  expect(host.open).toBe(false);
+  expect(input.getAttribute('aria-expanded')).toBe('false');
+});
+
 test('resets natively and closes the popup', async () => {
   const { root, host, input } = page({ inputAttributes: 'value="start"' });
   await userEvent.fill(input, 'mex');

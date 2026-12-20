@@ -848,6 +848,27 @@ test('cannot be changed while read-only', async () => {
   expect(host.open).toBe(false);
 });
 
+test.each(['readonly', 'disabled'])('stays closed on native opening while %s', async (lock) => {
+  const { host, input } = form({ attributes: lock, selected: 'ca' });
+  const surface = host.querySelector<HTMLElement>('[popover]')!;
+  surface.id ||= 'locked-surface';
+  // Outside the host, so disabling the host leaves the button usable.
+  const opener = mount<HTMLButtonElement>(`<button type="button" popovertarget="${surface.id}">Open</button>`);
+
+  await userEvent.click(opener);
+  surface.showPopover();
+  await nextTask();
+
+  expect(surface.matches(':popover-open')).toBe(false);
+  expect(host.open).toBe(false);
+  expect(host.matches(':state(open)')).toBe(false);
+  expect(input.getAttribute('aria-expanded')).toBe('false');
+
+  host.removeAttribute(lock);
+  surface.showPopover();
+  await expect.poll(() => host.matches(':state(open)')).toBe(true);
+});
+
 test('restores the value after history traversal', async () => {
   const page = (body: string) =>
     URL.createObjectURL(new Blob([`<!doctype html>${body}`], { type: 'text/html' }));

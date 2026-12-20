@@ -74,6 +74,9 @@ export function createPickerPopup(
 
   const isOpen = () => Boolean(surface?.matches(':popover-open'))
 
+  /** Whether the input's state keeps the popup closed. */
+  const isLocked = () => Boolean(input && (input.matches(':disabled') || input.readOnly))
+
   /** @param {EventTarget | null} node */
   const isInside = (node) =>
     node instanceof Node && (host.contains(node) || Boolean(surface?.contains(node)))
@@ -184,7 +187,7 @@ export function createPickerPopup(
   const show = () => {
     if (!input || !surface?.isConnected) return false
     if (isOpen()) return true
-    if (input.matches(':disabled') || input.readOnly) return false
+    if (isLocked()) return false
     // The source is the popup's implicit anchor.
     const source = /** @type {HTMLElement} */ (input)
     surface.showPopover(
@@ -245,7 +248,7 @@ export function createPickerPopup(
   const onArrowKey = (event) => {
     if (!isPlainKey(event)) return
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
-    if (!input || input.matches(':disabled') || input.readOnly) return
+    if (!input || isLocked()) return
     event.preventDefault()
     move(event.key === 'ArrowDown' ? 1 : -1)
   }
@@ -362,13 +365,11 @@ export function createPickerPopup(
       surface.addEventListener(
         'beforetoggle',
         (event) => {
+          if (event.target !== surface) return
           // Closing is settled before native focus restoration runs.
-          if (
-            event.target === surface &&
-            /** @type {ToggleEvent} */ (event).newState === 'closed'
-          ) {
-            syncOpen(false)
-          }
+          if (/** @type {ToggleEvent} */ (event).newState === 'closed') syncOpen(false)
+          // `popovertarget` and `showPopover()` open without going through `show()`.
+          else if (isLocked()) event.preventDefault()
         },
         { signal }
       )
