@@ -2,7 +2,7 @@
 
 ## 1. Probe the new platform dependencies
 
-- [ ] 1.1 Add the `custom-commands`, `vertical-range` and `input-selectionchange` probes to `tests/browser/capability-probes.ts`, each naming its dependent primitives. Add the four new tags to the `custom-states` primitive list. Verify with `pnpm run test:canary` that each probe passes on the documented Canary build, or fails with the feature and primitive named.
+- [x] 1.1 Add the `custom-commands`, `vertical-range` and `input-selectionchange` probes to `tests/browser/capability-probes.ts`, each naming its dependent primitives. Add the four new tags to the `custom-states` primitive list. Verify with `pnpm run test:canary` that each probe passes on the documented Canary build, or fails with the feature and primitive named.
 
 ## 2. Registration, coverage and shared rules
 

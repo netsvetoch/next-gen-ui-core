@@ -96,6 +96,10 @@ export const capabilityProbes: CapabilityProbe[] = [
       'ngui-checkbox-group',
       'ngui-radio-group',
       'ngui-switch',
+      'ngui-slider',
+      'ngui-number-field',
+      'ngui-password-field',
+      'ngui-otp-field',
     ],
     requiredFlags: [],
     fixture: `
@@ -737,6 +741,107 @@ export const capabilityProbes: CapabilityProbe[] = [
       );
       check(code.matches(':user-invalid'), 'submitting the form did not mark the empty required input :user-invalid');
       check(!code.matches(':user-valid'), 'the empty required input matched :user-valid after submitting the form');
+    },
+  },
+  {
+    id: 'custom-commands',
+    feature: 'custom invoker commands (--prefixed command events on an input target)',
+    primitives: ['ngui-number-field', 'ngui-password-field'],
+    requiredFlags: [],
+    fixture: `
+      <input type="number" id="probe-command-input" aria-label="Probe command target">
+      <button type="button" id="probe-command-button" commandfor="probe-command-input" command="--step-up">
+        Step up
+      </button>
+      <button type="button" id="probe-command-disabled" commandfor="probe-command-input" command="--step-up" disabled>
+        Disabled step up
+      </button>
+    `,
+    async verify({ container, check }) {
+      const input = query<HTMLInputElement>(container, '#probe-command-input');
+      const button = query<InvokerButton>(container, '#probe-command-button');
+      const disabled = query<InvokerButton>(container, '#probe-command-disabled');
+      check(button.commandForElement === input, 'commandfor does not resolve to the input element');
+      check(button.command === '--step-up', `the button reports command "${button.command}" instead of "--step-up"`);
+      const delivered: CommandEventLike[] = [];
+      input.addEventListener('command', (event) => delivered.push(event as CommandEventLike));
+
+      const activations: Array<[string, () => Promise<void>]> = [
+        ['click', () => userEvent.click(button)],
+        ['Enter', () => userEvent.keyboard('{Enter}')],
+        ['Space', () => userEvent.keyboard(' ')],
+      ];
+      for (const [name, activate] of activations) {
+        delivered.length = 0;
+        button.focus();
+        await activate();
+        check(delivered.length === 1, `${name} dispatched ${delivered.length} command events on the input instead of one`);
+        const [event] = delivered;
+        if (!event) continue;
+        check(event.command === '--step-up', `${name} delivered command "${event.command}" instead of "--step-up"`);
+        check(event.source === button, `${name} delivered a command event whose source is not the invoking button`);
+      }
+
+      delivered.length = 0;
+      // userEvent waits for a disabled button to become enabled, so activate it from script.
+      disabled.click();
+      check(delivered.length === 0, 'a disabled button dispatched a command event');
+    },
+  },
+  {
+    id: 'vertical-range',
+    feature: 'vertical range inputs (writing-mode arrow keys and accessible orientation)',
+    primitives: ['ngui-slider'],
+    requiredFlags: [],
+    fixture: `
+      <input type="range" id="probe-vertical-range" aria-label="Probe vertical range" min="0" max="10" step="1" value="5"
+        style="writing-mode: vertical-lr; direction: rtl">
+    `,
+    async verify({ container, check }) {
+      const range = query<HTMLInputElement>(container, '#probe-vertical-range');
+      const rect = range.getBoundingClientRect();
+      check(rect.height > rect.width, `the range did not lay out vertically (${rect.width}x${rect.height})`);
+      range.focus();
+      await userEvent.keyboard('{ArrowUp}');
+      check(range.value === '6', `ArrowUp moved the value from 5 to ${range.value} instead of 6`);
+      await userEvent.keyboard('{ArrowDown}{ArrowDown}');
+      check(range.value === '4', `two ArrowDown presses left the value at ${range.value} instead of 4`);
+      const node = await getAxNodeByName('Probe vertical range');
+      check(node?.role?.value === 'slider', `the range exposed role "${node?.role?.value}" instead of "slider"`);
+      check(
+        axProperty(node, 'orientation') === 'vertical',
+        `the accessibility tree reports orientation "${String(axProperty(node, 'orientation'))}" instead of "vertical"`,
+      );
+    },
+  },
+  {
+    id: 'input-selectionchange',
+    feature: 'input selectionchange (caret changes are reported on the input)',
+    primitives: ['ngui-otp-field'],
+    requiredFlags: [],
+    fixture: `
+      <input type="text" id="probe-selection-input" aria-label="Probe selection input">
+    `,
+    async verify({ container, check, waitFor }) {
+      const input = query<HTMLInputElement>(container, '#probe-selection-input');
+      let seen: string[] = [];
+      input.addEventListener('selectionchange', () => seen.push(`${input.selectionStart}-${input.selectionEnd}`));
+      const expectSelection = async (action: string, selection: string) => {
+        await waitFor(
+          () => seen.at(-1) === selection,
+          `${action} did not report selection ${selection} through selectionchange on the input`,
+        );
+        seen = [];
+      };
+      input.focus();
+      await userEvent.keyboard('123');
+      await expectSelection('typing', '3-3');
+      await userEvent.keyboard('{ArrowLeft}');
+      await expectSelection('ArrowLeft', '2-2');
+      await userEvent.keyboard('{Shift>}{ArrowLeft}{/Shift}');
+      await expectSelection('Shift+ArrowLeft', '1-2');
+      input.setSelectionRange(0, 0);
+      await expectSelection('setSelectionRange()', '0-0');
     },
   },
 ];
