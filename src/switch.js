@@ -1,4 +1,4 @@
-import { createCheckableInput } from './checkbox.js'
+import { createCheckableInput } from './checkable.js'
 
 /**
  * Autonomous custom element presenting one direct native checkbox input as an
