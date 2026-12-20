@@ -83,6 +83,44 @@ export function observeDirectChildren(host, onChange) {
 }
 
 /**
+ * Calls back after any form owning one of the host's controls resets. The owner
+ * is read when the reset happens, so forms inserted, replaced or associated
+ * later need no rebinding. Call while the host is connected.
+ * @param {Element} host
+ * @param {() => Iterable<HTMLInputElement>} getControls
+ * @param {() => void} onReset Runs once the controls have been reset.
+ * @param {AbortSignal} signal
+ */
+export function observeFormReset(host, getControls, onReset, signal) {
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let timer
+  const run = () => {
+    if (!signal.aborted && host.isConnected) onReset()
+  }
+  signal.addEventListener('abort', () => clearTimeout(timer), { once: true })
+  // A form and its controls share a tree, and capturing on its root also sees
+  // resets whose propagation is stopped at or below the form.
+  host.getRootNode().addEventListener(
+    'reset',
+    (event) => {
+      let owned = false
+      for (const control of getControls()) {
+        if (control.form === event.target) owned = true
+      }
+      if (!owned) return
+      // The reset event fires before the form resets its controls. A
+      // programmatic reset() finishes before the microtask, while a native
+      // reset button can run microtasks before the controls are reset, so
+      // also run in a later task.
+      queueMicrotask(run)
+      clearTimeout(timer)
+      timer = setTimeout(run, 0)
+    },
+    { capture: true, signal }
+  )
+}
+
+/**
  * Sets an attribute only when its current string value differs.
  * @param {Element} element
  * @param {string} name

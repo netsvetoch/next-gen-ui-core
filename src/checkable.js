@@ -1,6 +1,7 @@
 import {
   createAttributeTracker,
   createLifecycleController,
+  observeFormReset,
   syncCustomState,
   toggleAttributeIfChanged,
 } from './lifecycle.js'
@@ -26,8 +27,6 @@ export function createCheckableInput(
   let input = null
   /** @type {HTMLInputElement | null} */
   let boundInput = null
-  /** @type {HTMLFormElement | null} */
-  let boundForm = null
 
   /** @returns {HTMLInputElement | null} */
   function findInput() {
@@ -78,10 +77,9 @@ export function createCheckableInput(
 
   /**
    * @param {HTMLInputElement} boundInputElement
-   * @param {HTMLFormElement | null} boundFormElement
    * @param {AbortSignal} signal
    */
-  function bind(boundInputElement, boundFormElement, signal) {
+  function bind(boundInputElement, signal) {
     /** @type {ReturnType<typeof setTimeout> | undefined} */
     let clickTimer
     signal.addEventListener(
@@ -136,42 +134,6 @@ export function createCheckableInput(
       },
       { capture: true, signal }
     )
-
-    if (boundFormElement) {
-      const syncAfterReset = () => {
-        if (
-          !host.isConnected ||
-          input !== boundInputElement ||
-          boundForm !== boundFormElement ||
-          !ownsInput(boundInputElement)
-        ) {
-          return
-        }
-        sync()
-      }
-      /** @type {ReturnType<typeof setTimeout> | undefined} */
-      let resetTimer
-      signal.addEventListener(
-        'abort',
-        () => {
-          clearTimeout(resetTimer)
-        },
-        { once: true }
-      )
-      boundFormElement.addEventListener(
-        'reset',
-        () => {
-          // The reset event fires before the form resets its controls. A
-          // programmatic reset() finishes before the microtask, while a native
-          // reset button can run microtasks before the controls are reset, so
-          // also resync in a later task.
-          queueMicrotask(syncAfterReset)
-          clearTimeout(resetTimer)
-          resetTimer = setTimeout(syncAfterReset, 0)
-        },
-        { signal }
-      )
-    }
   }
 
   function replayProperties() {
@@ -191,9 +153,9 @@ export function createCheckableInput(
     if (input) attributes.release(input)
     input = null
     boundInput = null
-    boundForm = null
 
-    lifecycle.connect()
+    const connectionSignal = lifecycle.connect()
+    observeFormReset(host, () => (input ? [input] : []), sync, connectionSignal)
     const observer = new MutationObserver((records) => {
       if (records.some((record) => record.type === 'childList')) observeChildren()
       reconcile()
@@ -203,7 +165,7 @@ export function createCheckableInput(
       observer.observe(host, { childList: true })
       for (const child of host.children) {
         if (child instanceof HTMLInputElement) {
-          observer.observe(child, { attributeFilter: ['type', 'form'] })
+          observer.observe(child, { attributeFilter: ['type'] })
         }
       }
     }
@@ -218,26 +180,23 @@ export function createCheckableInput(
     if (input) attributes.release(input)
     input = null
     boundInput = null
-    boundForm = null
     syncCustomState(internals, 'checked', false)
     syncCustomState(internals, 'indeterminate', false)
   }
 
   function reconcile() {
     const nextInput = findInput()
-    const nextForm = nextInput?.form ?? null
 
     if (nextInput !== input) {
       if (input) attributes.release(input)
       input = nextInput
     }
 
-    if (nextInput !== boundInput || nextForm !== boundForm) {
+    if (nextInput !== boundInput) {
       const signal = lifecycle.rebind()
       boundInput = nextInput
-      boundForm = nextForm
       if (nextInput && signal) {
-        bind(nextInput, nextForm, signal)
+        bind(nextInput, signal)
       }
     }
 

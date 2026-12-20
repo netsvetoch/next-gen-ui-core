@@ -2,6 +2,7 @@ import {
   createAttributeTracker,
   createLifecycleController,
   normalizeGroupValue,
+  observeFormReset,
   syncCustomState,
   toggleAttributeIfChanged,
 } from './lifecycle.js'
@@ -14,7 +15,6 @@ const OBSERVED_SUBTREE_ATTRIBUTE_FILTER = [
   'readonly',
   'type',
   'name',
-  'form',
 ]
 
 /**
@@ -61,9 +61,6 @@ export class NguiCheckboxGroupElement extends HTMLElement {
 
   /** @type {Set<HTMLInputElement>} */
   #managedInputs = new Set()
-
-  /** @type {HTMLFormElement | null} */
-  #boundForm = null
 
   #connected = false
 
@@ -141,8 +138,14 @@ export class NguiCheckboxGroupElement extends HTMLElement {
         this.#attributes.release(input)
       }
       this.#managedInputs.clear()
-      this.#boundForm = null
     })
+
+    observeFormReset(
+      this,
+      () => this.#findEntries().inputs,
+      () => this.#reconcile(),
+      signal
+    )
 
     this.#reconcile()
 
@@ -292,50 +295,10 @@ export class NguiCheckboxGroupElement extends HTMLElement {
     }
   }
 
-  /**
-   * Binds reset handling to the form owning the group's first input, which
-   * includes inputs associated through the `form` attribute.
-   * @param {HTMLFormElement | null} form
-   */
-  #syncFormBinding(form) {
-    if (form === this.#boundForm) return
-    const signal = this.#lifecycle.rebind()
-    this.#boundForm = form
-    if (!form || !signal) return
-
-    const reconcileAfterReset = () => {
-      if (!this.#connected || !this.isConnected) return
-      this.#reconcile()
-    }
-    /** @type {ReturnType<typeof setTimeout> | undefined} */
-    let resetTimer
-    signal.addEventListener(
-      'abort',
-      () => {
-        clearTimeout(resetTimer)
-      },
-      { once: true }
-    )
-    form.addEventListener(
-      'reset',
-      () => {
-        // The reset event fires before the form resets its controls. A
-        // programmatic reset() finishes before the microtask, while a native
-        // reset button can run microtasks before the controls are reset, so
-        // also reconcile in a later task.
-        queueMicrotask(reconcileAfterReset)
-        clearTimeout(resetTimer)
-        resetTimer = setTimeout(reconcileAfterReset, 0)
-      },
-      { signal }
-    )
-  }
-
   #reconcile() {
     const entries = this.#findEntries()
     this.#syncDisabled(entries.inputs)
     syncCustomState(this.#internals, 'disabled', this.disabled)
-    this.#syncFormBinding(entries.inputs[0]?.form ?? null)
     this.#syncParents(entries.members, entries.parents)
   }
 

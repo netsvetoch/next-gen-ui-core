@@ -513,6 +513,92 @@ test('resyncs the parent after a form reset when member inputs are linked throug
   expect(parentHost.matches(':state(indeterminate)')).toBe(true);
 });
 
+test('resyncs the parent after resetting any of the forms that own a member', async () => {
+  const container = mount<HTMLDivElement>(`
+    <div>
+      <form id="first-owner-form"></form>
+      <form id="second-owner-form"></form>
+      <ngui-checkbox-group>
+        <ngui-checkbox parent><input type="checkbox" aria-label="Multi-owner parent"></ngui-checkbox>
+        <ngui-checkbox><input type="checkbox" value="a" aria-label="First owner" form="first-owner-form"></ngui-checkbox>
+        <ngui-checkbox><input type="checkbox" value="b" aria-label="Second owner" form="second-owner-form"></ngui-checkbox>
+      </ngui-checkbox-group>
+    </div>
+  `);
+  const [first, second] = Array.from(container.querySelectorAll('form'));
+  const group = getGroup(container);
+  const parent = getCheckbox(group, '[parent]');
+  const parentState = () => [parent.checked, parent.indeterminate];
+
+  for (const form of [second!, first!]) {
+    group.value = ['a', 'b'];
+    expect(parentState()).toEqual([true, false]);
+
+    form.reset();
+    await nextMicrotask();
+
+    expect(group.value).toEqual([form === first ? 'b' : 'a']);
+    expect(parentState()).toEqual([false, true]);
+  }
+});
+
+test('resyncs after resetting a form that is inserted or replaced after connection', async () => {
+  const container = mount<HTMLDivElement>(`
+    <div>
+      <ngui-checkbox-group>
+        <ngui-checkbox parent><input type="checkbox" aria-label="Late parent"></ngui-checkbox>
+        <ngui-checkbox><input type="checkbox" value="a" aria-label="Late A" form="late-owner-form"></ngui-checkbox>
+        <ngui-checkbox><input type="checkbox" value="b" aria-label="Late B" form="late-owner-form"></ngui-checkbox>
+      </ngui-checkbox-group>
+    </div>
+  `);
+  const group = getGroup(container);
+  const parent = getCheckbox(group, '[parent]');
+  const members = Array.from(
+    group.querySelectorAll<NguiCheckboxElement>('ngui-checkbox:not([parent])'),
+  );
+
+  for (const attempt of ['inserted', 'replaced']) {
+    container.querySelector('form')?.remove();
+    const form = document.createElement('form');
+    form.id = 'late-owner-form';
+    container.prepend(form);
+    group.value = ['a', 'b'];
+    expect(parent.checked, attempt).toBe(true);
+
+    form.reset();
+    await nextMicrotask();
+
+    expect(group.value, attempt).toEqual([]);
+    expect([parent.checked, parent.indeterminate], attempt).toEqual([false, false]);
+    for (const host of [parent, ...members]) {
+      expect(host.matches(':state(checked)'), attempt).toBe(false);
+    }
+  }
+});
+
+test('resyncs after a reset inside a shadow root', async () => {
+  const container = mount<HTMLDivElement>('<div></div>');
+  const root = container.attachShadow({ mode: 'open' });
+  root.innerHTML = `
+    <ngui-checkbox-group>
+      <ngui-checkbox parent><input type="checkbox" aria-label="Shadow parent" form="shadow-owner-form"></ngui-checkbox>
+      <ngui-checkbox><input type="checkbox" value="a" aria-label="Shadow A" form="shadow-owner-form"></ngui-checkbox>
+    </ngui-checkbox-group>
+    <form id="shadow-owner-form"></form>
+  `;
+  const group = getGroup(root);
+  const parent = getCheckbox(group, '[parent]');
+  group.value = ['a'];
+  expect(parent.checked).toBe(true);
+
+  root.querySelector('form')!.reset();
+  await nextMicrotask();
+
+  expect(parent.checked).toBe(false);
+  expect(parent.matches(':state(checked)')).toBe(false);
+});
+
 test('keeps the parent in step with member host checked writes, without events', async () => {
   const group = mount<NguiCheckboxGroupElement>(`
     <ngui-checkbox-group>
