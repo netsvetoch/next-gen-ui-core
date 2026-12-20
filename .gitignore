@@ -11,4 +11,5 @@ dist
 .github/skills
 
 *storybook.log
+.vitest/
 storybook-static
