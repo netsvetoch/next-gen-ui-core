@@ -27,7 +27,7 @@
 
 ## 6. Slider
 
-- [ ] 6.1 Implement thumbs and values in `src/slider.js`: direct range thumbs, host `min`/`max`/`step` defaults, the `value` getter and silent clamping and sorting setter, capture-phase ordering with `min-steps-between`, swallowed no-op events, `large-step` keys, `disabled` propagation and form-reset resync. Add `tests/browser/slider.test.ts` for the thumb, ordering and large-step scenarios, including keyboard and real pointer drags. Verify that they pass.
+- [x] 6.1 Implement thumbs and values in `src/slider.js`: direct range thumbs, host `min`/`max`/`step` defaults, the `value` getter and silent clamping and sorting setter, capture-phase ordering with `min-steps-between`, swallowed no-op events, `large-step` keys, `disabled` propagation and form-reset resync. Add `tests/browser/slider.test.ts` for the thumb, ordering and large-step scenarios, including keyboard and real pointer drags. Verify that they pass.
 - [ ] 6.2 Add `output` writing with `Intl.NumberFormat` and `formatOptions`, tracked `aria-valuetext`, the `--ngui-slider-start` and `--ngui-slider-end` properties, `:state(dragging)`, and vertical behavior. Test the value-text, position, dragging and vertical scenarios plus the lifecycle cases. Verify that the file passes.
 - [ ] 6.3 Add single, range (with the overlaid-thumb pointer CSS), vertical and price-formatted Storybook stories, with fills drawn from the custom properties. Verify that `pnpm build-storybook` succeeds and that both thumbs of the range story are draggable and keyboard operable.
 
