@@ -34,7 +34,7 @@
 ## 7. OTP field
 
 - [x] 7.1 Implement `ngui-otp-field` in `src/otp-field.js`: `length`-driven constraint attributes, `validation` defaults with author hints kept, `beforeinput` filtering with the `input` fallback, caret placement, `:state(complete)`, the `complete` event and `auto-submit` through `requestSubmit()`. Add `tests/browser/otp-field.test.ts` for the length, filtering and completion scenarios, plus drop, IME composition and an autofill-style value write. Verify that they pass.
-- [ ] 7.2 Add slot mirroring: the `[data-otp-slots][aria-hidden="true"]` container, the "•" mask for `type="password"`, `data-filled` and `data-active` from `selectionchange`, and release of written text and attributes. Test the mirroring scenarios and lifecycle cases. Verify that the file passes.
+- [x] 7.2 Add slot mirroring: the `[data-otp-slots][aria-hidden="true"]` container, the "•" mask for `type="password"`, `data-filled` and `data-active` from `selectionchange`, and release of written text and attributes. Test the mirroring scenarios and lifecycle cases. Verify that the file passes.
 - [ ] 7.3 Add Storybook stories for a numeric six-digit code with slots, an alphanumeric code with a visual separator, a masked code and `auto-submit`. Verify that `pnpm build-storybook` succeeds and that the a11y addon shows only the input as exposed.
 
 ## 8. Integration and release checks

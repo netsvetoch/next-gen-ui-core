@@ -35,6 +35,11 @@ const SEPARATORS = /[\s\p{Pd}]/u
  * host dispatches `complete` and, with `auto-submit`, requests submission of
  * the owning form. Script writes of the value are not filtered or announced,
  * and are picked up at the next focus, input or reset.
+ *
+ * The element children of a direct `[data-otp-slots][aria-hidden="true"]`
+ * child mirror the value: each gets its character ("•" for a password input),
+ * `data-filled`, and `data-active` when it is at the caret of the focused
+ * input.
  */
 export class NguiOtpFieldElement extends HTMLElement {
   static observedAttributes = ['length', 'validation']
@@ -45,6 +50,12 @@ export class NguiOtpFieldElement extends HTMLElement {
 
   /** @type {HTMLInputElement | null} */
   #input = null
+
+  /**
+   * The text written into each mirrored slot.
+   * @type {Map<Element, string>}
+   */
+  #slots = new Map()
 
   /** The value before the current edit. */
   #last = ''
@@ -77,6 +88,16 @@ export class NguiOtpFieldElement extends HTMLElement {
       )
     }
     this.addEventListener('compositionend', (event) => this.#onCompositionEnd(event), { signal })
+    // Caret and focus moves; the other events cover a missed `selectionchange`.
+    for (const type of ['selectionchange', 'keyup', 'pointerup', 'focus', 'blur']) {
+      this.addEventListener(
+        type,
+        (event) => {
+          if (event.target === this.#ownedInput()) this.#mirror()
+        },
+        { capture: true, signal }
+      )
+    }
 
     const observer = new MutationObserver((records) => {
       if (records.some((record) => record.type === 'childList')) observeChildren()
@@ -98,6 +119,12 @@ export class NguiOtpFieldElement extends HTMLElement {
               'autocomplete',
             ],
           })
+        } else {
+          // A slot container, or a child about to become one.
+          observer.observe(child, {
+            childList: true,
+            attributeFilter: ['data-otp-slots', 'aria-hidden'],
+          })
         }
       }
     }
@@ -111,6 +138,7 @@ export class NguiOtpFieldElement extends HTMLElement {
     clearTimeout(this.#announcement)
     if (this.#input) this.#attributes.release(this.#input)
     this.#input = null
+    this.#mirror()
     syncCustomState(this.#internals, 'complete', false)
   }
 
@@ -164,6 +192,7 @@ export class NguiOtpFieldElement extends HTMLElement {
     const input = this.#ownedInput()
     const length = this.#length
     syncCustomState(this.#internals, 'complete', input !== null && input.value.length === length)
+    this.#mirror()
     if (!input) return
 
     const { characters, inputMode } = this.#validation
@@ -182,6 +211,37 @@ export class NguiOtpFieldElement extends HTMLElement {
     for (const [name, value] of Object.entries(defaults)) {
       this.#attributes.set(input, name, value, { defaultOnly: true })
     }
+  }
+
+  /**
+   * Writes the value into the slots, and releases slots that no longer mirror
+   * it because they, their container or the input are gone.
+   */
+  #mirror() {
+    const input = this.#ownedInput()
+    const container =
+      input && this.querySelector(':scope > [data-otp-slots][aria-hidden="true"]')
+    const slots = Array.from(container?.children ?? [])
+
+    for (const [slot, text] of this.#slots) {
+      if (slots.includes(slot)) continue
+      // Text written by someone else since is not ours to clear.
+      if (text && slot.textContent === text) slot.textContent = ''
+      this.#attributes.release(slot)
+      this.#slots.delete(slot)
+    }
+    if (!input) return
+
+    const characters = Array.from(input.value)
+    const caret = input.matches(':focus') ? input.selectionStart : null
+    slots.forEach((slot, index) => {
+      const character = characters[index] ?? ''
+      const text = character && input.type === 'password' ? '•' : character
+      if (slot.textContent !== text) slot.textContent = text
+      this.#slots.set(slot, text)
+      this.#attributes.set(slot, 'data-filled', character ? '' : null)
+      this.#attributes.set(slot, 'data-active', index === caret ? '' : null)
+    })
   }
 
   /**

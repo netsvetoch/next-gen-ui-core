@@ -9,7 +9,7 @@ type CDPSessionLike = {
 
 const mounted: Element[] = [];
 
-function mount(attributes = 'length="6"', input = ''): {
+function mount(attributes = 'length="6"', input = '', after = ''): {
   form: HTMLFormElement;
   host: NguiOtpFieldElement;
   input: HTMLInputElement;
@@ -17,7 +17,7 @@ function mount(attributes = 'length="6"', input = ''): {
   const form = document.createElement('form');
   form.innerHTML = `
     <ngui-otp-field ${attributes}>
-      <input name="code" aria-label="Code" ${input}>
+      <input name="code" aria-label="Code" ${input}>${after}
     </ngui-otp-field>
     <button type="button">Next</button>
   `;
@@ -303,4 +303,149 @@ test('releases a replaced input and enhances the replacement', async () => {
 
   host.remove();
   expect(replacement.hasAttribute('maxlength')).toBe(false);
+});
+
+const SLOTS = `<div data-otp-slots aria-hidden="true">${'<span></span>'.repeat(6)}</div>`;
+
+function mountSlots(input = '') {
+  const mounted = mount('length="6"', input, SLOTS);
+  const container = mounted.host.querySelector('[data-otp-slots]') as HTMLElement;
+  return { ...mounted, container, slots: Array.from(container.children) };
+}
+
+/** Each slot's text, followed by `f` when filled and `a` when active. */
+function mirrored(slots: Element[]): string[] {
+  return slots.map(
+    (slot) =>
+      slot.textContent +
+      (slot.hasAttribute('data-filled') ? 'f' : '') +
+      (slot.hasAttribute('data-active') ? 'a' : ''),
+  );
+}
+
+test('mirrors typing into slots and exposes only the input', async () => {
+  const { input, slots } = mountSlots();
+  await userEvent.type(input, '12');
+  expect(mirrored(slots)).toEqual(['1f', '2f', 'a', '', '', '']);
+
+  const session = cdp() as unknown as CDPSessionLike;
+  await session.send('Accessibility.enable');
+  const { frameTree } = (await session.send('Page.getFrameTree')) as {
+    frameTree: { childFrames: Array<{ frame: { id: string; name?: string } }> };
+  };
+  const { frame } =
+    frameTree.childFrames.find((child) => child.frame.name === 'vitest-iframe') ??
+    frameTree.childFrames[0];
+  const { nodes } = (await session.send('Accessibility.getFullAXTree', { frameId: frame.id })) as {
+    nodes: Array<{
+      ignored?: boolean;
+      role?: { value?: string };
+      name?: { value?: string };
+      value?: { value?: unknown };
+    }>;
+  };
+  const exposed = nodes.filter((node) => !node.ignored);
+  const textbox = exposed.find((node) => node.role?.value === 'textbox');
+  expect([textbox?.name?.value, textbox?.value?.value]).toEqual(['Code', '12']);
+  // A slot would show up as a text node of its own, outside the input's "12".
+  expect(exposed.filter((node) => ['1', '2'].includes(node.name?.value ?? ''))).toEqual([]);
+});
+
+test('follows the caret while the input is focused', async () => {
+  const { input, slots } = mountSlots('value="123"');
+  expect(mirrored(slots)).toEqual(['1f', '2f', '3f', '', '', '']);
+
+  input.focus();
+  input.setSelectionRange(3, 3);
+  await expect.poll(() => mirrored(slots)[3]).toBe('a');
+  await userEvent.keyboard('{ArrowLeft}');
+  await expect.poll(() => mirrored(slots)).toEqual(['1f', '2f', '3fa', '', '', '']);
+  input.setSelectionRange(0, 2);
+  await expect.poll(() => mirrored(slots)).toEqual(['1fa', '2f', '3f', '', '', '']);
+
+  input.blur();
+  expect(mirrored(slots)).toEqual(['1f', '2f', '3f', '', '', '']);
+});
+
+test('has no active slot with the caret past a complete code', async () => {
+  const { input, slots } = mountSlots();
+  await userEvent.type(input, '123456');
+  expect(mirrored(slots)).toEqual(['1f', '2f', '3f', '4f', '5f', '6f']);
+});
+
+test('masks a password input and follows its type', async () => {
+  const { input, slots } = mountSlots('type="password" value="12"');
+  expect(mirrored(slots)).toEqual(['•f', '•f', '', '', '', '']);
+  input.type = 'text';
+  await nextTask();
+  expect(mirrored(slots)).toEqual(['1f', '2f', '', '', '', '']);
+});
+
+test('mirrors pastes, autofill, script writes at focus and form reset', async () => {
+  const { form, input, slots } = mountSlots('value="9"');
+  input.focus();
+  input.setSelectionRange(1, 1);
+  await paste('12-3', input);
+  expect(slots.map((slot) => slot.textContent).join('')).toBe('9123');
+  autofill(input, '456');
+  expect(slots.map((slot) => slot.textContent).join('')).toBe('456');
+
+  input.blur();
+  input.value = '78';
+  input.focus();
+  expect(slots.map((slot) => slot.textContent).join('')).toBe('78');
+
+  input.blur();
+  form.reset();
+  await nextTask();
+  expect(mirrored(slots)).toEqual(['9f', '', '', '', '', '']);
+});
+
+test('releases a removed slot container and keeps the input working', async () => {
+  const { input, container, slots } = mountSlots();
+  await userEvent.type(input, '12');
+  container.remove();
+  await nextTask();
+  expect(mirrored(slots)).toEqual(['', '', '', '', '', '']);
+  await userEvent.type(input, '3');
+  expect(input.value).toBe('123');
+  expect(mirrored(slots)).toEqual(['', '', '', '', '', '']);
+});
+
+test('releases removed slots, a hidden container and a replaced input', async () => {
+  const { host, input, container, slots } = mountSlots('value="12"');
+
+  slots[0].remove();
+  await nextTask();
+  expect(mirrored([slots[0]])).toEqual(['']);
+  expect(mirrored(slots.slice(1, 3))).toEqual(['1f', '2f']);
+
+  container.removeAttribute('aria-hidden');
+  await nextTask();
+  expect(mirrored(slots)).toEqual(['', '', '', '', '', '']);
+  container.setAttribute('aria-hidden', 'true');
+  await nextTask();
+  expect(mirrored(slots.slice(1, 3))).toEqual(['1f', '2f']);
+
+  input.remove();
+  await nextTask();
+  expect(mirrored(slots)).toEqual(['', '', '', '', '', '']);
+  host.prepend(input);
+  await nextTask();
+  expect(mirrored(slots.slice(1, 3))).toEqual(['1f', '2f']);
+});
+
+test('releases only its own text on disconnect and resumes on reconnect', async () => {
+  const { form, host, slots } = mountSlots('value="12"');
+  slots[1].textContent = 'author';
+  slots[2].setAttribute('data-filled', 'author');
+
+  host.remove();
+  expect(slots.map((slot) => slot.textContent)).toEqual(['', 'author', '', '', '', '']);
+  expect(slots.map((slot) => slot.getAttribute('data-filled'))).toEqual([
+    null, null, 'author', null, null, null,
+  ]);
+
+  form.append(host);
+  expect(mirrored(slots.slice(0, 2))).toEqual(['1f', '2f']);
 });
