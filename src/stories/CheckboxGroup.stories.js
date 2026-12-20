@@ -256,6 +256,8 @@ export default {
           '- Add the boolean `parent` attribute to one `<ngui-checkbox>` in the group to make it a parent checkbox. It is checked when all enabled, non-read-only members are checked, unchecked when none are, and mixed otherwise; activating it toggles every such member and leaves disabled and read-only members unchanged.',
           '- Nest another `<ngui-checkbox-group>` for a separate value and parent checkbox. Each group ignores checkboxes that belong to a nested group.',
           '- Set `value` from script to an array of member input values to check exactly those members without dispatching events. Read `value` to get the checked member values in document order.',
+          '- A member input without a `value` attribute reports the native default `on`. Values are not deduplicated, and setting `value` checks every member that shares a listed value, so give members distinct `value` attributes when individual selection matters.',
+          '- The group settles its parent and members in a capture-phase `change` listener, so `change` listeners on the group or a member checkbox read the updated state. Capture-phase `change` listeners on ancestors outside the group run first and can read the state before the group updates it.',
           '- Add the boolean `disabled` attribute to the group to disable its parent and members while restoring each input’s authored disabled state when removed.',
           '- Style the parent’s mixed state through `ngui-checkbox:state(indeterminate)` and draw the indicator in author CSS (shown in this story).',
         ].join('\n'),
