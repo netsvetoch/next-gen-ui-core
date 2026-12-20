@@ -324,6 +324,36 @@ test('only enhances the first direct button[type="button"]', () => {
   expect(changeCount).toBe(1);
 });
 
+test('rebinds to the first eligible direct button when its type changes', async () => {
+  const host = mount<NguiToggleElement>(
+    '<ngui-toggle><button type="button">Fallback</button></ngui-toggle>',
+  );
+  const fallback = getButton(host);
+  const button = document.createElement('button');
+  button.setAttribute('aria-pressed', 'mixed');
+  host.prepend(button);
+  await nextMicrotask();
+  expect(fallback.getAttribute('aria-pressed')).toBe('false');
+
+  button.setAttribute('type', 'button');
+  await nextMicrotask();
+  expect(button.getAttribute('aria-pressed')).toBe('false');
+  expect(fallback.hasAttribute('aria-pressed')).toBe(false);
+  fallback.click();
+  expect(host.pressed).toBe(false);
+  button.click();
+  expect(host.pressed).toBe(true);
+
+  button.removeAttribute('type');
+  await nextMicrotask();
+  expect(button.getAttribute('aria-pressed')).toBe('mixed');
+  expect(fallback.getAttribute('aria-pressed')).toBe('true');
+  button.click();
+  expect(host.pressed).toBe(true);
+  fallback.click();
+  expect(host.pressed).toBe(false);
+});
+
 test('cleans up listeners on disconnect and ignores synchronously removed buttons', async () => {
   const host = mount<NguiToggleElement>(
     '<ngui-toggle><button type="button">Mute</button></ngui-toggle>',

@@ -1,7 +1,6 @@
 import {
   createAttributeTracker,
   createLifecycleController,
-  observeDirectChildren,
   syncCustomState,
   toggleAttributeIfChanged,
 } from './lifecycle.js'
@@ -49,11 +48,21 @@ export class NguiToggleElement extends HTMLElement {
 
   connectedCallback() {
     this.#lifecycle.connect()
-    this.#lifecycle.onDisconnect(
-      observeDirectChildren(this, () => {
-        this.#reconcile()
-      })
-    )
+    const observer = new MutationObserver((records) => {
+      if (records.some((record) => record.type === 'childList')) observeChildren()
+      this.#reconcile()
+    })
+    const observeChildren = () => {
+      observer.disconnect()
+      observer.observe(this, { childList: true })
+      for (const child of this.children) {
+        if (child instanceof HTMLButtonElement) {
+          observer.observe(child, { attributeFilter: ['type'] })
+        }
+      }
+    }
+    observeChildren()
+    this.#lifecycle.onDisconnect(() => observer.disconnect())
     this.#reconcile(true)
   }
 
