@@ -343,16 +343,19 @@ test('read-only blocks pointer, Space, and label activation while staying focusa
 
   await userEvent.click(input);
   expect(input.checked).toBe(true);
+  expect(host.matches(':state(checked)')).toBe(true);
   expect(document.activeElement).toBe(input);
   expect(changeCount).toBe(0);
 
   await userEvent.keyboard(' ');
   expect(input.checked).toBe(true);
+  expect(host.matches(':state(checked)')).toBe(true);
   expect(document.activeElement).toBe(input);
   expect(changeCount).toBe(0);
 
   await userEvent.click(label);
   expect(input.checked).toBe(true);
+  expect(host.matches(':state(checked)')).toBe(true);
   expect(changeCount).toBe(0);
 
   const node = await waitForAxNode(

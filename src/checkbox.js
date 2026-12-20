@@ -111,6 +111,7 @@ export function createCheckableInput(
         if (!ownsInput(boundInputElement)) return
         if (host.hasAttribute('readonly')) {
           event.preventDefault()
+          return
         }
         sync()
       },
