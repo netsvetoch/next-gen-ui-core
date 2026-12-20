@@ -3,8 +3,10 @@ import { cdp, page, userEvent } from 'vitest/browser';
 
 import {
   defineAll,
+  NguiAutocompleteElement,
   NguiCheckboxElement,
   NguiCheckboxGroupElement,
+  NguiComboboxElement,
   NguiRadioGroupElement,
   NguiSwitchElement,
 } from '../../src/index.js';
@@ -494,6 +496,32 @@ function mountNativeFormControlsRecipe() {
             <label for="native-form-pro">Pro plan</label>
           </div>
         </ngui-radio-group>
+
+        <div class="recipe-fieldset-choice">
+          <label for="native-form-country">Country</label>
+          <ngui-combobox name="country">
+            <input id="native-form-country" type="text" />
+            <div id="native-form-country-popup" popover="manual">
+              <div role="listbox" aria-label="Countries">
+                <div role="option" data-value="ca" aria-selected="true">Canada</div>
+                <div role="option" data-value="mx">Mexico</div>
+              </div>
+            </div>
+          </ngui-combobox>
+        </div>
+
+        <div class="recipe-fieldset-choice">
+          <label for="native-form-query">Search seas</label>
+          <ngui-autocomplete>
+            <input id="native-form-query" name="query" type="text" value="red" />
+            <div id="native-form-query-popup" popover="manual">
+              <div role="listbox" aria-label="Seas">
+                <div role="option" data-value="Red Sea">Red Sea</div>
+                <div role="option" data-value="Black Sea">Black Sea</div>
+              </div>
+            </div>
+          </ngui-autocomplete>
+        </div>
       </fieldset>
 
       <button type="submit">Save preferences</button>
@@ -539,6 +567,13 @@ function mountNativeFormControlsRecipe() {
   const freeLabel = query<HTMLLabelElement>(wrapper, 'label[for="native-form-free"]');
   const proLabel = query<HTMLLabelElement>(wrapper, 'label[for="native-form-pro"]');
 
+  const countryInput = query<HTMLInputElement>(wrapper, '#native-form-country');
+  const queryInput = query<HTMLInputElement>(wrapper, '#native-form-query');
+  const comboboxHost = query<NguiComboboxElement>(wrapper, 'ngui-combobox');
+  const autocompleteHost = query<NguiAutocompleteElement>(wrapper, 'ngui-autocomplete');
+  const countryLabel = query<HTMLLabelElement>(wrapper, 'label[for="native-form-country"]');
+  const queryLabel = query<HTMLLabelElement>(wrapper, 'label[for="native-form-query"]');
+
   const submissions: Array<Array<[string, FormDataEntryValue]>> = [];
   form.addEventListener('submit', (event) => {
     event.preventDefault();
@@ -569,6 +604,12 @@ function mountNativeFormControlsRecipe() {
     smsLabel,
     freeLabel,
     proLabel,
+    countryInput,
+    queryInput,
+    comboboxHost,
+    autocompleteHost,
+    countryLabel,
+    queryLabel,
     submissionCount: () => submissions.length,
     lastSubmission: () => submissions.at(-1),
   };
@@ -1148,8 +1189,24 @@ test('Library form controls submit, reset, follow labels and fieldset[disabled] 
     smsLabel,
     freeLabel,
     proLabel,
+    countryInput,
+    queryInput,
+    comboboxHost,
+    countryLabel,
+    queryLabel,
   } = recipe;
-  const inputs = [newsletterInput, updatesInput, emailInput, smsInput, freeInput, proInput];
+  const inputs = [
+    newsletterInput,
+    updatesInput,
+    emailInput,
+    smsInput,
+    freeInput,
+    proInput,
+    countryInput,
+    queryInput,
+  ];
+  const surfaces = () =>
+    Array.from(form.querySelectorAll('[popover]'), (surface) => surface.matches(':popover-open'));
 
   expect(checkboxHost.matches(':state(checked)')).toBe(true);
   expect(switchHost.checked).toBe(false);
@@ -1161,6 +1218,8 @@ test('Library form controls submit, reset, follow labels and fieldset[disabled] 
     ['newsletter', 'yes'],
     ['channels', 'email'],
     ['plan', 'free'],
+    ['country', 'ca'],
+    ['query', 'red'],
   ]);
 
   // Every author label toggles or selects its native control and host state follows.
@@ -1194,6 +1253,17 @@ test('Library form controls submit, reset, follow labels and fieldset[disabled] 
   expect(proInput.checked).toBe(false);
   expect(radioGroup.value).toBe('free');
 
+  // A label focuses the text input inside its host, and the host follows what is picked there.
+  await userEvent.click(countryLabel);
+  expect(document.activeElement).toBe(countryInput);
+  await userEvent.click(query(comboboxHost, '[data-value="mx"]'));
+  expect(new FormData(form).get('country')).toBe('mx');
+
+  await userEvent.click(queryLabel);
+  expect(document.activeElement).toBe(queryInput);
+  await userEvent.fill(queryInput, 'black');
+  expect(new FormData(form).get('query')).toBe('black');
+
   // Submission contains exactly the checked native inputs, with no host duplicates.
   await userEvent.click(submitButton);
   expect(recipe.submissionCount()).toBe(1);
@@ -1201,6 +1271,8 @@ test('Library form controls submit, reset, follow labels and fieldset[disabled] 
     ['updates', 'on'],
     ['channels', 'sms'],
     ['plan', 'free'],
+    ['country', 'mx'],
+    ['query', 'black'],
   ]);
 
   // Reset restores native defaults and every host state follows.
@@ -1220,10 +1292,14 @@ test('Library form controls submit, reset, follow labels and fieldset[disabled] 
   expect(freeInput.checked).toBe(true);
   expect(proInput.checked).toBe(false);
   expect(radioGroup.value).toBe('free');
+  expect(queryInput.value).toBe('red');
+  expect(surfaces()).toEqual([false, false]);
   expect(Array.from(new FormData(form).entries())).toEqual([
     ['newsletter', 'yes'],
     ['channels', 'email'],
     ['plan', 'free'],
+    ['country', 'ca'],
+    ['query', 'red'],
   ]);
 
   // A disabled fieldset disables every native input and makes labels inert.
@@ -1239,6 +1315,13 @@ test('Library form controls submit, reset, follow labels and fieldset[disabled] 
   await userEvent.click(smsLabel, { force: true });
   await userEvent.click(freeLabel, { force: true });
   await userEvent.click(proLabel, { force: true });
+  await userEvent.click(countryLabel, { force: true });
+  await userEvent.click(queryLabel, { force: true });
+  expect(comboboxHost.matches(':disabled')).toBe(true);
+  expect(document.activeElement).not.toBe(countryInput);
+  expect(document.activeElement).not.toBe(queryInput);
+  expect(surfaces()).toEqual([false, false]);
+  expect(queryInput.value).toBe('red');
   expect(newsletterInput.checked).toBe(true);
   expect(checkboxHost.checked).toBe(true);
   expect(updatesInput.checked).toBe(false);
@@ -1272,6 +1355,10 @@ test('Library form controls submit, reset, follow labels and fieldset[disabled] 
   expect(proInput.checked).toBe(true);
   expect(freeInput.checked).toBe(false);
   expect(radioGroup.value).toBe('pro');
+  await userEvent.click(countryLabel);
+  expect(document.activeElement).toBe(countryInput);
+  await userEvent.click(queryLabel);
+  expect(document.activeElement).toBe(queryInput);
 });
 
 test('Form recipe round-trips a server error through setCustomValidity() and reportValidity()', async () => {
