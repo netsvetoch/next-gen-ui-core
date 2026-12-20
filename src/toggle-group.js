@@ -33,9 +33,6 @@ export class NguiToggleGroupElement extends HTMLElement {
   /** @type {MutationObserver | null} */
   #observer = null
 
-  /** @type {() => void} */
-  #observeChildren = () => {}
-
   constructor() {
     super()
     this.#internals = /** @type {InternalsWithRole} */ (this.attachInternals())
@@ -141,26 +138,26 @@ export class NguiToggleGroupElement extends HTMLElement {
     )
 
     const observer = new MutationObserver((records) => {
-      const latestPressed = this.#latestPressedFrom(records)
-      if (records.some((record) => record.type === 'childList')) this.#observeChildren()
-      if (this.#connected) this.#reconcile(latestPressed)
+      // The subtree also reports changes inside items, which the group ignores.
+      const affectsItems = records.some((record) =>
+        record.type === 'childList'
+          ? record.target === this
+          : record.target.parentNode === this
+      )
+      if (affectsItems && this.#connected) {
+        this.#reconcile(this.#latestPressedFrom(records))
+      }
     })
     this.#observer = observer
-    this.#observeChildren = () => {
-      observer.disconnect()
-      observer.observe(this, { childList: true })
-      for (const child of this.children) {
-        observer.observe(child, {
-          attributes: true,
-          attributeOldValue: true,
-          attributeFilter: ['value', 'pressed'],
-        })
-      }
-    }
-    this.#observeChildren()
+    // Observing the subtree catches a press made in the same turn an item is inserted.
+    observer.observe(this, {
+      childList: true,
+      subtree: true,
+      attributeOldValue: true,
+      attributeFilter: ['value', 'pressed'],
+    })
     this.#lifecycle.onDisconnect(() => {
       this.#observer = null
-      this.#observeChildren = () => {}
       observer.disconnect()
       for (const item of this.#managedItems) {
         this.#attributes.release(item)
@@ -242,6 +239,8 @@ export class NguiToggleGroupElement extends HTMLElement {
         record.attributeName === 'pressed' &&
         record.oldValue === null &&
         record.target instanceof NguiToggleElement &&
+        record.target.parentElement === this &&
+        record.target.getAttribute('value') &&
         record.target.hasAttribute('pressed')
       ) {
         latestPressed = record.target
@@ -256,9 +255,7 @@ export class NguiToggleGroupElement extends HTMLElement {
    */
   #reconcile(latestPressed = null, leavingMultiple = false) {
     if (this.#observer) {
-      const pending = this.#observer.takeRecords()
-      if (pending.some((record) => record.type === 'childList')) this.#observeChildren()
-      const pendingLatestPressed = this.#latestPressedFrom(pending)
+      const pendingLatestPressed = this.#latestPressedFrom(this.#observer.takeRecords())
       if (pendingLatestPressed) latestPressed = pendingLatestPressed
     }
     const items = this.#findItems()

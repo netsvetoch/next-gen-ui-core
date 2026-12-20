@@ -320,6 +320,49 @@ test('keeps the most recently pressed item when a script presses another item in
   expect(changeCount).toBe(1);
 });
 
+test('keeps a script press made in the same turn the item is inserted', async () => {
+  for (const reconcileFirst of [false, true]) {
+    const group = mount<NguiToggleGroupElement>(`
+      <ngui-toggle-group aria-label="Inserted selection">
+        <ngui-toggle value="a"><button type="button">A</button></ngui-toggle>
+      </ngui-toggle-group>
+    `);
+    await userEvent.click(getButtons(group)[0]!);
+
+    const inserted = document.createElement('ngui-toggle') as NguiToggleElement;
+    inserted.setAttribute('value', 'b');
+    inserted.innerHTML = '<button type="button">B</button>';
+    group.append(inserted);
+    inserted.pressed = true;
+    if (reconcileFirst) group.setAttribute('orientation', 'vertical');
+    await nextMicrotask();
+
+    expect(group.value, `reconcileFirst: ${reconcileFirst}`).toEqual(['b']);
+    group.remove();
+  }
+});
+
+test('ignores presses on toggles that are not group items when picking the latest press', async () => {
+  const group = mount<NguiToggleGroupElement>(`
+    <ngui-toggle-group aria-label="Mixed content">
+      <ngui-toggle value="a" pressed><button type="button">A</button></ngui-toggle>
+      <ngui-toggle value="b"><button type="button">B</button></ngui-toggle>
+      <ngui-toggle><button type="button">No value</button></ngui-toggle>
+      <div><ngui-toggle value="nested"><button type="button">Nested</button></ngui-toggle></div>
+    </ngui-toggle-group>
+  `);
+  const [, second, unvalued, nested] = group.querySelectorAll<NguiToggleElement>('ngui-toggle');
+
+  second!.pressed = true;
+  unvalued!.pressed = true;
+  nested!.pressed = true;
+  await nextMicrotask();
+
+  expect(group.value).toEqual(['b']);
+  expect(unvalued!.pressed).toBe(true);
+  expect(nested!.pressed).toBe(true);
+});
+
 test('keeps the latest script press when a synchronous group update reconciles first', async () => {
   for (const [name, value] of [
     ['orientation', 'vertical'],
