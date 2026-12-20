@@ -66,7 +66,7 @@
 
   Test the form-associated, required, lifecycle and read-only scenarios plus the shared lifecycle cases. Verify that they pass.
 - [x] 6.3 Add `multiple`: the ordered value array, toggling, keeping the popup open, clearing the text, Backspace removal and `--deselect` from descendant buttons. Test the multiple and chip scenarios. Verify that the file passes.
-- [ ] 6.4 Add Storybook stories:
+- [x] 6.4 Add Storybook stories:
   - a country picker with a trigger, clear button and empty state;
   - a grouped, accent-insensitive list;
   - an async `filter="none"` example with an author-written live status count;
