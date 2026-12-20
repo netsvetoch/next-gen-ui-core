@@ -292,6 +292,23 @@ export class NguiTabsElement extends HTMLElement {
     return pairs
   }
 
+  /**
+   * @param {HTMLButtonElement[]} tabs
+   * @param {TabPair[]} pairs
+   * @returns {TabPair[]}
+   */
+  #syncTabAvailability(tabs, pairs) {
+    const pairedTabs = new Set(pairs.map(({ tab }) => tab))
+    for (const tab of tabs) {
+      // Native focusgroup skips disabled buttons. Restore authored state before
+      // checking whether a newly paired tab is eligible for selection.
+      this.#attributes.set(tab, 'disabled', pairedTabs.has(tab) ? null : 'disabled', {
+        defaultOnly: true,
+      })
+    }
+    return pairs.filter(({ tab }) => !tab.disabled)
+  }
+
   #observeHostChildAttributes() {
     if (!this.#hostAttributeObserver) return
     this.#hostAttributeObserver.disconnect()
@@ -404,7 +421,7 @@ export class NguiTabsElement extends HTMLElement {
     const tabs = this.#findTabs(tablist)
     const panels = this.#findPanels()
     const pairs = this.#buildPairs(tabs, panels)
-    const enabledPairs = pairs.filter((pair) => !pair.tab.disabled)
+    const enabledPairs = this.#syncTabAvailability(tabs, pairs)
     const match = enabledPairs.find(predicate)
     if (!match) return
     if (this.#selectedTab === match.tab) {
@@ -443,7 +460,7 @@ export class NguiTabsElement extends HTMLElement {
     const tabs = this.#findTabs(nextTablist)
     const panels = this.#findPanels()
     const pairs = this.#buildPairs(tabs, panels)
-    const enabledPairs = pairs.filter((pair) => !pair.tab.disabled)
+    const enabledPairs = this.#syncTabAvailability(tabs, pairs)
 
     const currentValid = enabledPairs.some((pair) => pair.tab === this.#selectedTab)
     if (!currentValid) {

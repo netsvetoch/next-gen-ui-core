@@ -478,6 +478,55 @@ test('falls back when the selected tab is disabled or removed, and clears select
   expect(panels[1]!.getAttribute('hidden')).toBe('');
 });
 
+test('skips an unpaired tab during keyboard navigation and restores it when its panel returns', async () => {
+  const firstId = nextId('orphan-a');
+  const secondId = nextId('orphan-b');
+  const thirdId = nextId('orphan-c');
+  const disabledId = nextId('orphan-disabled');
+  const { host, tabs, panels, leadIn } = createTabsFixture(
+    [
+      { id: firstId, label: 'First' },
+      { id: secondId, label: 'Second' },
+      { id: thirdId, label: 'Third' },
+      { id: disabledId, label: 'Disabled', disabled: true },
+    ],
+    { withLeadIn: true },
+  );
+  const thirdPanel = panels[2]!;
+  const disabledPanel = panels[3]!;
+  tabs[3].setAttribute('disabled', 'disabled');
+
+  tabs[1].focus();
+  thirdPanel.remove();
+  disabledPanel.remove();
+  await nextMicrotask();
+
+  await userEvent.keyboard('{ArrowRight}');
+  expect(document.activeElement).toBe(tabs[0]);
+  expect(host.selectedId).toBe(firstId);
+  await userEvent.keyboard('{ArrowLeft}');
+  expect(document.activeElement).toBe(tabs[1]);
+  expect(host.selectedId).toBe(secondId);
+
+  await userEvent.keyboard('{Tab}');
+  expect(document.activeElement).toBe(panels[1]);
+  leadIn!.focus();
+  await userEvent.keyboard('{Tab}');
+  expect(document.activeElement).toBe(tabs[1]);
+
+  host.append(thirdPanel, disabledPanel);
+  await nextMicrotask();
+  expect(tabs[2].hasAttribute('disabled')).toBe(false);
+  expect(tabs[3].getAttribute('disabled')).toBe('disabled');
+  await userEvent.keyboard('{ArrowRight}');
+  expect(document.activeElement).toBe(tabs[2]);
+  expect(host.selectedId).toBe(thirdId);
+  expect(thirdPanel.hasAttribute('hidden')).toBe(false);
+  await userEvent.keyboard('{ArrowRight}');
+  expect(document.activeElement).toBe(tabs[0]);
+  expect(host.selectedId).toBe(firstId);
+});
+
 test('handles empty state, unmatched panels, and late markup insertion', async () => {
   const emptyHost = mount<NguiTabsElement>('<ngui-tabs></ngui-tabs>');
   expect(emptyHost.selectedId).toBeNull();
