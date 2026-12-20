@@ -243,6 +243,47 @@ test('defineAll() replays pre-upgrade toggle properties and keeps later clicks s
   });
 });
 
+test('defineAll() replays the pre-upgrade accordion property and preserves later attribute changes', async () => {
+  const snapshot = await runInIsolatedPage(
+    MODULE_URL,
+    `
+      const host = document.createElement('ngui-accordion');
+      host.innerHTML = '<details open><summary>First</summary></details>' +
+        '<details open><summary>Second</summary></details>';
+      host.setAttribute('exclusive', '');
+      host.exclusive = false;
+      document.body.append(host);
+
+      const [first, second] = host.children;
+      const readState = () => ({
+        exclusive: host.exclusive,
+        exclusiveAttribute: host.hasAttribute('exclusive'),
+        open: [first.open, second.open],
+      });
+
+      mod.defineAll();
+      const afterUpgrade = readState();
+      const namedAfterUpgrade = first.hasAttribute('name') || second.hasAttribute('name');
+
+      host.setAttribute('exclusive', '');
+      const afterEnabling = readState();
+      const name = first.getAttribute('name');
+      const grouped = Boolean(name) && second.getAttribute('name') === name;
+
+      second.open = true;
+      return { afterUpgrade, namedAfterUpgrade, afterEnabling, grouped, afterOpening: readState() };
+    `,
+  );
+
+  expect(snapshot).toEqual({
+    afterUpgrade: { exclusive: false, exclusiveAttribute: false, open: [true, true] },
+    namedAfterUpgrade: false,
+    afterEnabling: { exclusive: true, exclusiveAttribute: true, open: [true, false] },
+    grouped: true,
+    afterOpening: { exclusive: true, exclusiveAttribute: true, open: [false, true] },
+  });
+});
+
 test.each(['ngui-tabs', 'ngui-tooltip'] as const)(
   'defineAll() rejects a conflicting %s definition before registering any other tag',
   async (conflictingTag) => {

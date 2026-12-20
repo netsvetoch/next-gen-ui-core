@@ -60,6 +60,12 @@ export class NguiAccordionElement extends HTMLElement {
   }
 
   connectedCallback() {
+    // Replay a pre-upgrade write through the setter so it reflects the attribute.
+    if (Object.hasOwn(this, 'exclusive')) {
+      const value = this.exclusive
+      if (Reflect.deleteProperty(this, 'exclusive')) this.exclusive = value
+    }
+
     this.#lifecycle.connect()
     this.#listenersBound = false
     this.#lifecycle.onDisconnect(
