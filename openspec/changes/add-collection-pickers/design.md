@@ -80,7 +80,7 @@ A `customizable-select` probe guards the recipe.
 - **Dismissal.**
   - A capture-phase `pointerdown` on the host's root node closes the popup when the press lands outside the host and the surface.
   - `focusout` closes it when `relatedTarget` is outside both.
-  - Escape on the input closes it. Manual popovers don't close on Escape natively.
+  - Escape anywhere in the host closes it, moving focus from inside the popup to the input. Manual popovers don't close on Escape natively.
   - All of these listeners use the connection signal.
 - **Semantics.** The input gets `role="combobox"` (with `defaultOnly`), `aria-expanded` and `aria-autocomplete` through the tracker. `ariaControlsElements` and `ariaActiveDescendantElement` use element reflection, so options and lists need no IDs, and they are set to `null` on release.
 - **Highlight.** The highlighted option gets `data-highlighted` through the tracker and `scrollIntoView({ block: 'nearest' })`.

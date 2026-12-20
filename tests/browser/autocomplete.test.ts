@@ -417,6 +417,29 @@ test('submits once after choosing with submit-on-select', async () => {
   expect(submissions).toEqual([[['q', 'Mexico']]]);
 });
 
+test('closes only itself on Escape from its clear button inside a dialog', async () => {
+  const dialog = mount<HTMLDialogElement>(`<dialog aria-label="Outer">${autocomplete()}</dialog>`);
+  const host = dialog.querySelector('ngui-autocomplete') as NguiAutocompleteElement;
+  const input = host.querySelector('input')!;
+  const clear = host.querySelector<HTMLButtonElement>('[command="--clear"]')!;
+  dialog.showModal();
+
+  await userEvent.fill(input, 'Ca');
+  input.setSelectionRange(0, 1);
+  expect(host.open).toBe(true);
+  clear.focus();
+  await userEvent.keyboard('{Escape}');
+
+  expect(host.open).toBe(false);
+  expect(dialog.open).toBe(true);
+  expect(document.activeElement).toBe(clear);
+  expect(input.value).toBe('Ca');
+  expect([input.selectionStart, input.selectionEnd]).toEqual([0, 1]);
+
+  await userEvent.keyboard('{Escape}');
+  await expect.poll(() => dialog.open).toBe(false);
+});
+
 test('clears the query', async () => {
   const { host, input, clear } = page();
   await userEvent.type(input, 'mex');

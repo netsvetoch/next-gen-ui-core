@@ -201,18 +201,29 @@ export function createPickerPopup(
   }
 
   /** @param {KeyboardEvent} event */
-  const onKeyDown = (event) => {
-    if (event.defaultPrevented || event.isComposing) return
-    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
-    if (event.key === 'Escape') {
-      if (!isOpen()) return
-      // Also keeps a search input's text and an enclosing dialog open.
-      event.preventDefault()
-      escaping = true
-      hide()
-      escaping = false
-      return
-    }
+  const isPlainKey = (event) =>
+    !(event.defaultPrevented || event.isComposing) &&
+    !(event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
+
+  /**
+   * Listens on the host, so that Escape works from every control of the picker.
+   * @param {Event} event
+   */
+  const onEscape = (event) => {
+    const keyboard = /** @type {KeyboardEvent} */ (event)
+    if (keyboard.key !== 'Escape' || !isPlainKey(keyboard) || !isOpen()) return
+    // Also keeps a search input's text and an enclosing dialog or popover open.
+    keyboard.preventDefault()
+    // Focus can't stay in the closed popup, and leaving the host reverts the text.
+    if (surface?.contains(/** @type {Node | null} */ (keyboard.target))) input?.focus()
+    escaping = true
+    hide()
+    escaping = false
+  }
+
+  /** @param {KeyboardEvent} event */
+  const onArrowKey = (event) => {
+    if (!isPlainKey(event)) return
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
     if (!input || input.matches(':disabled') || input.readOnly) return
     event.preventDefault()
@@ -310,7 +321,8 @@ export function createPickerPopup(
       surface = nextSurface
       signal.addEventListener('abort', release, { once: true })
 
-      input.addEventListener('keydown', onKeyDown, { signal })
+      input.addEventListener('keydown', onArrowKey, { signal })
+      host.addEventListener('keydown', onEscape, { signal })
       input.addEventListener(
         'click',
         () => {

@@ -548,6 +548,44 @@ test.each([
   expect(outer.matches(state)).toBe(false);
 });
 
+test.each([
+  ['ngui-dialog', 'show-modal', '<dialog id="outer" aria-label="Outer">', '</dialog>', ':modal'],
+  ['ngui-popover', 'toggle-popover', '<div id="outer" popover>', '</div>', ':popover-open'],
+])('closes only itself on Escape from its own controls inside %s', async (tag, command, open, close, state) => {
+  const root = mount<HTMLElement>(`
+    <${tag}>
+      <button type="button" command="${command}" commandfor="outer">Show</button>
+      ${open}${combobox({ selected: 'ca' })}${close}
+    </${tag}>
+  `);
+  const outer = root.querySelector('#outer')!;
+  const host = root.querySelector('ngui-combobox') as NguiComboboxElement;
+  const { input, trigger, clear, surface } = parts(host);
+  surface.tabIndex = -1;
+  await userEvent.click(root.querySelector('button')!);
+
+  for (const control of [trigger, clear, surface]) {
+    await userEvent.fill(input, 'Ca');
+    input.setSelectionRange(0, 1);
+    expect(host.open).toBe(true);
+    control.focus();
+
+    await userEvent.keyboard('{Escape}');
+
+    expect(host.open).toBe(false);
+    expect(outer.matches(state)).toBe(true);
+    // Focus can't stay in the closed popup.
+    expect(document.activeElement).toBe(control === surface ? input : control);
+    expect(input.value).toBe('Ca');
+    expect([input.selectionStart, input.selectionEnd]).toEqual([0, 1]);
+    expect(host.value).toBe('ca');
+  }
+
+  trigger.focus();
+  await userEvent.keyboard('{Escape}');
+  expect(outer.matches(state)).toBe(false);
+});
+
 test('stays open while its scrollbar is dragged', async () => {
   const many = Array.from({ length: 60 }, (_, index): [string, string] => [`v${index}`, `Item ${index}`]);
   const { host, input, surface } = page({ entries: many });
