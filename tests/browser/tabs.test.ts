@@ -681,6 +681,22 @@ test('replaces tabs, tablist, and panels cleanly while isolating removed control
   expect(newPanel.hasAttribute('tabindex')).toBe(false);
 });
 
+test('preserves an author edit to tabindex when replacing the selected panel', async () => {
+  const id = nextId('authored-tabindex');
+  const { panels } = createTabsFixture([{ id, label: 'First' }]);
+  const panel = panels[0]!;
+  expect(panel.getAttribute('tabindex')).toBe('0');
+
+  const replacement = panel.cloneNode(true) as HTMLElement;
+  replacement.removeAttribute('tabindex');
+  panel.setAttribute('tabindex', '-1');
+  panel.replaceWith(replacement);
+  await nextMicrotask();
+
+  expect(panel.getAttribute('tabindex')).toBe('-1');
+  expect(replacement.getAttribute('tabindex')).toBe('0');
+});
+
 test('survives repeated disconnection and reconnection while preserving selection, listeners, and author styles', async () => {
   const style = mount<HTMLStyleElement>(`
     <style>

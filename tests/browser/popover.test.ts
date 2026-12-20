@@ -517,6 +517,20 @@ test('replaces surface cleanly, ignores removed surface events, and cleans up on
   );
 });
 
+test('preserves an author edit to aria-expanded when replacing the trigger', async () => {
+  const { trigger } = createPopoverFixture();
+  expect(trigger.getAttribute('aria-expanded')).toBe('false');
+
+  const replacement = trigger.cloneNode(true) as HTMLButtonElement;
+  replacement.removeAttribute('aria-expanded');
+  trigger.setAttribute('aria-expanded', 'true');
+  trigger.replaceWith(replacement);
+  await nextMicrotask();
+
+  expect(trigger.getAttribute('aria-expanded')).toBe('true');
+  expect(replacement.getAttribute('aria-expanded')).toBe('false');
+});
+
 test('retains aria-expanded when a receiving popover binds before the former host releases it', async () => {
   const { trigger, surface } = createPopoverFixture();
   const receiver = mount<NguiPopoverElement>('<ngui-popover></ngui-popover>');
