@@ -71,8 +71,8 @@ Custom commands are inert before upgrade, which is the correct no-script state. 
 Native `maxlength` truncates pasted text before `input` fires, so "123-456 7" would become "12345" once sanitized afterwards. For `insertText`, `insertFromPaste`, `insertFromDrop` and `insertReplacementText`, the host therefore handles `beforeinput`:
 
 1. It calls `preventDefault()` and filters `event.data` (or the `dataTransfer` text).
-2. It inserts the result with `setRangeText(…, 'end')`, truncated to the space left after the selection is replaced.
-3. It dispatches one `input` event, or nothing when every character is rejected.
+2. It inserts the result with `document.execCommand('insertText')`, truncated to the space left after the selection is replaced. `setRangeText` was rejected: on Canary, native `change` no longer fires on blur after it.
+3. The command dispatches one native `input` event. Nothing is inserted when every character is rejected.
 
 Autofill and IME composition do not give a cancelable `beforeinput`, so a capture-phase `input` fallback re-filters the whole value and swallows the event if nothing remains. Constraint attributes (`maxlength`, `minlength`, `pattern` and `inputmode`) are written through the tracker. `autocomplete`, `inputmode` and `pattern` use `defaultOnly`, and the length attributes always follow `length`. Patterns are `[0-9]{n}`, `[A-Za-z]{n}` and `[A-Za-z0-9]{n}`, with none for `none`.
 

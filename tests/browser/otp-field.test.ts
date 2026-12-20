@@ -1,0 +1,306 @@
+import { afterEach, beforeAll, expect, test } from 'vitest';
+import { cdp, userEvent } from 'vitest/browser';
+
+import { defineAll, NguiOtpFieldElement } from '../../src/index.js';
+
+type CDPSessionLike = {
+  send(method: string, params?: Record<string, unknown>): Promise<unknown>;
+};
+
+const mounted: Element[] = [];
+
+function mount(attributes = 'length="6"', input = ''): {
+  form: HTMLFormElement;
+  host: NguiOtpFieldElement;
+  input: HTMLInputElement;
+} {
+  const form = document.createElement('form');
+  form.innerHTML = `
+    <ngui-otp-field ${attributes}>
+      <input name="code" aria-label="Code" ${input}>
+    </ngui-otp-field>
+    <button type="button">Next</button>
+  `;
+  form.addEventListener('submit', (event) => event.preventDefault());
+  document.body.append(form);
+  mounted.push(form);
+  return {
+    form,
+    host: form.querySelector('ngui-otp-field') as NguiOtpFieldElement,
+    input: form.querySelector('input')!,
+  };
+}
+
+/** Records the events reaching listeners, with the value and caret they see. */
+function record(target: EventTarget, types = ['input', 'change', 'complete', 'submit']): string[] {
+  const events: string[] = [];
+  for (const type of types) {
+    target.addEventListener(type, (event) => {
+      const input = (event.target as Element).closest('form')!.querySelector('input')!;
+      events.push(`${event.type}:${input.value}@${input.selectionStart}`);
+    });
+  }
+  return events;
+}
+
+function nextTask(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+async function paste(text: string, into: HTMLInputElement): Promise<void> {
+  const source = document.createElement('input');
+  source.value = text;
+  document.body.append(source);
+  mounted.push(source);
+  source.select();
+  await userEvent.copy();
+  into.focus();
+  await userEvent.paste();
+}
+
+/** Writes a value and reports it as autofill does, without `beforeinput`. */
+function autofill(input: HTMLInputElement, value: string): void {
+  input.value = value;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+beforeAll(() => {
+  defineAll();
+});
+
+afterEach(() => {
+  while (mounted.length > 0) {
+    mounted.pop()?.remove();
+  }
+});
+
+test('applies the length and native hints', async () => {
+  const { input } = mount('length="6"', 'required');
+  expect(input.maxLength).toBe(6);
+  expect(input.minLength).toBe(6);
+  expect(input.autocomplete).toBe('one-time-code');
+  expect(input.inputMode).toBe('numeric');
+  expect(input.pattern).toBe('[0-9]{6}');
+
+  await userEvent.type(input, '123');
+  expect(input.validity.valid).toBe(false);
+  await userEvent.type(input, '456');
+  expect(input.validity.valid).toBe(true);
+});
+
+test('follows length and validation changes and keeps author hints', async () => {
+  const { host, input } = mount('length="4"', 'autocomplete="off" inputmode="tel" pattern=".*"');
+  const plain = mount('length="4"');
+  for (const target of [host, plain.host]) {
+    target.setAttribute('length', '8');
+    target.setAttribute('validation', 'alphanumeric');
+  }
+
+  expect(input.maxLength).toBe(8);
+  expect([input.autocomplete, input.inputMode, input.pattern]).toEqual(['off', 'tel', '.*']);
+  expect(plain.input.inputMode).toBe('text');
+  expect(plain.input.pattern).toBe('[A-Za-z0-9]{8}');
+
+  plain.host.setAttribute('validation', 'none');
+  expect(plain.input.hasAttribute('inputmode')).toBe(false);
+  expect(plain.input.hasAttribute('pattern')).toBe(false);
+
+  plain.input.remove();
+  await nextTask();
+  expect(plain.input.hasAttribute('maxlength')).toBe(false);
+  expect(plain.input.hasAttribute('autocomplete')).toBe(false);
+});
+
+test.each([
+  ['numeric', 'a1-b 2', '12'],
+  ['alpha', 'a1-é B2', 'aB'],
+  ['alphanumeric', 'a1-_ B2', 'a1B2'],
+  ['none', 'a1-_ B2', 'a1_B2'],
+])('filters typed text for %s', async (validation, typed, value) => {
+  const { input } = mount(`length="6" validation="${validation}"`);
+  await userEvent.type(input, typed);
+  expect(input.value).toBe(value);
+});
+
+test('pastes a formatted code with one input event', async () => {
+  const { form, input } = mount();
+  const events = record(form, ['input']);
+  await paste('123-456 7', input);
+  expect(events).toEqual(['input:123456@6']);
+});
+
+test('replaces only the selection and truncates to the space left', async () => {
+  const { input } = mount('length="6"', 'value="129"');
+  input.focus();
+  input.setSelectionRange(1, 2);
+  await paste('3 4 5 6 7', input);
+  expect(input.value).toBe('134569');
+  expect(input.selectionStart).toBe(5);
+});
+
+test('leaves the value and caret alone for rejected input', async () => {
+  const { form, input } = mount('length="6"', 'value="12"');
+  input.focus();
+  input.setSelectionRange(1, 1);
+  const events = record(form, ['input']);
+  await userEvent.keyboard('a');
+  await paste(' - ', input);
+  expect(input.value).toBe('12');
+  expect(input.selectionStart).toBe(1);
+  expect(events).toEqual([]);
+});
+
+test('keeps the native change event and undo for filtered text', async () => {
+  const { form, input } = mount();
+  const events = record(form, ['change']);
+  await userEvent.type(input, '12');
+  await userEvent.tab();
+  expect(events).toEqual(['change:12@2']);
+
+  input.focus();
+  document.execCommand('undo');
+  expect(input.value).not.toBe('12');
+});
+
+test('respects a canceled beforeinput', async () => {
+  const { input } = mount();
+  input.addEventListener('beforeinput', (event) => event.preventDefault());
+  await userEvent.type(input, '1');
+  expect(input.value).toBe('');
+});
+
+test('completes and then submits once', async () => {
+  const { form, host, input } = mount('length="3" auto-submit');
+  const events = record(form, ['input', 'complete', 'submit']);
+  await userEvent.type(input, '12');
+  expect(host.matches(':state(complete)')).toBe(false);
+  await userEvent.type(input, '3');
+
+  expect(host.matches(':state(complete)')).toBe(true);
+  expect(events.slice(2)).toEqual(['input:123@3', 'complete:123@3', 'submit:123@3']);
+});
+
+test('completes again after an edit, without submitting unasked', async () => {
+  const { form, host, input } = mount('length="3"');
+  const events = record(form, ['complete', 'submit']);
+  await userEvent.type(input, '123');
+  await userEvent.keyboard('{Backspace}');
+  expect(host.matches(':state(complete)')).toBe(false);
+  await userEvent.keyboard('4');
+  expect(host.matches(':state(complete)')).toBe(true);
+  expect(events).toEqual(['complete:123@3', 'complete:124@3']);
+
+  input.setSelectionRange(0, 1);
+  await userEvent.keyboard('5');
+  expect(events).toHaveLength(2);
+});
+
+test('runs validation before auto-submitting', async () => {
+  const { form, input } = mount('length="3" auto-submit');
+  const other = document.createElement('input');
+  other.required = true;
+  form.append(other);
+  const events = record(form, ['submit']);
+  await userEvent.type(input, '123');
+  expect(events).toEqual([]);
+});
+
+test('follows a script write and form reset without events', async () => {
+  const { form, host, input } = mount('length="3"', 'value="123"');
+  const events = record(form, ['complete']);
+  expect(host.matches(':state(complete)')).toBe(true);
+  input.value = '1';
+  input.focus();
+  expect(host.matches(':state(complete)')).toBe(false);
+  form.reset();
+  await nextTask();
+  expect(host.matches(':state(complete)')).toBe(true);
+  expect(events).toEqual([]);
+});
+
+test('filters dropped text', async () => {
+  const { form, host, input } = mount();
+  const events = record(form, ['input']);
+  const box = input.getBoundingClientRect();
+  const frame = window.frameElement!.getBoundingClientRect();
+  const scale = frame.width / window.innerWidth;
+  const session = cdp() as unknown as CDPSessionLike;
+  for (const type of ['dragEnter', 'dragOver', 'drop']) {
+    await session.send('Input.dispatchDragEvent', {
+      type,
+      x: frame.left + (box.left + box.width / 2) * scale,
+      y: frame.top + (box.top + box.height / 2) * scale,
+      data: { items: [{ mimeType: 'text/plain', data: '123-456' }], dragOperationsMask: 1 },
+    });
+  }
+  await expect.poll(() => input.value).toBe('123456');
+  expect(events).toEqual(['input:123456@6']);
+  expect(host.matches(':state(complete)')).toBe(true);
+});
+
+test('hides disallowed composition text and filters it when composing ends', async () => {
+  const { form, input } = mount('length="3"');
+  const events = record(form, ['input', 'complete']);
+  const session = cdp() as unknown as CDPSessionLike;
+  const compose = (text: string) =>
+    session.send('Input.imeSetComposition', {
+      text,
+      selectionStart: text.length,
+      selectionEnd: text.length,
+    });
+  input.focus();
+
+  await compose('1');
+  await compose('1a');
+  expect(input.value).toBe('1a');
+  expect(events).toEqual(['input:1@1']);
+  await session.send('Input.insertText', { text: '1a2' });
+  await expect.poll(() => input.value).toBe('12');
+  expect(events).toEqual(['input:1@1', 'input:12@2']);
+
+  events.length = 0;
+  await compose('b');
+  await session.send('Input.insertText', { text: 'b' });
+  await nextTask();
+  expect(input.value).toBe('12');
+  expect(events).toEqual([]);
+
+  await compose('3');
+  await session.send('Input.insertText', { text: '3' });
+  await expect.poll(() => events.filter((event) => event.startsWith('complete'))).toEqual([
+    'complete:123@3',
+  ]);
+});
+
+test('filters an autofill-style value write and completes once', async () => {
+  const { form, host, input } = mount('length="6" auto-submit');
+  const events = record(form);
+  autofill(input, '123-456 7');
+  expect(input.value).toBe('123456');
+  expect(host.matches(':state(complete)')).toBe(true);
+  await nextTask();
+  expect(events).toEqual(['input:123456@6', 'complete:123456@6', 'submit:123456@6']);
+
+  events.length = 0;
+  autofill(input, 'abc');
+  await nextTask();
+  expect(input.value).toBe('123456');
+  expect(events).toEqual([]);
+});
+
+test('releases a replaced input and enhances the replacement', async () => {
+  const { host, input } = mount('length="3"', 'value="123"');
+  const replacement = document.createElement('input');
+  input.replaceWith(replacement);
+  await nextTask();
+
+  expect(input.hasAttribute('maxlength')).toBe(false);
+  expect(input.hasAttribute('pattern')).toBe(false);
+  expect(host.matches(':state(complete)')).toBe(false);
+  expect(replacement.maxLength).toBe(3);
+  await userEvent.type(replacement, 'a123');
+  expect(replacement.value).toBe('123');
+
+  host.remove();
+  expect(replacement.hasAttribute('maxlength')).toBe(false);
+});

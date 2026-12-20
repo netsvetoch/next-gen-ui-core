@@ -1,5 +1,309 @@
+import {
+  createAttributeTracker,
+  createLifecycleController,
+  observeFormReset,
+  syncCustomState,
+} from './lifecycle.js'
+
+/** Input types with a selection, which filtering needs. */
+const TEXT_TYPES = new Set(['text', 'password', 'tel', 'search', 'url'])
+
+/** Edits whose text is filtered before it reaches the value. */
+const INSERT_TYPES = new Set([
+  'insertText',
+  'insertFromPaste',
+  'insertFromDrop',
+  'insertReplacementText',
+])
+
+/** Per `validation` value: the allowed characters and the default input mode. */
+const VALIDATIONS = {
+  numeric: { characters: '[0-9]', inputMode: 'numeric' },
+  alpha: { characters: '[A-Za-z]', inputMode: 'text' },
+  alphanumeric: { characters: '[A-Za-z0-9]', inputMode: 'text' },
+  none: { characters: null, inputMode: null },
+}
+
+const SEPARATORS = /[\s\p{Pd}]/u
+
 /**
- * Placeholder for the autonomous custom element enhancing
- * one native input for a one-time code. It adds no behavior yet.
+ * Autonomous custom element enhancing one direct text-entry `input` for a
+ * one-time code of `length` characters. `validation` (`numeric`, `alpha`,
+ * `alphanumeric` or `none`) filters typed, pasted and autofilled text.
+ *
+ * A full code matches `:state(complete)`. When user input completes it, the
+ * host dispatches `complete` and, with `auto-submit`, requests submission of
+ * the owning form. Script writes of the value are not filtered or announced,
+ * and are picked up at the next focus, input or reset.
  */
-export class NguiOtpFieldElement extends HTMLElement {}
+export class NguiOtpFieldElement extends HTMLElement {
+  static observedAttributes = ['length', 'validation']
+
+  #internals = this.attachInternals()
+  #lifecycle = createLifecycleController()
+  #attributes = createAttributeTracker()
+
+  /** @type {HTMLInputElement | null} */
+  #input = null
+
+  /** The value before the current edit. */
+  #last = ''
+
+  /** Set while the host edits the input: whether its `input` event is heard. */
+  #editing = /** @type {'report' | 'swallow' | null} */ (null)
+
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  #announcement
+
+  connectedCallback() {
+    const signal = this.#lifecycle.connect()
+    observeFormReset(
+      this,
+      () => (this.#input ? [this.#input] : []),
+      () => this.#remember(),
+      signal
+    )
+
+    // Bubbling runs after the input's own listeners, which may cancel the edit.
+    this.addEventListener('beforeinput', (event) => this.#onBeforeInput(event), { signal })
+    this.addEventListener('input', (event) => this.#onInput(event), { capture: true, signal })
+    for (const type of ['focus', 'compositionstart']) {
+      this.addEventListener(
+        type,
+        (event) => {
+          if (event.target === this.#ownedInput()) this.#remember()
+        },
+        { capture: true, signal }
+      )
+    }
+    this.addEventListener('compositionend', (event) => this.#onCompositionEnd(event), { signal })
+
+    const observer = new MutationObserver((records) => {
+      if (records.some((record) => record.type === 'childList')) observeChildren()
+      this.#reconcile()
+    })
+    const observeChildren = () => {
+      observer.disconnect()
+      observer.observe(this, { childList: true })
+      for (const child of this.children) {
+        if (child instanceof HTMLInputElement) {
+          observer.observe(child, {
+            attributeFilter: [
+              'type',
+              'value',
+              'maxlength',
+              'minlength',
+              'pattern',
+              'inputmode',
+              'autocomplete',
+            ],
+          })
+        }
+      }
+    }
+    observeChildren()
+    this.#lifecycle.onDisconnect(() => observer.disconnect())
+    this.#reconcile()
+  }
+
+  disconnectedCallback() {
+    this.#lifecycle.disconnect()
+    clearTimeout(this.#announcement)
+    if (this.#input) this.#attributes.release(this.#input)
+    this.#input = null
+    syncCustomState(this.#internals, 'complete', false)
+  }
+
+  attributeChangedCallback() {
+    this.#sync()
+  }
+
+  /** @returns {number | null} */
+  get #length() {
+    const length = Number(this.getAttribute('length'))
+    return Number.isInteger(length) && length > 0 ? length : null
+  }
+
+  get #validation() {
+    const name = this.getAttribute('validation')?.toLowerCase() ?? ''
+    return Object.hasOwn(VALIDATIONS, name)
+      ? VALIDATIONS[/** @type {keyof typeof VALIDATIONS} */ (name)]
+      : VALIDATIONS.numeric
+  }
+
+  /** @returns {HTMLInputElement | null} */
+  #findInput() {
+    for (const child of this.children) {
+      if (child instanceof HTMLInputElement && TEXT_TYPES.has(child.type)) return child
+    }
+    return null
+  }
+
+  /** @returns {HTMLInputElement | null} */
+  #ownedInput() {
+    return this.isConnected && this.#input?.parentElement === this ? this.#input : null
+  }
+
+  #reconcile() {
+    const nextInput = this.#findInput()
+    if (nextInput !== this.#input) {
+      if (this.#input) this.#attributes.release(this.#input)
+      clearTimeout(this.#announcement)
+      this.#input = nextInput
+      this.#last = nextInput?.value ?? ''
+    }
+    this.#sync()
+  }
+
+  #remember() {
+    this.#last = this.#ownedInput()?.value ?? ''
+    this.#sync()
+  }
+
+  #sync() {
+    const input = this.#ownedInput()
+    const length = this.#length
+    syncCustomState(this.#internals, 'complete', input !== null && input.value.length === length)
+    if (!input) return
+
+    const { characters, inputMode } = this.#validation
+    for (const name of ['maxlength', 'minlength']) {
+      const value =
+        length === null
+          ? this.#attributes.getBeforeBinding(input, name, { ignoreOwnChanges: true })
+          : String(length)
+      this.#attributes.set(input, name, value)
+    }
+    const defaults = {
+      autocomplete: 'one-time-code',
+      inputmode: inputMode,
+      pattern: characters && length !== null ? `${characters}{${length}}` : null,
+    }
+    for (const [name, value] of Object.entries(defaults)) {
+      this.#attributes.set(input, name, value, { defaultOnly: true })
+    }
+  }
+
+  /**
+   * Drops separators, disallowed characters and whatever does not fit.
+   * @param {string} text
+   * @param {number} [room] Available UTF-16 code units, as `maxlength` counts.
+   */
+  #filter(text, room = this.#length ?? Infinity) {
+    const { characters } = this.#validation
+    const allowed = characters ? new RegExp(characters) : null
+    let result = ''
+    for (const character of text) {
+      if (SEPARATORS.test(character) || (allowed && !allowed.test(character))) continue
+      if (result.length + character.length > room) break
+      result += character
+    }
+    return result
+  }
+
+  /** @param {Event} event */
+  #onBeforeInput(event) {
+    const input = this.#ownedInput()
+    const { inputType, isComposing, data, dataTransfer } = /** @type {InputEvent} */ (event)
+    if (!input || event.target !== input || isComposing) return
+    this.#last = input.value
+    if (!INSERT_TYPES.has(inputType) || !event.cancelable || event.defaultPrevented) return
+
+    event.preventDefault()
+    const start = input.selectionStart ?? input.value.length
+    const end = input.selectionEnd ?? start
+    const length = this.#length
+    const wasComplete = input.value.length === length
+    const room = length === null ? Infinity : length - (input.value.length - (end - start))
+    const text = this.#filter(data ?? dataTransfer?.getData('text/plain') ?? '', room)
+    if (!text) return
+
+    this.#edit(input, 'report', text)
+    if (!wasComplete) this.#announce()
+  }
+
+  /**
+   * Replaces the selection as a user edit, which keeps undo history and the
+   * native `change` event, unlike writing the value.
+   * @param {HTMLInputElement} input
+   * @param {'report' | 'swallow'} mode
+   * @param {string} text
+   */
+  #edit(input, mode, text) {
+    const root = /** @type {Document | ShadowRoot} */ (input.getRootNode())
+    // The command edits whatever is focused.
+    if (root.activeElement !== input) input.focus()
+    this.#editing = mode
+    if (text) this.ownerDocument.execCommand('insertText', false, text)
+    else this.ownerDocument.execCommand('delete')
+    this.#editing = null
+  }
+
+  /**
+   * Filters edits that could not be canceled, such as autofill and composition.
+   * @param {Event} event
+   */
+  #onInput(event) {
+    const input = this.#ownedInput()
+    if (!input || event.target !== input) return
+    if (this.#editing) {
+      if (this.#editing === 'swallow') event.stopImmediatePropagation()
+      else this.#remember()
+      return
+    }
+
+    const { inputType, isComposing } = /** @type {InputEvent} */ (event)
+    const raw = input.value
+    const next = this.#filter(raw)
+    const wasComplete = this.#last.length === this.#length
+    if (raw !== next) {
+      // Rewriting would end the composition, so hide it until it is over.
+      if (isComposing) {
+        event.stopImmediatePropagation()
+        this.#sync()
+        return
+      }
+      const caret = this.#filter(raw.slice(0, input.selectionEnd ?? raw.length)).length
+      const rejected = !inputType?.startsWith('delete') && (next === '' || next === this.#last)
+      input.value = rejected ? this.#last : next
+      input.setSelectionRange(caret, caret)
+      if (rejected) {
+        event.stopImmediatePropagation()
+        this.#sync()
+        return
+      }
+    }
+    this.#remember()
+    // Let the other `input` and `change` listeners run first.
+    if (!wasComplete) {
+      clearTimeout(this.#announcement)
+      this.#announcement = setTimeout(() => this.#announce(), 0)
+    }
+  }
+
+  /** @param {Event} event */
+  #onCompositionEnd(event) {
+    const input = this.#ownedInput()
+    if (!input || event.target !== input) return
+    const raw = input.value
+    const next = this.#filter(raw)
+    if (raw === next) return
+
+    const wasComplete = this.#last.length === this.#length
+    const caret = this.#filter(raw.slice(0, input.selectionEnd ?? raw.length)).length
+    const rejected = next === '' || next === this.#last
+    input.select()
+    this.#edit(input, rejected ? 'swallow' : 'report', rejected ? this.#last : next)
+    input.setSelectionRange(caret, caret)
+    this.#sync()
+    if (!rejected && !wasComplete) this.#announce()
+  }
+
+  /** Reports a code that user input has just completed. */
+  #announce() {
+    const input = this.#ownedInput()
+    if (!input || input.value.length !== this.#length) return
+    this.dispatchEvent(new Event('complete', { bubbles: true }))
+    if (this.hasAttribute('auto-submit')) input.form?.requestSubmit()
+  }
+}
