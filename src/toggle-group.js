@@ -191,6 +191,10 @@ export class NguiToggleGroupElement extends HTMLElement {
   }
 
   disconnectedCallback() {
+    // Disconnecting drops queued records, so settle a pending press first. A move
+    // reconnects in the same turn and could no longer tell which press was latest.
+    const latestPressed = this.#latestPressedFrom(this.#observer?.takeRecords() ?? [])
+    if (latestPressed) this.#reconcile(latestPressed)
     this.#connected = false
     this.#lifecycle.disconnect()
   }

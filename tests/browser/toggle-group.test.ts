@@ -538,6 +538,35 @@ test('keeps the latest script press when a synchronous group update reconciles f
   }
 });
 
+test('keeps the latest script press when the group moves in the same turn', async () => {
+  for (const move of ['append', 'detach and append'] as const) {
+    const group = mount<NguiToggleGroupElement>(`
+      <ngui-toggle-group aria-label="Moved group">
+        <ngui-toggle value="a"><button type="button">A</button></ngui-toggle>
+        <ngui-toggle value="b"><button type="button">B</button></ngui-toggle>
+      </ngui-toggle-group>
+    `);
+    const items = getItems(group);
+    let changeCount = 0;
+    group.addEventListener('change', () => {
+      changeCount += 1;
+    });
+    await userEvent.click(getButtons(group)[0]!);
+
+    const destination = document.createElement('div');
+    group.parentElement!.append(destination);
+    items[1]!.pressed = true;
+    if (move === 'detach and append') group.remove();
+    destination.append(group);
+
+    expect(items.map((item) => item.pressed), move).toEqual([false, true]);
+    await nextMicrotask();
+    expect(group.value, move).toEqual(['b']);
+    expect(changeCount, move).toBe(1);
+    destination.remove();
+  }
+});
+
 test('keeps the first item in document order when multiple is removed before or after script presses settle', async () => {
   for (const settle of [false, true]) {
     const group = mount<NguiToggleGroupElement>(`
