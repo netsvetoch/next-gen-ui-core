@@ -724,12 +724,26 @@ test('submits one entry for each of several values', () => {
 });
 
 test('requires a selection with the browser message', async () => {
-  const { host, input, send, submissions } = form({ attributes: 'name="country" required' });
+  // Test-only hook: the host keeps its ElementInternals private, so capture them on creation.
+  const captured = new Map<Element, ElementInternals>();
+  const original = HTMLElement.prototype.attachInternals;
+  HTMLElement.prototype.attachInternals = function (this: HTMLElement) {
+    const internals = original.call(this);
+    captured.set(this, internals);
+    return internals;
+  };
+  let created: ReturnType<typeof form>;
+  try {
+    created = form({ attributes: 'name="country" required' });
+  } finally {
+    HTMLElement.prototype.attachInternals = original;
+  }
+  const { host, input, send, submissions } = created;
   const select = document.createElement('select');
   select.required = true;
   let message = '';
   host.addEventListener('invalid', () => {
-    message = (document.activeElement as HTMLElement | null)?.tagName ?? '';
+    message = captured.get(host)?.validationMessage ?? '';
   });
   expect(host.matches(':invalid')).toBe(true);
   expect(host.matches(':state(user-invalid)')).toBe(false);
@@ -738,7 +752,8 @@ test('requires a selection with the browser message', async () => {
   await userEvent.click(send);
 
   expect(submissions()).toBe(0);
-  expect(message).not.toBe('');
+  expect(select.validationMessage).not.toBe('');
+  expect(message).toBe(select.validationMessage);
   expect(document.activeElement).toBe(input);
   expect(host.matches(':state(user-invalid)')).toBe(true);
   expect(input.getAttribute('aria-invalid')).toBe('true');
