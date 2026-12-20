@@ -18,7 +18,7 @@
 
 ## 3. Select recipe
 
-- [ ] 3.1 Add the Select recipe to `src/stories/recipes/Select.stories.js` and `examples/recipes.html`. Include:
+- [x] 3.1 Add the Select recipe to `src/stories/recipes/Select.stories.js` and `examples/recipes.html`. Include:
   - a label, `appearance: base-select` on the select and its picker, and `button > selectedcontent`;
   - icon options, `optgroup`, `hr`, `option::checkmark`, `::picker-icon` and `:open` styling;
   - anchor placement on `::picker(select)`, and a required placeholder styled through `:has()`;

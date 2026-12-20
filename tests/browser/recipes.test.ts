@@ -630,6 +630,7 @@ test('recipes example page ships every recipe and lists its Base UI parity gaps 
     'input',
     'meter',
     'progress',
+    'select',
     'separator',
   ]);
 

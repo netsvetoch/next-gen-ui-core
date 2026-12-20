@@ -324,6 +324,91 @@
         display: flex;
         gap: 0.5rem;
       }
+
+      /* Author styling for the Select recipe. */
+      .recipe-select-demo {
+        display: grid;
+        gap: 0.5rem;
+        max-inline-size: 24rem;
+      }
+      .recipe-select-demo form {
+        display: grid;
+        gap: 0.5rem;
+        justify-items: start;
+      }
+      .recipe-select,
+      .recipe-select::picker(select) {
+        appearance: base-select;
+      }
+      .recipe-select {
+        min-inline-size: 16rem;
+        padding: 0.5rem 0.65rem;
+        border: 2px solid #64748b;
+        border-radius: 6px;
+        background: #ffffff;
+        color: #0f172a;
+        font: inherit;
+      }
+      .recipe-select:open {
+        border-color: #0f766e;
+      }
+      .recipe-select:focus-visible {
+        outline: 3px solid #1d4ed8;
+        outline-offset: 2px;
+      }
+      .recipe-select:user-invalid {
+        border-color: #b91c1c;
+      }
+      .recipe-select:has(option[value=""]:checked) {
+        color: #475569;
+        font-style: italic;
+      }
+      .recipe-select::picker-icon {
+        transition: rotate 0.15s;
+      }
+      .recipe-select:open::picker-icon {
+        rotate: 180deg;
+      }
+      .recipe-select::picker(select) {
+        position-area: block-end span-inline-end;
+        position-try-fallbacks: flip-block;
+        min-inline-size: anchor-size(inline);
+        margin-block: 0.25rem;
+        padding: 0.25rem;
+        border: 1px solid #64748b;
+        border-radius: 6px;
+        background: #ffffff;
+      }
+      .recipe-select selectedcontent,
+      .recipe-select option {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+      }
+      .recipe-select option {
+        padding: 0.35rem 0.5rem;
+        border-radius: 4px;
+        color: #0f172a;
+        font-style: normal;
+        font-weight: 400;
+      }
+      .recipe-select option:hover,
+      .recipe-select option:focus-visible {
+        background: #e2e8f0;
+      }
+      .recipe-select option::checkmark {
+        order: 1;
+        margin-inline-start: auto;
+        color: #0f766e;
+      }
+      .recipe-select optgroup {
+        font-weight: 700;
+      }
+      .recipe-select hr {
+        margin-block: 0.25rem;
+        border: 0;
+        border-block-start: 1px solid #94a3b8;
+      }
     </style>
   </head>
   <body>
@@ -332,7 +417,7 @@
         <h1>Native Recipes</h1>
         <p>
           Plain-HTML patterns for Base UI components that need no custom element: Button, Input, Separator,
-          Fieldset, Form, Field, Meter and Progress. This page does not import the package and uses no library stylesheet.
+          Fieldset, Form, Field, Meter, Progress and Select. This page does not import the package and uses no library stylesheet.
           Each recipe names the Base UI features it does not reproduce.
         </p>
       </header>
@@ -347,6 +432,7 @@
           <li><a href="#recipe-field">Field</a></li>
           <li><a href="#recipe-meter">Meter</a></li>
           <li><a href="#recipe-progress">Progress</a></li>
+          <li><a href="#recipe-select">Select</a></li>
         </ul>
       </nav>
 
@@ -866,6 +952,59 @@
           <li><code>render</code> prop and state-driven <code>className</code> / <code>style</code> callbacks.</li>
         </ul>
       </section>
+
+      <section id="recipe-select" data-recipe="select" aria-labelledby="recipe-select-heading">
+        <h2 id="recipe-select-heading">Select</h2>
+        <p>
+          A native <code>select</code> with <code>appearance: base-select</code> and a <code>button</code> holding
+          <code>selectedcontent</code>. Options carry icons, <code>optgroup</code> and <code>hr</code> organize them,
+          and keyboard, typeahead, submission, reset and <code>required</code> validation stay native. The
+          placeholder is an empty-value option, styled through <code>:has()</code>.
+        </p>
+
+        <div class="recipe-select-demo">
+          <form data-select-form>
+            <label for="recipe-select-fruit">Fruit</label>
+            <select id="recipe-select-fruit" class="recipe-select" name="fruit" required>
+              <button><selectedcontent></selectedcontent></button>
+              <option value="">Choose a fruit</option>
+              <optgroup label="Citrus">
+                <option value="lemon"><span aria-hidden="true">🍋</span> Lemon</option>
+                <option value="orange"><span aria-hidden="true">🍊</span> Orange</option>
+              </optgroup>
+              <optgroup label="Berries">
+                <option value="strawberry"><span aria-hidden="true">🍓</span> Strawberry</option>
+                <option value="blueberry"><span aria-hidden="true">🫐</span> Blueberry</option>
+              </optgroup>
+              <hr />
+              <option value="kiwi"><span aria-hidden="true">🥝</span> Kiwi</option>
+            </select>
+            <div>
+              <button type="submit" class="recipe-field-button recipe-field-button--primary">Order fruit</button>
+              <button type="reset" class="recipe-field-button">Reset choice</button>
+            </div>
+            <output class="recipe-status" aria-live="polite">No order yet.</output>
+          </form>
+        </div>
+
+        <h3>Base UI parity gaps</h3>
+        <ul>
+          <li>
+            Multiple selection in a dropdown (<code>multiple</code>). Use <code>ngui-combobox</code> with
+            <code>multiple</code>, or the Checkbox Group element (<code>ngui-checkbox-group</code>).
+          </li>
+          <li>A filterable select. Use <code>ngui-combobox</code>.</li>
+          <li>
+            Item alignment with the trigger (<code>alignItemWithTrigger</code>). The picker is placed beside the
+            select.
+          </li>
+          <li>
+            Scroll arrows (<code>Select.ScrollUpArrow</code> and <code>Select.ScrollDownArrow</code>). A long picker
+            scrolls natively.
+          </li>
+          <li>A backdrop (<code>Select.Backdrop</code>).</li>
+        </ul>
+      </section>
     </main>
 
     <script>
@@ -1051,6 +1190,19 @@
           progress.removeAttribute('aria-valuetext');
           status.textContent = 'Preparing upload…';
           files.setAttribute('aria-busy', 'true');
+        });
+      })();
+
+      // Select recipe
+      (() => {
+        const form = document.querySelector('[data-select-form]');
+        const status = form.querySelector('output');
+        form.addEventListener('submit', (event) => {
+          event.preventDefault();
+          status.textContent = `Ordered: ${String(new FormData(form).get('fruit'))}`;
+        });
+        form.addEventListener('reset', () => {
+          status.textContent = 'No order yet.';
         });
       })();
     </script>
