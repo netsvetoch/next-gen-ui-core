@@ -172,6 +172,68 @@ test('treats direct ngui-toggle children with a non-empty value as items in docu
   }
 });
 
+test('manages items that upgrade after a group inserted into a connected container', async () => {
+  const markup = `
+    <ngui-toggle-group disabled aria-label="Inserted group">
+      <ngui-toggle value="a" pressed><button type="button">A</button></ngui-toggle>
+      <ngui-toggle value="b" pressed><button type="button">B</button></ngui-toggle>
+    </ngui-toggle-group>
+  `;
+  const template = document.createElement('template');
+  template.innerHTML = markup;
+  const inserts: Array<[string, (container: HTMLElement) => void]> = [
+    ['innerHTML', (container) => (container.innerHTML = markup)],
+    ['cloneNode', (container) => container.append(template.content.cloneNode(true))],
+    ['importNode', (container) => container.append(document.importNode(template.content, true))],
+  ];
+
+  for (const [method, insert] of inserts) {
+    const container = mount<HTMLDivElement>('<div></div>');
+    insert(container);
+    const group = getGroup(container);
+    const items = getItems(group);
+    const [first, second] = getButtons(group);
+    let changeCount = 0;
+    group.addEventListener('change', () => {
+      changeCount += 1;
+    });
+
+    expect(group.value, method).toEqual(['a']);
+    expect(items.map((item) => item.hasAttribute('focusgroup')), method).toEqual([false, false]);
+    expect([first!.disabled, second!.disabled], method).toEqual([true, true]);
+    second!.click();
+    expect(changeCount, method).toBe(0);
+
+    group.disabled = false;
+    await userEvent.click(second!);
+    expect(group.value, method).toEqual(['b']);
+    expect(changeCount, method).toBe(1);
+
+    await userEvent.keyboard('{ArrowRight}');
+    expect(document.activeElement, method).toBe(first);
+    container.remove();
+  }
+});
+
+test('manages items whose element is defined after the group connects', async () => {
+  // A separate constructor and name keep the definition pending until the group exists.
+  class LateToggle extends NguiToggleElement {}
+  const group = mount<NguiToggleGroupElement>(`
+    <ngui-toggle-group disabled aria-label="Late definition">
+      <late-toggle value="a" pressed><button type="button">A</button></late-toggle>
+      <late-toggle value="b" pressed><button type="button">B</button></late-toggle>
+    </ngui-toggle-group>
+  `);
+
+  customElements.define('late-toggle', LateToggle);
+  await customElements.whenDefined('late-toggle');
+
+  const items = getItems(group);
+  expect(group.value).toEqual(['a']);
+  expect(items.map((item) => item.disabled)).toEqual([true, true]);
+  expect(items.map((item) => item.hasAttribute('focusgroup'))).toEqual([false, false]);
+});
+
 test('updates arrow navigation membership as children change and restores authored focusgroup', async () => {
   const group = mount<NguiToggleGroupElement>(`
     <ngui-toggle-group aria-label="Changing membership">

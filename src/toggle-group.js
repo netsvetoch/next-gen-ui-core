@@ -212,6 +212,22 @@ export class NguiToggleGroupElement extends HTMLElement {
     }
   }
 
+  /**
+   * A parser-created group connects before its children upgrade, and an upgrade
+   * produces no mutation record.
+   */
+  #upgradeChildren() {
+    for (const child of this.children) {
+      if (!child.localName.includes('-') || child.matches(':defined')) continue
+      customElements.upgrade(child)
+      if (child.matches(':defined')) continue
+      // Not registered yet, so reconcile again once it is.
+      customElements.whenDefined(child.localName).then(() => {
+        if (this.#connected && child.parentElement === this) this.#reconcile()
+      })
+    }
+  }
+
   /** @returns {NguiToggleElement[]} */
   #findItems() {
     /** @type {NguiToggleElement[]} */
@@ -266,6 +282,7 @@ export class NguiToggleGroupElement extends HTMLElement {
    *   as single selection; leaving keeps the first pressed item, ignoring press order.
    */
   #reconcile(latestPressed = null, multipleChange = null) {
+    this.#upgradeChildren()
     if (this.#observer) {
       const pendingLatestPressed = this.#latestPressedFrom(this.#observer.takeRecords())
       if (pendingLatestPressed) latestPressed = pendingLatestPressed

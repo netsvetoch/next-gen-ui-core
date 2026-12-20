@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-20T12:27:54.392Z",
+  "generatedAt": "2026-12-20T12:42:29.472Z",
   "browser": {
     "version": "162.0.8228.0",
     "platform": "Windows",
@@ -19,7 +19,7 @@
     "status": "passed",
     "files": 17,
     "tests": {
-      "passed": 265,
+      "passed": 267,
       "failed": 0,
       "skipped": 0,
       "pending": 0
@@ -169,7 +169,7 @@
         "file": "tests/browser/toggle-group.test.ts",
         "status": "passed",
         "tests": {
-          "passed": 24,
+          "passed": 26,
           "failed": 0,
           "skipped": 0,
           "pending": 0
