@@ -206,10 +206,16 @@ export class NguiTooltipElement extends HTMLElement {
     if (!nextToken) return
 
     const tokens = splitTokens(trigger.getAttribute('aria-describedby'))
-    if (!tokens.includes(nextToken)) {
+    const firstHintIndex = tokens.indexOf(nextToken)
+    if (firstHintIndex === -1) {
       tokens.push(nextToken)
       this.#ownedDescriptionToken.set(trigger, nextToken)
       setAttributeIfChanged(trigger, 'aria-describedby', tokens.join(' '))
+    } else if (tokens.lastIndexOf(nextToken) !== firstHintIndex) {
+      const deduplicated = tokens.filter(
+        (token, index) => token !== nextToken || index === firstHintIndex
+      )
+      setAttributeIfChanged(trigger, 'aria-describedby', deduplicated.join(' '))
     }
   }
 

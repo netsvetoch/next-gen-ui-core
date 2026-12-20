@@ -166,17 +166,19 @@ test('merges hint description once before interaction while preserving existing 
   expect(surface.getAttribute('role')).toBe('tooltip');
   expect(host.open).toBe(false);
 
-  // Author token already matching the hint ID must not be duplicated and must survive release.
+  // Keep the first author-provided hint reference in place, including after release.
   const preAuthoredHintId = nextId('pre-authored-hint');
   const preAuthoredHelpId = nextId('pre-authored-help');
+  const preAuthoredDetailsId = nextId('pre-authored-details');
   const preAuthored = createTooltipFixture({
     hintId: preAuthoredHintId,
-    ariaDescribedBy: `${preAuthoredHelpId} ${preAuthoredHintId}`,
+    ariaDescribedBy: `${preAuthoredHelpId} ${preAuthoredHintId} ${preAuthoredDetailsId} ${preAuthoredHintId}`,
     hintRole: 'tooltip',
   });
   expect(preAuthored.trigger.getAttribute('aria-describedby')?.split(/\s+/)).toEqual([
     preAuthoredHelpId,
     preAuthoredHintId,
+    preAuthoredDetailsId,
   ]);
 
   const parking = mount<HTMLDivElement>('<div></div>');
@@ -187,6 +189,7 @@ test('merges hint description once before interaction while preserving existing 
   expect(preAuthored.trigger.getAttribute('aria-describedby')?.split(/\s+/)).toEqual([
     preAuthoredHelpId,
     preAuthoredHintId,
+    preAuthoredDetailsId,
   ]);
   expect(preAuthored.surface.getAttribute('role')).toBe('tooltip');
 });
