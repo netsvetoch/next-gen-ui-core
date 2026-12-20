@@ -65,6 +65,7 @@ export class NguiAutocompleteElement extends HTMLElement {
     super()
     this.#popup = createPickerPopup(this, this.#internals, {
       getOptions,
+      findParts: () => ({ input: this.#findInput(), surface: this.#findSurface() }),
       getAutocomplete: () => this.#mode(),
       opensOnClick: () => this.hasAttribute('open-on-click'),
       onClose: () => {
@@ -299,6 +300,7 @@ export class NguiAutocompleteElement extends HTMLElement {
   /** @param {KeyboardEvent} event */
   #onKeyDown(event) {
     if (event.defaultPrevented || event.isComposing || event.key !== 'Enter') return
+    if (!this.#popup.current) return
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
     const option = this.#popup.highlighted
     if (!option) return

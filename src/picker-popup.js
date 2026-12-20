@@ -28,11 +28,14 @@ const isEnabled = (element) => element.getAttribute('aria-disabled') !== 'true'
  * @param {(reason: { escape: boolean, trigger: boolean }) => void} [config.onClose] Runs after
  *   the popup closes.
  * @param {() => void} [config.onPointerLeave] Runs when the pointer leaves the popup.
+ * @param {() => { input: Element | null, surface: Element | null }} [config.findParts] Finds the
+ *   parts the host would bind now. Until the host rebinds, a part it has since replaced or moved
+ *   must not act for the host.
  */
 export function createPickerPopup(
   host,
   internals,
-  { getOptions, getAutocomplete, opensOnClick = () => true, onClose, onPointerLeave }
+  { getOptions, getAutocomplete, opensOnClick = () => true, onClose, onPointerLeave, findParts }
 ) {
   const semantics = createAttributeTracker()
   const highlighting = createAttributeTracker()
@@ -77,6 +80,15 @@ export function createPickerPopup(
   /** Whether the input's state keeps the popup closed. */
   const isLocked = () => Boolean(input && (input.matches(':disabled') || input.readOnly))
 
+  /** Whether the bound parts are still the ones the host would bind. */
+  const isCurrent = () => {
+    if (!input || !surface) return false
+    if (!host.contains(input) || !host.contains(surface)) return false
+    if (!findParts) return true
+    const parts = findParts()
+    return parts.input === input && parts.surface === surface
+  }
+
   /** @param {EventTarget | null} node */
   const isInside = (node) =>
     node instanceof Node && (host.contains(node) || Boolean(surface?.contains(node)))
@@ -86,7 +98,7 @@ export function createPickerPopup(
    * @returns {HTMLElement | null} The option of this popup that contains `target`.
    */
   const optionFrom = (target) => {
-    if (!(target instanceof Node)) return null
+    if (!(target instanceof Node) || !isCurrent()) return null
     return findOptions().find((option) => option.contains(target)) ?? null
   }
 
@@ -133,6 +145,18 @@ export function createPickerPopup(
       filtered.add(part)
       // An author may start the part hidden, so showing it removes the attribute.
       filtering.set(part, 'hidden', anyVisible ? '' : null)
+    }
+
+    // Nodes that left the managed collection get their own `hidden` back at once.
+    const managed = new Set([
+      ...options,
+      ...(list?.querySelectorAll('[role="group"]') ?? []),
+      ...(surface?.querySelectorAll('[data-empty]') ?? []),
+    ])
+    for (const element of filtered) {
+      if (managed.has(element)) continue
+      filtering.release(element)
+      filtered.delete(element)
     }
   }
 
@@ -311,7 +335,12 @@ export function createPickerPopup(
 
     /** The option that Enter would choose. */
     get highlighted() {
-      return isOpen() ? highlighted : null
+      return isOpen() && isCurrent() ? highlighted : null
+    },
+
+    /** Whether the bound parts are still the host's current ones. */
+    get current() {
+      return isCurrent()
     },
 
     optionFrom,

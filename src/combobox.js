@@ -107,6 +107,7 @@ export class NguiComboboxElement extends HTMLElement {
     this.#popup = createPickerPopup(this, this.#internals, {
       getOptions: getValueOptions,
       getAutocomplete: () => 'list',
+      findParts: () => ({ input: this.#findInput(), surface: this.#findSurface() }),
       onClose: ({ escape, trigger }) => {
         this.#query = ''
         // Escape keeps the text. An emptied input stays empty for Enter or
@@ -559,7 +560,7 @@ export class NguiComboboxElement extends HTMLElement {
 
   /** @param {KeyboardEvent} event */
   #onKeyDown(event) {
-    if (event.defaultPrevented || event.isComposing) return
+    if (event.defaultPrevented || event.isComposing || !this.#popup.current) return
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
     if (event.key === 'Backspace') {
       if (!this.hasAttribute('multiple') || this.#input?.value !== '' || this.#isLocked()) return

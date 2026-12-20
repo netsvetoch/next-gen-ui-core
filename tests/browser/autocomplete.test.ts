@@ -535,3 +535,40 @@ registerLifecycleTests<NguiAutocompleteElement, HTMLInputElement>({
     return host.querySelector('input')?.value ?? '';
   },
 });
+
+test('ignores an option of a replaced surface before the parts are rebound', async () => {
+  const { host, input, surface, submissions } = page({ attributes: 'submit-on-select' });
+  await userEvent.click(input);
+  await userEvent.type(input, 'm');
+  expect(host.open).toBe(true);
+
+  const stale = getOption(surface, 'Mexico');
+  const replacement = surface.cloneNode(true) as HTMLElement;
+  surface.replaceWith(replacement);
+  const events: string[] = [];
+  input.addEventListener('input', () => events.push('input'));
+  input.addEventListener('change', () => events.push('change'));
+  const before = input.value;
+  stale.click();
+
+  expect(input.value).toBe(before);
+  expect(events).toEqual([]);
+  expect(submissions).toEqual([]);
+});
+
+test('releases the filter of an option that leaves the list', async () => {
+  const { host, input, surface } = page();
+  await userEvent.click(input);
+  await userEvent.fill(input, 'ca');
+  const mexico = getOption(surface, 'Mexico');
+  expect(mexico.hasAttribute('hidden')).toBe(true);
+
+  const elsewhere = document.createElement('div');
+  document.body.appendChild(elsewhere);
+  mounted.push(elsewhere);
+  elsewhere.appendChild(mexico);
+  await nextTask();
+
+  expect(host.open).toBe(true);
+  expect(mexico.hasAttribute('hidden')).toBe(false);
+});

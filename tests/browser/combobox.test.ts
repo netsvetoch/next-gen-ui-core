@@ -1109,3 +1109,52 @@ test('selects and labels only the first enabled option of those sharing a value'
     Array.from(host.querySelectorAll('[aria-selected="true"]'), (option) => option.textContent),
   ).toEqual(['Canada']);
 });
+
+test('ignores an option of a replaced surface before the parts are rebound', async () => {
+  const { root, host, input, surface } = form({ attributes: 'name="country"', selected: 'ca' });
+  await userEvent.click(input);
+  expect(host.open).toBe(true);
+
+  const stale = getOption(surface, 'mx');
+  const replacement = surface.cloneNode(true) as HTMLElement;
+  surface.replaceWith(replacement);
+  // The mutation observer has not run yet.
+  stale.click();
+
+  expect(submitted(root)).toEqual([['country', 'ca']]);
+  expect(host.value).toBe('ca');
+
+  await nextTask();
+  stale.click();
+  expect(submitted(root)).toEqual([['country', 'ca']]);
+});
+
+test('ignores Enter on a replaced input before the parts are rebound', async () => {
+  const { root, host, input } = form({ attributes: 'name="country"', selected: 'ca' });
+  await userEvent.click(input);
+  await userEvent.keyboard('{ArrowDown}');
+  const replacement = input.cloneNode(true) as HTMLInputElement;
+  input.replaceWith(replacement);
+  input.value = '';
+  input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+
+  expect(host.value).toBe('ca');
+  expect(submitted(root)).toEqual([['country', 'ca']]);
+});
+
+test('releases the filter of an option that leaves the list', async () => {
+  const { host, input, surface } = page();
+  await userEvent.click(input);
+  await userEvent.fill(input, 'ca');
+  const mexico = getOption(surface, 'mx');
+  expect(mexico.hasAttribute('hidden')).toBe(true);
+
+  const elsewhere = document.createElement('div');
+  document.body.appendChild(elsewhere);
+  mounted.push(elsewhere);
+  elsewhere.appendChild(mexico);
+  await nextTask();
+
+  expect(host.open).toBe(true);
+  expect(mexico.hasAttribute('hidden')).toBe(false);
+});
