@@ -78,7 +78,7 @@
 ## 7. Autocomplete
 
 - [x] 7.1 Implement `ngui-autocomplete` in `src/autocomplete.js`: `mode` and its `aria-autocomplete` mapping, list filtering, inline completion for `both` and `inline`, `open-on-click`, `auto-highlight` and `"always"`, choosing with one `input` and one `change` event (and no second native `change` on blur), `submit-on-select` and `--clear`. Add `tests/browser/autocomplete.test.ts` for every scenario plus the lifecycle cases. Verify that the file passes.
-- [ ] 7.2 Add Storybook stories for a search box in `list` mode, `both` with inline completion, `submit-on-select` in a search form, and `none` with a static list. Verify that `pnpm build-storybook` succeeds and that keyboard and pointer flows behave as specified.
+- [x] 7.2 Add Storybook stories for a search box in `list` mode, `both` with inline completion, `submit-on-select` in a search form, and `none` with a static list. Verify that `pnpm build-storybook` succeeds and that keyboard and pointer flows behave as specified.
 
 ## 8. Integration and release checks
 
