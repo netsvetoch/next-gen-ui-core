@@ -1,6 +1,7 @@
 import {
   createAttributeTracker,
   createLifecycleController,
+  normalizeGroupValue,
   syncCustomState,
   toggleAttributeIfChanged,
 } from './lifecycle.js'
@@ -53,19 +54,6 @@ function setCheckboxIndeterminate(checkbox, indeterminate) {
   if (checkbox instanceof NguiCheckboxElement) {
     checkbox.indeterminate = indeterminate
   }
-}
-
-/**
- * @param {unknown} value
- * @returns {string[]}
- */
-function normalizeGroupValue(value) {
-  if (value === null || value === undefined) return []
-  if (typeof value === 'string') return [value]
-  if (Array.isArray(value) || value instanceof Set) {
-    return Array.from(value, (entry) => String(entry))
-  }
-  return [String(value)]
 }
 
 /**

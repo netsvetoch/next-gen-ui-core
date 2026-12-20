@@ -1,6 +1,7 @@
 import {
   createAttributeTracker,
   createLifecycleController,
+  normalizeGroupValue,
   setAttributeIfChanged,
   toggleAttributeIfChanged,
 } from './lifecycle.js'
@@ -9,19 +10,6 @@ import { NguiToggleElement } from './toggle.js'
 /**
  * @typedef {ElementInternals & { role: string | null }} InternalsWithRole
  */
-
-/**
- * @param {unknown} value
- * @returns {string[]}
- */
-function normalizeGroupValue(value) {
-  if (value === null || value === undefined) return []
-  if (typeof value === 'string') return [value]
-  if (Array.isArray(value) || value instanceof Set) {
-    return Array.from(value, (entry) => String(entry))
-  }
-  return [String(value)]
-}
 
 /**
  * Autonomous custom element coordinating direct `ngui-toggle[value]` children

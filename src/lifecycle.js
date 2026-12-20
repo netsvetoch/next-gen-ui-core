@@ -178,6 +178,20 @@ export function createAttributeTracker() {
 }
 
 /**
+ * Normalizes a group value to an array of strings.
+ * @param {unknown} value
+ * @returns {string[]}
+ */
+export function normalizeGroupValue(value) {
+  if (value === null || value === undefined) return []
+  if (typeof value === 'string') return [value]
+  if (Array.isArray(value) || value instanceof Set) {
+    return Array.from(value, (entry) => String(entry))
+  }
+  return [String(value)]
+}
+
+/**
  * Updates membership in an `ElementInternals.states` set only when it differs.
  * @param {ElementInternals} internals
  * @param {string} name
