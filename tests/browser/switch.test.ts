@@ -543,6 +543,68 @@ test('rebinds to the next eligible direct checkbox when the first one changes ty
   expect(host.matches(':state(checked)')).toBe(true);
 });
 
+test('keeps a checked write made right after the input is replaced', async () => {
+  const form = mount<HTMLFormElement>(`
+    <form>
+      <ngui-switch>
+        <input type="checkbox" name="replaced" value="yes" aria-label="Replaced switch">
+      </ngui-switch>
+    </form>
+  `);
+  const host = form.querySelector<NguiSwitchElement>('ngui-switch')!;
+  const replacement = getInput(host).cloneNode() as HTMLInputElement;
+  let events = 0;
+  for (const type of ['click', 'input', 'change']) {
+    form.addEventListener(type, () => {
+      events += 1;
+    });
+  }
+
+  getInput(host).replaceWith(replacement);
+  host.checked = true;
+
+  expect(host.checked).toBe(true);
+  expect(replacement.checked).toBe(true);
+  expect(host.matches(':state(checked)')).toBe(true);
+  await nextMicrotask();
+  expect(replacement.checked).toBe(true);
+  expect(host.matches(':state(checked)')).toBe(true);
+  expect(new FormData(form).getAll('replaced')).toEqual(['yes']);
+  expect(events).toBe(0);
+});
+
+test('keeps checked writes made on a detached host, with or without its input', async () => {
+  for (const hasInput of [true, false]) {
+    const form = mount<HTMLFormElement>('<form></form>');
+    const host = document.createElement('ngui-switch') as NguiSwitchElement;
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.name = 'detached';
+    input.value = 'yes';
+    let events = 0;
+    for (const type of ['click', 'input', 'change']) {
+      input.addEventListener(type, () => {
+        events += 1;
+      });
+    }
+    if (hasInput) host.append(input);
+
+    host.checked = true;
+    expect(host.checked).toBe(true);
+    expect(input.checked).toBe(hasInput);
+
+    form.append(host);
+    if (!hasInput) host.append(input);
+    await nextMicrotask();
+
+    expect(input.checked).toBe(true);
+    expect(host.checked).toBe(true);
+    expect(host.matches(':state(checked)')).toBe(true);
+    expect(new FormData(form).getAll('detached')).toEqual(['yes']);
+    expect(events).toBe(0);
+  }
+});
+
 registerLifecycleTests<NguiSwitchElement, HTMLInputElement>({
   name: 'ngui-switch',
   actionEvent: 'change',
@@ -573,7 +635,8 @@ registerLifecycleTests<NguiSwitchElement, HTMLInputElement>({
   },
   readState(host) {
     return {
-      checked: host.checked,
+      // A detached host reads its native input, which still toggles on click.
+      checked: host.isConnected ? host.checked : undefined,
       hasCheckedState: host.matches(':state(checked)'),
       hasIndeterminateState: host.matches(':state(indeterminate)'),
       readonly: host.readonly,

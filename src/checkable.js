@@ -27,6 +27,8 @@ export function createCheckableInput(
   let input = null
   /** @type {HTMLInputElement | null} */
   let boundInput = null
+  /** @type {boolean | null} A `checked` write waiting for an input to bind. */
+  let pendingChecked = null
 
   /** @returns {HTMLInputElement | null} */
   function findInput() {
@@ -192,6 +194,11 @@ export function createCheckableInput(
       input = nextInput
     }
 
+    if (nextInput && pendingChecked !== null) {
+      nextInput.checked = pendingChecked
+      pendingChecked = null
+    }
+
     if (nextInput !== boundInput) {
       const signal = lifecycle.rebind()
       boundInput = nextInput
@@ -206,14 +213,21 @@ export function createCheckableInput(
   return {
     /** @returns {boolean} */
     get checked() {
-      return activeInput()?.checked ?? false
+      // Looked up on each access: the host may be detached, or its input
+      // replaced before the observer has run.
+      return pendingChecked ?? findInput()?.checked ?? false
     },
     /** @param {boolean} value */
     set checked(value) {
-      const active = activeInput()
-      if (!active) return
-      active.checked = Boolean(value)
-      sync()
+      const current = findInput()
+      if (!current) {
+        pendingChecked = Boolean(value)
+        return
+      }
+      pendingChecked = null
+      current.checked = Boolean(value)
+      // A connected host binds a replacement now so its state is current.
+      if (lifecycle.signal) reconcile()
     },
     /** @returns {boolean} */
     get indeterminate() {

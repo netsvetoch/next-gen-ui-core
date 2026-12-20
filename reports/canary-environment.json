@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-20T11:59:47.417Z",
+  "generatedAt": "2026-12-20T12:17:02.752Z",
   "browser": {
     "version": "162.0.8228.0",
     "platform": "Windows",
@@ -19,7 +19,7 @@
     "status": "passed",
     "files": 17,
     "tests": {
-      "passed": 252,
+      "passed": 258,
       "failed": 0,
       "skipped": 0,
       "pending": 0
@@ -59,7 +59,7 @@
         "file": "tests/browser/checkbox-group.test.ts",
         "status": "passed",
         "tests": {
-          "passed": 17,
+          "passed": 18,
           "failed": 0,
           "skipped": 0,
           "pending": 0
@@ -69,7 +69,7 @@
         "file": "tests/browser/checkbox.test.ts",
         "status": "passed",
         "tests": {
-          "passed": 14,
+          "passed": 16,
           "failed": 0,
           "skipped": 0,
           "pending": 0
@@ -149,7 +149,7 @@
         "file": "tests/browser/switch.test.ts",
         "status": "passed",
         "tests": {
-          "passed": 17,
+          "passed": 19,
           "failed": 0,
           "skipped": 0,
           "pending": 0
@@ -169,7 +169,7 @@
         "file": "tests/browser/toggle-group.test.ts",
         "status": "passed",
         "tests": {
-          "passed": 22,
+          "passed": 23,
           "failed": 0,
           "skipped": 0,
           "pending": 0
