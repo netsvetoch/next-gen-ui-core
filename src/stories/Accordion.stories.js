@@ -98,6 +98,8 @@ export default {
           '- Observe `:state(open)` on `<ngui-accordion>`, which matches when any direct item is open after native `toggle` events settle.',
           '- Every item stays independently collapsible, so even in `exclusive` mode users can close the active item to leave the group empty.',
           '',
+          '**Moving items between accordions:** Managed `name` attributes update in a mutation observer after a DOM move. If you move a closed `<details>` out of an exclusive accordion and open it synchronously, the browser can still close the previously open item in the source accordion. To open the moved item safely, wait until after the move’s mutation observer runs (for example, `destination.append(item); await Promise.resolve(); item.open = true;`).',
+          '',
           '**Keyboard navigation:** Uses native document `Tab` order across summaries and toggles each summary with `Enter` or `Space`. No arrow-key interception or roving `tabindex` is added.',
         ].join('\n'),
       },

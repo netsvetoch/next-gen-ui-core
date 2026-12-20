@@ -441,6 +441,38 @@ test('releases and rebinds owned names across item transfers and replacements', 
   );
 });
 
+test.each([
+  { timing: 'before regrouping', waitForRegrouping: false },
+  { timing: 'after regrouping', waitForRegrouping: true },
+])('opens a transferred closed item $timing', async ({ waitForRegrouping }) => {
+  const source = mount<NguiAccordionElement>(
+    `<ngui-accordion exclusive>
+      <details open><summary>Source open item</summary></details>
+      <details><summary>Transferred item</summary></details>
+    </ngui-accordion>`,
+  );
+  const destination = mount<NguiAccordionElement>(
+    `<ngui-accordion exclusive>
+      <details open><summary>Destination open item</summary></details>
+    </ngui-accordion>`,
+  );
+  const [sourceItem, transferredItem] = getItems(source);
+  const [destinationItem] = getItems(destination);
+
+  destination.appendChild(transferredItem);
+  if (waitForRegrouping) await Promise.resolve();
+  transferredItem.open = true;
+
+  // Native grouping closes the open item whose name currently matches.
+  expect(transferredItem.open).toBe(true);
+  expect(sourceItem.open).toBe(waitForRegrouping);
+  expect(destinationItem.open).toBe(!waitForRegrouping);
+
+  await nextMicrotask();
+  expect(transferredItem.getAttribute('name')).toBe(destinationItem.getAttribute('name'));
+  expect(transferredItem.open).toBe(waitForRegrouping);
+});
+
 test('releases owned names and clears :state(open) on disconnect, then restores on reconnect', async () => {
   mountStateStyles();
 
