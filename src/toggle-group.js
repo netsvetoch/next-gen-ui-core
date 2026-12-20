@@ -204,7 +204,11 @@ export class NguiToggleGroupElement extends HTMLElement {
     if (oldValue === newValue) return
     this.#syncRole()
     if (this.#connected) {
-      this.#reconcile(null, name === 'multiple' && newValue === null)
+      /** @type {'entering' | 'leaving' | null} */
+      let multipleChange = null
+      if (name === 'multiple' && oldValue === null) multipleChange = 'entering'
+      if (name === 'multiple' && newValue === null) multipleChange = 'leaving'
+      this.#reconcile(null, multipleChange)
     }
   }
 
@@ -258,9 +262,10 @@ export class NguiToggleGroupElement extends HTMLElement {
 
   /**
    * @param {NguiToggleElement | null} [latestPressed]
-   * @param {boolean} [leavingMultiple] Keep the first pressed item, ignoring press order.
+   * @param {'entering' | 'leaving' | null} [multipleChange] Entering settles pending presses
+   *   as single selection; leaving keeps the first pressed item, ignoring press order.
    */
-  #reconcile(latestPressed = null, leavingMultiple = false) {
+  #reconcile(latestPressed = null, multipleChange = null) {
     if (this.#observer) {
       const pendingLatestPressed = this.#latestPressedFrom(this.#observer.takeRecords())
       if (pendingLatestPressed) latestPressed = pendingLatestPressed
@@ -299,11 +304,12 @@ export class NguiToggleGroupElement extends HTMLElement {
       for (const item of items) this.#attributes.release(item)
     }
 
-    if (!this.multiple) {
+    // On entering multiple mode, presses still pending were made in single mode.
+    if (!this.multiple || multipleChange === 'entering') {
       const pressed = items.filter((item) => item.pressed)
       if (pressed.length > 1) {
         const keep =
-          !leavingMultiple && latestPressed && pressed.includes(latestPressed)
+          multipleChange !== 'leaving' && latestPressed && pressed.includes(latestPressed)
             ? latestPressed
             : pressed[0]
         for (const item of pressed) {

@@ -503,6 +503,32 @@ test('keeps the first item in document order when multiple is removed before or 
   }
 });
 
+test('resolves a pending script press in single mode before entering multiple mode', async () => {
+  for (const settle of [false, true]) {
+    const group = mount<NguiToggleGroupElement>(`
+      <ngui-toggle-group aria-label="Enter multiple mode">
+        <ngui-toggle value="a" pressed><button type="button">A</button></ngui-toggle>
+        <ngui-toggle value="b"><button type="button">B</button></ngui-toggle>
+      </ngui-toggle-group>
+    `);
+    const items = getItems(group);
+    let changeCount = 0;
+    group.addEventListener('change', () => {
+      changeCount += 1;
+    });
+
+    items[1]!.pressed = true;
+    if (settle) await nextMicrotask();
+    group.multiple = true;
+
+    expect(group.value, `settle: ${settle}`).toEqual(['b']);
+    await nextMicrotask();
+    expect(group.value, `settle: ${settle}`).toEqual(['b']);
+    expect(changeCount, `settle: ${settle}`).toBe(0);
+    group.remove();
+  }
+});
+
 test('set value in single mode presses only one matching item silently', () => {
   const group = mount<NguiToggleGroupElement>(`
     <ngui-toggle-group aria-label="Density">
