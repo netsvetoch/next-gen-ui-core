@@ -1,22 +1,22 @@
 {
-  "generatedAt": "2026-12-20T04:53:19.245Z",
+  "generatedAt": "2026-12-20T04:55:15.334Z",
   "browser": null,
   "launchOptions": null,
   "results": {
     "status": "passed",
     "files": 1,
     "tests": {
-      "passed": 12,
+      "passed": 15,
       "failed": 0,
       "skipped": 0,
       "pending": 0
     },
     "suites": [
       {
-        "file": "tests/browser/checkbox.test.ts",
+        "file": "tests/browser/switch.test.ts",
         "status": "passed",
         "tests": {
-          "passed": 12,
+          "passed": 15,
           "failed": 0,
           "skipped": 0,
           "pending": 0

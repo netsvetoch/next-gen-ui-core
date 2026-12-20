@@ -18,7 +18,7 @@
 ## 4. Checkbox and switch
 
 - [x] 4.1 Implement the shared checkable-input helper and `ngui-checkbox` in `src/checkbox.js` (`checked`, `indeterminate`, `readonly`, `:state(checked|indeterminate|readonly)`, capture-phase `input` clearing and form `reset` resync). Add `tests/browser/checkbox.test.ts` for every checkbox scenario, plus the shared lifecycle cases from `tests/browser/lifecycle.ts`. Verify that the file passes.
-- [ ] 4.2 Implement `ngui-switch` in `src/switch.js` on the same helper, with a `role="switch"` default that keeps the author's role and a never-mixed state. Add `tests/browser/switch.test.ts` for every switch scenario and the lifecycle cases. Verify that the file passes.
+- [x] 4.2 Implement `ngui-switch` in `src/switch.js` on the same helper, with a `role="switch"` default that keeps the author's role and a never-mixed state. Add `tests/browser/switch.test.ts` for every switch scenario and the lifecycle cases. Verify that the file passes.
 - [ ] 4.3 Add Checkbox and Switch Storybook stories showing `appearance: none` styling with `:state()`-driven indicator and thumb markup, enclosing and sibling labels, and read-only and mixed examples. Verify that `pnpm build-storybook` succeeds and the stories pass the a11y addon.
 
 ## 5. Checkbox group
