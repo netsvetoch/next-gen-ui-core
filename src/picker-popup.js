@@ -25,7 +25,7 @@ const isEnabled = (element) => element.getAttribute('aria-disabled') !== 'true'
  * @param {(list: Element) => HTMLElement[]} config.getOptions
  * @param {() => string} config.getAutocomplete The `aria-autocomplete` value.
  * @param {() => boolean} [config.opensOnClick] Whether clicking the input opens the popup.
- * @param {() => void} [config.onClose] Runs after the popup closes.
+ * @param {(reason: { escape: boolean }) => void} [config.onClose] Runs after the popup closes.
  * @param {() => void} [config.onPointerLeave] Runs when the pointer leaves the popup.
  */
 export function createPickerPopup(
@@ -48,6 +48,8 @@ export function createPickerPopup(
   /** @type {(option: HTMLElement) => boolean} */
   let matches = () => true
   let open = false
+  /** Whether Escape is closing the popup. */
+  let escaping = false
 
   /** @returns {Element | null} */
   const findList = () =>
@@ -139,7 +141,7 @@ export function createPickerPopup(
     if (next) return
     highlight(null)
     releaseFilter()
-    if (closed) onClose?.()
+    if (closed) onClose?.({ escape: escaping })
   }
 
   /** Reconciles filtering, the highlight and the input's semantics. */
@@ -203,7 +205,9 @@ export function createPickerPopup(
       if (!isOpen()) return
       // Also keeps a search input's text and an enclosing dialog open.
       event.preventDefault()
+      escaping = true
       hide()
+      escaping = false
       return
     }
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return

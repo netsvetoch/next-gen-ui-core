@@ -54,7 +54,7 @@
 
 ## 6. Combobox
 
-- [ ] 6.1 Implement filtering, highlight and single selection in `src/combobox.js` on top of the shared modules:
+- [x] 6.1 Implement filtering, highlight and single selection in `src/combobox.js` on top of the shared modules:
   - the `filter` modes and `lang` lookup;
   - Enter and Escape handling, label writing, reverting text, clearing on an empty commit, `--clear`, and `change` events.
 
