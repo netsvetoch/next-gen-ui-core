@@ -131,6 +131,12 @@ export class NguiTabsElement extends HTMLElement {
   /** @type {MutationObserver | null} */
   #tabAttributeObserver = null
 
+  /** @type {MutationObserver | null} */
+  #panelContentObserver = null
+
+  /** @type {HTMLElement | null} */
+  #observedPanel = null
+
   /** @type {Set<HTMLButtonElement>} */
   #boundTabs = new Set()
 
@@ -172,6 +178,17 @@ export class NguiTabsElement extends HTMLElement {
     this.#tabAttributeObserver = new MutationObserver(() => {
       this.#reconcile()
     })
+    this.#panelContentObserver = new MutationObserver((records) => {
+      const panel = this.#observedPanel
+      if (panel?.parentElement !== this) return
+
+      // Ignore changes to the panel attributes managed by the component itself.
+      if (records.some(({ target, attributeName }) =>
+        target !== panel || (attributeName !== 'tabindex' && attributeName !== 'hidden')
+      )) {
+        this.#syncPanelTabStop(panel, true)
+      }
+    })
 
     this.#lifecycle.onDisconnect(
       observeDirectChildren(this, () => {
@@ -185,6 +202,9 @@ export class NguiTabsElement extends HTMLElement {
       this.#hostAttributeObserver = null
       this.#tabAttributeObserver?.disconnect()
       this.#tabAttributeObserver = null
+      this.#panelContentObserver?.disconnect()
+      this.#panelContentObserver = null
+      this.#observedPanel = null
     })
 
     this.#reconcile()
@@ -306,6 +326,30 @@ export class NguiTabsElement extends HTMLElement {
         }
       }
     }
+  }
+
+  /** @param {HTMLElement | null} panel */
+  #observePanelContent(panel) {
+    if (panel === this.#observedPanel) return
+    this.#panelContentObserver?.disconnect()
+    this.#observedPanel = panel
+    if (panel) {
+      this.#panelContentObserver?.observe(panel, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+      })
+    }
+  }
+
+  /**
+   * @param {HTMLElement} panel
+   * @param {boolean} isSelected
+   */
+  #syncPanelTabStop(panel, isSelected) {
+    this.#attributes.set(panel, 'tabindex', isSelected && !hasFocusableContent(panel) ? '0' : null, {
+      defaultOnly: true,
+    })
   }
 
   /**
@@ -436,8 +480,8 @@ export class NguiTabsElement extends HTMLElement {
 
     const selectedTab =
       enabledPairs.find((pair) => pair.tab === this.#selectedTab)?.tab ?? null
-    const selectedPair =
-      selectedTab ? pairs.find((pair) => pair.tab === selectedTab) ?? null : null
+    const selectedPanel =
+      selectedTab ? pairs.find((pair) => pair.tab === selectedTab)?.panel ?? null : null
     const enabledPanels = new Set(enabledPairs.map((pair) => pair.panel))
 
     for (const tab of tabs) {
@@ -451,15 +495,14 @@ export class NguiTabsElement extends HTMLElement {
     }
 
     for (const panel of panels) {
-      const isSelected = panel === selectedPair?.panel
+      const isSelected = panel === selectedPanel
       if (isSelected) {
         this.#attributes.set(panel, 'hidden', null)
       } else {
         this.#attributes.set(panel, 'hidden', enabledPanels.has(panel) ? 'until-found' : '')
       }
-      this.#attributes.set(panel, 'tabindex', isSelected && !hasFocusableContent(panel) ? '0' : null, {
-        defaultOnly: true,
-      })
+      this.#syncPanelTabStop(panel, isSelected)
     }
+    this.#observePanelContent(selectedPanel)
   }
 }

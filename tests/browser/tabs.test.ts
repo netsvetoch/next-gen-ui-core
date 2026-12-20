@@ -375,6 +375,31 @@ test('Tab enters active panel when descendants do not participate in sequential 
   await userEvent.keyboard('{Tab}');
   expect(document.activeElement).toBe(reachableButton);
 
+  // Removing the last sequential control while the tab is focused makes the panel the next stop.
+  const mixedPanel = panels[2]!;
+  tabs[2].focus();
+  reachableButton.remove();
+  await nextMicrotask();
+  expect(mixedPanel.getAttribute('tabindex')).toBe('0');
+  await userEvent.keyboard('{Tab}');
+  expect(document.activeElement).toBe(mixedPanel);
+
+  // Adding the control back removes the fallback stop without reselecting the tab.
+  mixedPanel.append(reachableButton);
+  await nextMicrotask();
+  expect(mixedPanel.hasAttribute('tabindex')).toBe(false);
+  trailing!.focus();
+  await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
+  expect(document.activeElement).toBe(reachableButton);
+
+  // Disabling an existing control also restores the fallback stop.
+  tabs[2].focus();
+  reachableButton.disabled = true;
+  await nextMicrotask();
+  expect(mixedPanel.getAttribute('tabindex')).toBe('0');
+  await userEvent.keyboard('{Tab}');
+  expect(document.activeElement).toBe(mixedPanel);
+
   // Arrow navigation activates each panel; its non-rendered button must not replace the panel's tab stop.
   for (const index of [3, 4]) {
     tabs[index - 1].focus();
