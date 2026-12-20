@@ -46,7 +46,7 @@ A small internal module (not exported) binds one checkbox input for both `ngui-c
 - **Read-only.** A `click` listener calls `preventDefault()`. Native canceled-activation behavior then restores `checked` and `indeterminate` and suppresses `input` and `change`. This covers pointer clicks, Space and label clicks. The helper also sets `aria-readonly="true"` through the attribute tracker, which ARIA 1.2 allows on checkbox and switch.
 - **Switch role.** `ngui-switch` adds `role="switch"` with the tracker's `defaultOnly` option, so an author-provided role is kept. It forces `indeterminate = false`. The experimental native `switch` attribute was considered but is not required.
 
-Writing `input.checked` directly bypasses the host and cannot be observed. The documented write path is the host's `checked` property. Host states also resync on the next native event.
+Writing `input.checked` directly bypasses the host and cannot be observed. The documented write path is the host's `checked` property. Host states also resync on the next native event. Changes to the input's `checked` attribute are observed, and reconciliation reads the live property, so an already-edited input keeps its state.
 
 ### 3. Groups read their value from members on every access
 

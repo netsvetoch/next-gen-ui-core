@@ -165,7 +165,7 @@ export function createCheckableInput(
       observer.observe(host, { childList: true })
       for (const child of host.children) {
         if (child instanceof HTMLInputElement) {
-          observer.observe(child, { attributeFilter: ['type'] })
+          observer.observe(child, { attributeFilter: ['type', 'checked'] })
         }
       }
     }

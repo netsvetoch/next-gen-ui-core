@@ -544,3 +544,35 @@ registerLifecycleTests<NguiCheckboxElement, HTMLInputElement>({
     };
   },
 });
+
+test('follows `checked` attribute changes on pristine and edited inputs', async () => {
+  const host = mount<NguiCheckboxElement>(`
+    <ngui-checkbox>
+      <input type="checkbox" aria-label="Checked attribute">
+    </ngui-checkbox>
+  `);
+  const input = getInput(host);
+
+  input.setAttribute('checked', '');
+  await nextMicrotask();
+  expect(host.checked).toBe(true);
+  expect(host.matches(':state(checked)')).toBe(true);
+
+  input.removeAttribute('checked');
+  await nextMicrotask();
+  expect(host.checked).toBe(false);
+  expect(host.matches(':state(checked)')).toBe(false);
+
+  // Once checkedness is dirty, the attribute no longer drives the live value.
+  host.checked = false;
+  input.setAttribute('checked', '');
+  await nextMicrotask();
+  expect(host.checked).toBe(false);
+  expect(host.matches(':state(checked)')).toBe(false);
+
+  host.checked = true;
+  input.removeAttribute('checked');
+  await nextMicrotask();
+  expect(host.checked).toBe(true);
+  expect(host.matches(':state(checked)')).toBe(true);
+});

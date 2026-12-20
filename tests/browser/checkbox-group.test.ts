@@ -685,3 +685,33 @@ test('recalculates the parent when a member gains or loses read-only', async () 
   await nextMicrotask();
   expect([parent.checked, parent.indeterminate]).toEqual([false, true]);
 });
+
+test('recalculates the parent after `checked` attribute changes on pristine and edited members', async () => {
+  const group = mount<NguiCheckboxGroupElement>(`
+    <ngui-checkbox-group>
+      <ngui-checkbox parent><input type="checkbox" aria-label="All"></ngui-checkbox>
+      <ngui-checkbox data-a><input type="checkbox" value="a" aria-label="A"></ngui-checkbox>
+      <ngui-checkbox data-b><input type="checkbox" value="b" aria-label="B"></ngui-checkbox>
+    </ngui-checkbox-group>
+  `);
+  const parent = getCheckbox(group, '[parent]');
+  const a = getCheckbox(group, '[data-a]');
+  const b = getCheckbox(group, '[data-b]');
+
+  getInput(a).setAttribute('checked', '');
+  await nextMicrotask();
+  expect(a.matches(':state(checked)')).toBe(true);
+  expect(parent.indeterminate).toBe(true);
+
+  getInput(b).setAttribute('checked', '');
+  await nextMicrotask();
+  expect(parent.matches(':state(checked)')).toBe(true);
+  expect(parent.indeterminate).toBe(false);
+
+  b.checked = false;
+  getInput(b).removeAttribute('checked');
+  getInput(b).setAttribute('checked', '');
+  await nextMicrotask();
+  expect(b.matches(':state(checked)')).toBe(false);
+  expect(parent.indeterminate).toBe(true);
+});

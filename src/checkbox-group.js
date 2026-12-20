@@ -15,6 +15,7 @@ const OBSERVED_SUBTREE_ATTRIBUTE_FILTER = [
   'readonly',
   'type',
   'name',
+  'checked',
 ]
 
 /**
