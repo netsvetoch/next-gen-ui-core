@@ -42,6 +42,12 @@ export class NguiToggleGroupElement extends HTMLElement {
 
   #connected = false
 
+  /** @type {MutationObserver | null} */
+  #observer = null
+
+  /** @type {() => void} */
+  #observeChildren = () => {}
+
   constructor() {
     super()
     this.#internals = /** @type {InternalsWithRole} */ (this.attachInternals())
@@ -147,23 +153,12 @@ export class NguiToggleGroupElement extends HTMLElement {
     )
 
     const observer = new MutationObserver((records) => {
-      /** @type {NguiToggleElement | null} */
-      let latestPressed = null
-      for (const record of records) {
-        if (
-          record.type === 'attributes' &&
-          record.attributeName === 'pressed' &&
-          record.oldValue === null &&
-          record.target instanceof NguiToggleElement &&
-          record.target.hasAttribute('pressed')
-        ) {
-          latestPressed = record.target
-        }
-      }
-      if (records.some((record) => record.type === 'childList')) observeChildren()
+      const latestPressed = this.#latestPressedFrom(records)
+      if (records.some((record) => record.type === 'childList')) this.#observeChildren()
       if (this.#connected) this.#reconcile(latestPressed)
     })
-    const observeChildren = () => {
+    this.#observer = observer
+    this.#observeChildren = () => {
       observer.disconnect()
       observer.observe(this, { childList: true })
       for (const child of this.children) {
@@ -174,8 +169,10 @@ export class NguiToggleGroupElement extends HTMLElement {
         })
       }
     }
-    observeChildren()
+    this.#observeChildren()
     this.#lifecycle.onDisconnect(() => {
+      this.#observer = null
+      this.#observeChildren = () => {}
       observer.disconnect()
       for (const item of this.#managedItems) {
         this.#attributes.release(item)
@@ -242,8 +239,35 @@ export class NguiToggleGroupElement extends HTMLElement {
     this.#attributes.set(this, 'focusgroup', `toolbar ${axis}${wrap}`)
   }
 
+  /**
+   * @param {MutationRecord[]} records
+   * @returns {NguiToggleElement | null}
+   */
+  #latestPressedFrom(records) {
+    /** @type {NguiToggleElement | null} */
+    let latestPressed = null
+    for (const record of records) {
+      if (
+        record.type === 'attributes' &&
+        record.attributeName === 'pressed' &&
+        record.oldValue === null &&
+        record.target instanceof NguiToggleElement &&
+        record.target.hasAttribute('pressed')
+      ) {
+        latestPressed = record.target
+      }
+    }
+    return latestPressed
+  }
+
   /** @param {NguiToggleElement | null} [latestPressed] */
   #reconcile(latestPressed = null) {
+    if (this.#observer) {
+      const pending = this.#observer.takeRecords()
+      if (pending.some((record) => record.type === 'childList')) this.#observeChildren()
+      const pendingLatestPressed = this.#latestPressedFrom(pending)
+      if (pendingLatestPressed) latestPressed = pendingLatestPressed
+    }
     const items = this.#findItems()
     const nextItems = new Set(items)
     for (const previous of this.#managedItems) {

@@ -320,6 +320,46 @@ test('keeps the most recently pressed item when a script presses another item in
   expect(changeCount).toBe(1);
 });
 
+test('keeps the latest script press when a synchronous group update reconciles first', async () => {
+  for (const [name, value] of [
+    ['orientation', 'vertical'],
+    ['noloop', ''],
+    ['disabled', ''],
+    ['role', 'region'],
+  ] as const) {
+    const group = mount<NguiToggleGroupElement>(`
+      <ngui-toggle-group aria-label="Synchronous update">
+        <ngui-toggle value="a"><button type="button">A</button></ngui-toggle>
+        <ngui-toggle value="b"><button type="button">B</button></ngui-toggle>
+        <ngui-toggle value="c"><button type="button">C</button></ngui-toggle>
+      </ngui-toggle-group>
+    `);
+    const items = getItems(group);
+    await userEvent.click(getButtons(group)[0]!);
+
+    items[2]!.pressed = true;
+    group.setAttribute(name, value);
+    expect(items.map((item) => item.pressed)).toEqual([false, false, true]);
+    expect(group.value).toEqual(['c']);
+    group.remove();
+  }
+
+  const multipleGroup = mount<NguiToggleGroupElement>(`
+    <ngui-toggle-group multiple aria-label="Synchronous multiple update">
+      <ngui-toggle value="a"><button type="button">A</button></ngui-toggle>
+      <ngui-toggle value="b"><button type="button">B</button></ngui-toggle>
+      <ngui-toggle value="c"><button type="button">C</button></ngui-toggle>
+    </ngui-toggle-group>
+  `);
+  const multipleItems = getItems(multipleGroup);
+  await userEvent.click(getButtons(multipleGroup)[0]!);
+
+  multipleItems[2]!.pressed = true;
+  multipleGroup.removeAttribute('multiple');
+  expect(multipleItems.map((item) => item.pressed)).toEqual([false, false, true]);
+  expect(multipleGroup.value).toEqual(['c']);
+});
+
 test('set value in single mode presses only one matching item silently', () => {
   const group = mount<NguiToggleGroupElement>(`
     <ngui-toggle-group aria-label="Density">
