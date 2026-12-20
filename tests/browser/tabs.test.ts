@@ -672,6 +672,31 @@ test('handles empty state, unmatched panels, and late markup insertion', async (
   expect(panelB.getAttribute('hidden')).toBe('until-found');
 });
 
+test('skips a cloned panel in the tab order while it is inactive', async () => {
+  const { host, tabs, panels } = createTabsFixture([
+    { id: nextId('clone-a'), label: 'First' },
+    { id: nextId('clone-b'), label: 'Second' },
+  ]);
+  const replacement = panels[0]!.cloneNode(true) as HTMLElement;
+  expect(replacement.getAttribute('tabindex')).toBe('0');
+  panels[0]!.replaceWith(replacement);
+  await nextMicrotask();
+
+  await userEvent.click(tabs[1]);
+  expect(host.selectedId).toBe(tabs[1].id);
+  expect(replacement.getAttribute('hidden')).toBe('until-found');
+  await userEvent.keyboard('{Tab}');
+  expect(document.activeElement).toBe(panels[1]);
+  await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
+  expect(document.activeElement).toBe(tabs[1]);
+
+  expect(replacement.hasAttribute('tabindex')).toBe(false);
+  replacement.remove();
+  await nextMicrotask();
+  expect(replacement.getAttribute('tabindex')).toBe('0');
+  expect(replacement.hasAttribute('hidden')).toBe(false);
+});
+
 test('replaces tabs, tablist, and panels cleanly while isolating removed controls', async () => {
   const firstId = nextId('rep-a');
   const secondId = nextId('rep-b');

@@ -385,8 +385,10 @@ export class NguiTabsElement extends HTMLElement {
    * @param {boolean} isSelected
    */
   #syncPanelTabStop(panel, isSelected) {
+    // A hidden-until-found panel can still be a tab stop if it has a tabindex.
+    // Suspend authored values while hidden; the tracker restores them on selection or release.
     this.#attributes.set(panel, 'tabindex', isSelected && !hasFocusableContent(panel) ? '0' : null, {
-      defaultOnly: true,
+      defaultOnly: isSelected,
     })
   }
 
