@@ -5,8 +5,8 @@ import {
 } from './lifecycle.js'
 
 const FOCUSGROUP_VALUE = 'tablist nomemory wrap'
-const HOST_CHILD_ATTRIBUTE_FILTER = ['role', 'aria-labelledby']
-const TAB_ATTRIBUTE_FILTER = ['id', 'role', 'type', 'disabled']
+const HOST_CHILD_ATTRIBUTE_FILTER = ['role', 'aria-labelledby', 'tabindex']
+const TAB_ATTRIBUTE_FILTER = ['id', 'role', 'type', 'disabled', 'tabindex']
 const FOCUSABLE_SELECTOR = [
   'a[href]',
   'area[href]',
@@ -386,9 +386,10 @@ export class NguiTabsElement extends HTMLElement {
    */
   #syncPanelTabStop(panel, isSelected) {
     // A hidden-until-found panel can still be a tab stop if it has a tabindex.
-    // Suspend authored values while hidden; the tracker restores them on selection or release.
-    this.#attributes.set(panel, 'tabindex', isSelected && !hasFocusableContent(panel) ? '0' : null, {
-      defaultOnly: isSelected,
+    // A visible panel without a tab stop inside it needs to be reachable itself.
+    const needsTabStop = isSelected && !hasFocusableContent(panel)
+    this.#attributes.set(panel, 'tabindex', needsTabStop ? '0' : null, {
+      defaultOnly: isSelected && !needsTabStop,
     })
   }
 
@@ -537,6 +538,10 @@ export class NguiTabsElement extends HTMLElement {
 
     for (const tab of tabs) {
       const isSelected = tab === selectedTab
+      // Let focusgroup navigate enabled buttons using their normal tab order.
+      this.#attributes.set(tab, 'tabindex', tab.tabIndex === 0 ? tab.getAttribute('tabindex') : null, {
+        defaultOnly: tab.matches(':disabled'),
+      })
       this.#attributes.set(tab, 'aria-selected', isSelected ? 'true' : 'false')
       this.#attributes.set(
         tab,

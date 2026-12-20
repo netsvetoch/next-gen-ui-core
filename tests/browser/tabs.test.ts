@@ -36,6 +36,8 @@ interface TabSpec {
   selected?: boolean;
   disabled?: boolean;
   omitPanel?: boolean;
+  tabIndex?: number;
+  panelTabIndex?: number;
 }
 
 function createTabsFixture(
@@ -60,7 +62,8 @@ function createTabsFixture(
     .map((spec) => {
       const selectedAttr = spec.selected ? ' aria-selected="true"' : '';
       const disabledAttr = spec.disabled ? ' disabled' : '';
-      return `<button type="button" role="tab" id="${spec.id}"${selectedAttr}${disabledAttr}>${spec.label}</button>`;
+      const tabindexAttr = spec.tabIndex !== undefined ? ` tabindex="${spec.tabIndex}"` : '';
+      return `<button type="button" role="tab" id="${spec.id}"${selectedAttr}${disabledAttr}${tabindexAttr}>${spec.label}</button>`;
     })
     .join('\n');
 
@@ -68,7 +71,8 @@ function createTabsFixture(
     .filter((spec) => !spec.omitPanel)
     .map((spec) => {
       const content = spec.panelHtml ?? `<p>${spec.label} content</p>`;
-      return `<div role="tabpanel" aria-labelledby="${spec.id}">${content}</div>`;
+      const tabindexAttr = spec.panelTabIndex !== undefined ? ` tabindex="${spec.panelTabIndex}"` : '';
+      return `<div role="tabpanel" aria-labelledby="${spec.id}"${tabindexAttr}>${content}</div>`;
     })
     .join('\n');
 
@@ -211,14 +215,14 @@ test('navigates horizontally with ArrowRight and ArrowLeft, skipping disabled ta
   const { host, tabs, panels } = createTabsFixture([
     { id: firstId, label: 'First' },
     { id: middleDisabledId, label: 'Middle disabled', disabled: true },
-    { id: lastId, label: 'Last' },
+    { id: lastId, label: 'Last', tabIndex: -1 },
   ]);
 
   tabs[0].focus();
   expect(document.activeElement).toBe(tabs[0]);
   expect(host.selectedId).toBe(firstId);
 
-  // ArrowRight skips disabled middle tab.
+  // ArrowRight skips the disabled tab and reaches the tab authored with tabindex="-1".
   await userEvent.keyboard('{ArrowRight}');
   expect(document.activeElement).toBe(tabs[2]);
   expect(host.selectedId).toBe(lastId);
@@ -244,6 +248,10 @@ test('navigates horizontally with ArrowRight and ArrowLeft, skipping disabled ta
   await userEvent.keyboard('{ArrowLeft}');
   expect(document.activeElement).toBe(tabs[0]);
   expect(host.selectedId).toBe(firstId);
+
+  tabs[2].remove();
+  await nextMicrotask();
+  expect(tabs[2].getAttribute('tabindex')).toBe('-1');
 });
 
 test('Tab enters selected tab, moves into active panel or its first control, and Shift+Tab returns to selected tab', async () => {
@@ -253,8 +261,8 @@ test('Tab enters selected tab, moves into active panel or its first control, and
 
   const { host, tabs, panels, leadIn, trailing } = createTabsFixture(
     [
-      { id: textId, label: 'Text only', panelHtml: '<p>Just prose here.</p>' },
-      { id: controlId, label: 'With control', panelHtml: '<button type="button" data-panel-btn>Save</button>' },
+      { id: textId, label: 'Text only', panelTabIndex: -1, panelHtml: '<p>Just prose here.</p>' },
+      { id: controlId, label: 'With control', tabIndex: -1, panelHtml: '<button type="button" data-panel-btn>Save</button>' },
       { id: thirdId, label: 'Third', panelHtml: '<p>Third content</p>' },
     ],
     { withLeadIn: true, withTrailing: true },
@@ -264,11 +272,6 @@ test('Tab enters selected tab, moves into active panel or its first control, and
   await userEvent.click(tabs[1]);
   expect(host.selectedId).toBe(controlId);
 
-  // Tab from before enters directly on selected tab (bypassing first tab).
-  leadIn!.focus();
-  await userEvent.keyboard('{Tab}');
-  expect(document.activeElement).toBe(tabs[1]);
-
   // Tab from selected tab proceeds to the active panel's first focusable control, bypassing other tabs.
   const panelButton = panels[1]!.querySelector<HTMLButtonElement>('[data-panel-btn]')!;
   await userEvent.keyboard('{Tab}');
@@ -276,6 +279,11 @@ test('Tab enters selected tab, moves into active panel or its first control, and
 
   // Shift+Tab from panel control returns to selected tab.
   await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
+  expect(document.activeElement).toBe(tabs[1]);
+
+  // Tab from before enters directly on selected tab (bypassing first tab).
+  leadIn!.focus();
+  await userEvent.keyboard('{Tab}');
   expect(document.activeElement).toBe(tabs[1]);
 
   // Switch to text-only first tab via ArrowLeft; Tab enters the panel itself via tabindex="0".
@@ -294,6 +302,10 @@ test('Tab enters selected tab, moves into active panel or its first control, and
   trailing!.focus();
   await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
   expect(document.activeElement).toBe(panels[0]);
+
+  host.remove();
+  expect(tabs[1].getAttribute('tabindex')).toBe('-1');
+  expect(panels[0]!.getAttribute('tabindex')).toBe('-1');
 });
 
 test('inactive block-level panels hide their links and skip them in both tab directions', async () => {
@@ -820,6 +832,9 @@ test('preserves an author edit to tabindex when replacing the selected panel', a
   const replacement = panel.cloneNode(true) as HTMLElement;
   replacement.removeAttribute('tabindex');
   panel.setAttribute('tabindex', '-1');
+  await nextMicrotask();
+  expect(panel.getAttribute('tabindex')).toBe('0');
+
   panel.replaceWith(replacement);
   await nextMicrotask();
 
