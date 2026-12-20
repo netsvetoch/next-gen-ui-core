@@ -64,6 +64,26 @@ export function labelOf(option) {
  * @returns {(label: string, query: string) => boolean}
  */
 export function createMatcher(lang, mode = 'contains') {
+  // The default locale is part of the key so that a changed browser language
+  // is picked up. The number of distinct `lang` values on a page is small.
+  const key = `${mode}|${lang || ''}|${lang ? '' : (globalThis.navigator?.language ?? '')}`
+  let matcher = matchers.get(key)
+  if (!matcher) {
+    matcher = buildMatcher(lang, mode)
+    matchers.set(key, matcher)
+  }
+  return matcher
+}
+
+/** @type {Map<string, (label: string, query: string) => boolean>} */
+const matchers = new Map()
+
+/**
+ * @param {string | null | undefined} lang
+ * @param {'contains' | 'starts-with'} mode
+ * @returns {(label: string, query: string) => boolean}
+ */
+function buildMatcher(lang, mode) {
   /** @type {Intl.CollatorOptions} */
   const options = { usage: 'search', sensitivity: 'base', ignorePunctuation: true }
   let collator
