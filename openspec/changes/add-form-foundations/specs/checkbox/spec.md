@@ -22,7 +22,7 @@ A user activation SHALL toggle the input natively, clear any mixed state and rem
 
 #### Scenario: Activate a mixed checkbox
 - **WHEN** a user clicks a mixed checkbox or presses Space on it
-- **THEN** it becomes checked and not mixed, the host loses `indeterminate` and `:state(indeterminate)`, and exactly one bubbling `change` event reaches listeners on the host
+- **THEN** its checked state flips (unchecked becomes checked, checked becomes unchecked), it is no longer mixed, the host loses `indeterminate` and `:state(indeterminate)`, and exactly one bubbling `change` event reaches listeners on the host
 
 #### Scenario: Submit and reset a form
 - **WHEN** a form containing a named host is submitted, then reset
