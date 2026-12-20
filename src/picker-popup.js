@@ -37,6 +37,9 @@ export function createPickerPopup(
   const semantics = createAttributeTracker()
   const highlighting = createAttributeTracker()
   const filtering = createAttributeTracker()
+  const sequencing = createAttributeTracker()
+  /** @type {Set<HTMLElement>} Options taken out of sequential focus. */
+  const unsequenced = new Set()
 
   /** @type {ReflectingInput | null} */
   let input = null
@@ -135,6 +138,22 @@ export function createPickerPopup(
     filtered.clear()
   }
 
+  /** Keeps Tab from reaching the options, which never take focus. */
+  const syncTabStops = () => {
+    const options = new Set(findOptions())
+    for (const option of unsequenced) {
+      if (options.has(option)) continue
+      sequencing.release(option)
+      unsequenced.delete(option)
+    }
+    for (const option of options) {
+      // Also true for buttons and links without a `tabindex` attribute.
+      if (option.tabIndex < 0) continue
+      sequencing.set(option, 'tabindex', '-1')
+      unsequenced.add(option)
+    }
+  }
+
   /** @param {boolean} next */
   const syncOpen = (next) => {
     const closed = open && !next
@@ -154,6 +173,7 @@ export function createPickerPopup(
     semantics.set(input, 'role', 'combobox', { defaultOnly: true })
     semantics.set(input, 'aria-autocomplete', getAutocomplete())
     input.ariaControlsElements = list ? [list] : null
+    syncTabStops()
     syncOpen(isOpen())
     if (!open) return
     applyFilter()
@@ -271,6 +291,8 @@ export function createPickerPopup(
     syncCustomState(internals, 'open', false)
     highlight(null)
     releaseFilter()
+    for (const option of unsequenced) sequencing.release(option)
+    unsequenced.clear()
     if (input) {
       semantics.release(input)
       input.ariaControlsElements = null
@@ -320,6 +342,11 @@ export function createPickerPopup(
       input = /** @type {ReflectingInput} */ (nextInput)
       surface = nextSurface
       signal.addEventListener('abort', release, { once: true })
+
+      // The pickers don't observe `tabindex`, which an author may set later.
+      const tabStops = new MutationObserver(syncTabStops)
+      tabStops.observe(nextSurface, { subtree: true, attributeFilter: ['tabindex'] })
+      signal.addEventListener('abort', () => tabStops.disconnect(), { once: true })
 
       input.addEventListener('keydown', onArrowKey, { signal })
       host.addEventListener('keydown', onEscape, { signal })

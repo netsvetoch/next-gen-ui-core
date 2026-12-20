@@ -173,6 +173,23 @@ test('exposes an open combobox with its active descendant', async () => {
   expect(host.querySelectorAll('[role="option"][tabindex], [role="option"][aria-selected]')).toHaveLength(0);
 });
 
+test('skips focusable options with Tab in both directions', async () => {
+  const { host, input, clear } = page({ attributes: 'open-on-click' });
+  const canada = getOption(host, 'Canada');
+  canada.tabIndex = 0;
+  await nextTask();
+
+  await userEvent.click(input);
+  await userEvent.tab();
+  expect(document.activeElement).toBe(clear);
+  expect(host.open).toBe(true);
+  await userEvent.tab({ shift: true });
+  expect(document.activeElement).toBe(input);
+
+  host.remove();
+  expect(canada.getAttribute('tabindex')).toBe('0');
+});
+
 test('maps mode to aria-autocomplete', () => {
   const { host, input } = page();
   expect(input.getAttribute('aria-autocomplete')).toBe('list');

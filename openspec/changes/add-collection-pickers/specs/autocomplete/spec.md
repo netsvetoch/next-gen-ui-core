@@ -21,7 +21,7 @@ The native input SHALL own the value: it submits, resets and validates natively,
 - **THEN** the submission contains `q` with "pineapple pizza" and no other entry from the autocomplete
 
 ### Requirement: Autocomplete semantics
-The input SHALL expose the combobox role unless it has an author `role`, and SHALL expose its expanded state, control of the listbox and an `aria-autocomplete` value that matches `mode`. The highlighted option SHALL be the input's active descendant, and options SHALL never receive focus.
+The input SHALL expose the combobox role unless it has an author `role`, and SHALL expose its expanded state, control of the listbox and an `aria-autocomplete` value that matches `mode`. The highlighted option SHALL be the input's active descendant, and options SHALL never receive focus: while bound, a sequentially focusable option SHALL be taken out of the tab order, and its authored `tabindex` SHALL be restored on release.
 
 #### Scenario: Inspect an open autocomplete
 - **WHEN** a user types into an autocomplete with `mode="both"` and `auto-highlight`

@@ -14,7 +14,7 @@ Let users choose one or more predefined options by typing to filter a popup list
 - **THEN** typing in the input opens and filters the new popup without manual initialization
 
 ### Requirement: Combobox semantics
-The input SHALL expose the combobox role unless it has an author `role`, and SHALL expose list autocompletion, its expanded state and control of the listbox. The highlighted option SHALL be the input's active descendant. Options SHALL never receive focus, and each option's `aria-selected` SHALL match its selection state.
+The input SHALL expose the combobox role unless it has an author `role`, and SHALL expose list autocompletion, its expanded state and control of the listbox. The highlighted option SHALL be the input's active descendant. Options SHALL never receive focus: while bound, a sequentially focusable option SHALL be taken out of the tab order, and its authored `tabindex` SHALL be restored on release. Each option's `aria-selected` SHALL match its selection state.
 
 #### Scenario: Inspect a closed combobox
 - **WHEN** a combobox whose input is labeled "Country" upgrades with its popup closed

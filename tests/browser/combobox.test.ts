@@ -187,6 +187,43 @@ test('exposes a collapsed combobox that controls its listbox', async () => {
   expect(host.querySelectorAll('[role="option"][tabindex]')).toHaveLength(0);
 });
 
+test('keeps focusable options out of the tab order while bound', async () => {
+  const { host, input, after } = page();
+  const canada = getOption(host, 'ca');
+  const mexico = getOption(host, 'mx');
+  canada.tabIndex = 0;
+  await nextTask();
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.setAttribute('role', 'option');
+  button.dataset.value = 'us';
+  button.textContent = 'United States';
+  host.querySelector('[role="listbox"]')!.append(button);
+  await nextTask();
+
+  expect(canada.getAttribute('tabindex')).toBe('-1');
+  expect(button.getAttribute('tabindex')).toBe('-1');
+  expect(mexico.hasAttribute('tabindex')).toBe(false);
+
+  input.focus();
+  await userEvent.keyboard('{ArrowDown}');
+  await userEvent.tab();
+  expect(document.activeElement).toBe(after);
+  expect(host.open).toBe(false);
+
+  mexico.tabIndex = 0;
+  await nextTask();
+  expect(mexico.getAttribute('tabindex')).toBe('-1');
+
+  button.remove();
+  await nextTask();
+  expect(button.hasAttribute('tabindex')).toBe(false);
+
+  host.remove();
+  expect(canada.getAttribute('tabindex')).toBe('0');
+  expect(mexico.getAttribute('tabindex')).toBe('0');
+});
+
 test('keeps an author role on the input', () => {
   const host = mount(
     '<ngui-combobox><input role="searchbox"><div popover="manual" role="listbox"></div></ngui-combobox>',
