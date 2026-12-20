@@ -166,6 +166,14 @@ test('script writes to checked, indeterminate, and readonly synchronize silently
   expect(host.hasAttribute('indeterminate')).toBe(false);
   expect(host.matches(':state(checked)')).toBe(false);
   expect(host.matches(':state(indeterminate)')).toBe(false);
+  const unchecked = await waitForAxNode(
+    (candidate) =>
+      candidate.role?.value === 'checkbox' &&
+      candidate.name?.value === 'Write state from script' &&
+      axProperty(candidate, 'checked') === 'false',
+    'the silently unchecked checkbox as not checked',
+  );
+  expect(axProperty(unchecked, 'checked')).toBe('false');
 
   host.checked = true;
   host.indeterminate = true;

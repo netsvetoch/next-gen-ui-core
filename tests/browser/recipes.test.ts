@@ -638,6 +638,147 @@ test('recipes example page ships every recipe and lists its Base UI parity gaps 
   }
 });
 
+// The fixtures below run against registered elements. The shipped page imports
+// nothing, so also run its own script in a fresh document with an empty registry.
+async function loadRecipesPage(): Promise<Document> {
+  const frame = document.createElement('iframe');
+  frame.style.cssText = 'width: 800px; height: 600px';
+  const loaded = new Promise((resolve) => frame.addEventListener('load', resolve, { once: true }));
+  frame.srcdoc = recipesPage;
+  appendToBody(frame);
+  await loaded;
+
+  const page = frame.contentDocument!;
+  expect(frame.contentWindow!.customElements.get('ngui-checkbox')).toBeUndefined();
+  return page;
+}
+
+// userEvent cannot target elements in a nested frame; keys go to whatever is focused.
+async function press(element: HTMLElement, keys: string): Promise<void> {
+  element.focus();
+  expect(element.ownerDocument.activeElement).toBe(element);
+  await userEvent.keyboard(keys);
+}
+
+test('the recipes page runs Button and Fieldset keyboard behavior without the library', async () => {
+  const page = await loadRecipesPage();
+
+  const actionStatus = query<HTMLOutputElement>(page, '[data-action-status]');
+  const action = query<HTMLButtonElement>(page, '[data-action-button]');
+  await press(action, '{Enter}');
+  await press(action, ' ');
+  expect(actionStatus.textContent?.trim()).toBe('Actions: 2 · Submissions: 0');
+  await press(query<HTMLButtonElement>(page, '[data-button-form] [type="submit"]'), '{Enter}');
+  expect(actionStatus.textContent?.trim()).toBe('Actions: 2 · Submissions: 1');
+
+  const loading = query<HTMLButtonElement>(page, '[data-loading-button]');
+  const loadingStatus = query<HTMLOutputElement>(page, '[data-loading-status]');
+  await press(loading, '{Enter}');
+  await press(loading, '{Enter}');
+  await press(loading, ' ');
+  expect(loading.getAttribute('aria-disabled')).toBe('true');
+  expect(loadingStatus.textContent).toBe('Loading request 1');
+  expect(page.activeElement).toBe(loading);
+  await press(query<HTMLButtonElement>(page, '[data-reset-loading]'), '{Enter}');
+  expect(loading.hasAttribute('aria-disabled')).toBe(false);
+  expect(loadingStatus.textContent).toBe('Idle');
+
+  const toggle = query<HTMLInputElement>(page, '#recipe-fieldset-toggle');
+  const controls = [
+    ...page.querySelectorAll<HTMLInputElement>('#recipe-fieldset-demo input'),
+  ];
+  expect(controls).toHaveLength(4);
+  await press(toggle, ' ');
+  for (const control of controls) expect(control.matches(':disabled')).toBe(true);
+  await press(toggle, ' ');
+  for (const control of controls) expect(control.matches(':disabled')).toBe(false);
+});
+
+for (const { form, control: controlId, error: errorId, value, status } of [
+  {
+    form: '[data-input-form]',
+    control: 'recipe-input-email-control',
+    error: 'recipe-input-email-error',
+    value: 'person@example.com',
+    status: 'Submitted work email: person@example.com',
+  },
+  {
+    form: '[data-field-form]',
+    control: 'recipe-field-name-control',
+    error: 'recipe-field-name-error',
+    value: 'Ada Lovelace',
+    status: 'Saved profile for Ada Lovelace.',
+  },
+  {
+    form: '[data-form-recipe]',
+    control: 'recipe-form-email-control',
+    error: 'recipe-form-email-error',
+    value: 'person@example.com',
+    status: 'Submitted work email: person@example.com',
+  },
+]) {
+  test(`the recipes page validates ${form} by keyboard without the library`, async () => {
+    const page = await loadRecipesPage();
+    const control = query<HTMLInputElement>(page, `#${controlId}`);
+    const error = query<HTMLElement>(page, `#${errorId}`);
+    const output = query<HTMLOutputElement>(page, `${form} output`);
+    const initialStatus = output.textContent;
+    const descriptionId = control.getAttribute('aria-describedby');
+    const expectQuiet = () => {
+      expect(error.hidden).toBe(true);
+      expect(control.hasAttribute('aria-invalid')).toBe(false);
+      expect(control.getAttribute('aria-describedby')).toBe(descriptionId);
+    };
+    const expectInvalid = () => {
+      expect(error.hidden).toBe(false);
+      expect(control.getAttribute('aria-invalid')).toBe('true');
+      expect(control.getAttribute('aria-describedby')).toBe(`${descriptionId} ${errorId}`);
+    };
+
+    // Leaving an untouched control stays quiet.
+    await press(control, '{Tab}');
+    expect(page.activeElement).not.toBe(control);
+    expectQuiet();
+
+    await press(control, 'x{Backspace}{Tab}');
+    expectInvalid();
+    control.form!.reset();
+    await nextTask();
+    expectQuiet();
+
+    await press(control, '{Enter}');
+    expect(output.textContent).toBe(initialStatus);
+    expectInvalid();
+
+    await press(control, value);
+    expectQuiet();
+    await userEvent.keyboard('{Enter}');
+    expect(output.textContent).toBe(status);
+  });
+}
+
+test('the recipes page applies and clears a server error by keyboard without the library', async () => {
+  const page = await loadRecipesPage();
+  const email = query<HTMLInputElement>(page, '#recipe-form-email-control');
+  const error = query<HTMLElement>(page, '#recipe-form-email-error');
+  const status = query<HTMLOutputElement>(page, '[data-form-recipe] output');
+
+  await press(email, 'person@example.com');
+  await press(query<HTMLButtonElement>(page, '[data-simulate-server-error]'), '{Enter}');
+  expect(error.hidden).toBe(false);
+  expect(error.textContent).toBe('This email is already registered.');
+  expect(email.getAttribute('aria-invalid')).toBe('true');
+
+  await press(email, '{Enter}');
+  expect(status.textContent).toBe('Server error applied; submission is blocked.');
+
+  await press(query<HTMLButtonElement>(page, '[data-clear-server-error]'), '{Enter}');
+  expect(error.hidden).toBe(true);
+  expect(email.hasAttribute('aria-invalid')).toBe(false);
+  await press(email, '{Enter}');
+  expect(status.textContent).toBe('Submitted work email: person@example.com');
+});
+
 test('Button recipe keeps Enter and Space on type="button" inside a form from submitting', async () => {
   const recipe = mountButtonRecipe();
 

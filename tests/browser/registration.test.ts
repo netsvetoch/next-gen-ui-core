@@ -1,6 +1,12 @@
 import { expect, test } from 'vitest';
 
 const MODULE_URL = new URL('../../src/index.js', import.meta.url).href;
+// What a plain HTML page loads. `pnpm run test:canary` builds it first.
+const BUILT_MODULE_URL = new URL('../../dist/index.mjs', import.meta.url).href;
+const ENTRY_POINTS = [
+  ['source entry', MODULE_URL],
+  ['built module', BUILT_MODULE_URL],
+] as const;
 
 const ELEMENT_TAGS = [
   ['ngui-dialog', 'NguiDialogElement'],
@@ -116,7 +122,7 @@ test('importing the entry leaves customElements unchanged and removes fn()', asy
   }
 });
 
-test('defineAll() upgrades pre-existing hosts and is safe to call repeatedly', async () => {
+test.each(ENTRY_POINTS)('defineAll() from the %s upgrades pre-existing hosts and is safe to call repeatedly', async (_entry, moduleUrl) => {
   const snapshot = await runInIsolatedPage<{
     entries: Array<{
       tag: string;
@@ -130,7 +136,7 @@ test('defineAll() upgrades pre-existing hosts and is safe to call repeatedly', a
       definedAfterSecond: boolean;
     }>;
   }>(
-    MODULE_URL,
+    moduleUrl,
     `
       const tags = ${JSON.stringify(ELEMENT_TAGS)};
       const hosts = tags.map(([tag]) => {
@@ -289,51 +295,53 @@ test('defineAll() replays the pre-upgrade accordion property and preserves later
   });
 });
 
-test.each(['ngui-tabs', 'ngui-tooltip', 'ngui-switch'] as const)(
-  'defineAll() rejects a conflicting %s definition before registering any other tag',
-  async (conflictingTag) => {
-    const snapshot = await runInIsolatedPage<{
-      threw: boolean;
-      errorMessage: string;
-      preservedForeignCtor: boolean;
-      otherTagsUnregistered: Array<{ tag: string; registered: boolean }>;
-    }>(
-      MODULE_URL,
-      `
-        const conflictTag = ${JSON.stringify(conflictingTag)};
-        const allTags = ${JSON.stringify(ELEMENT_TAGS.map(([tag]) => tag))};
+for (const [entry, moduleUrl] of ENTRY_POINTS) {
+  test.each(['ngui-tabs', 'ngui-tooltip', 'ngui-switch'] as const)(
+    `defineAll() from the ${entry} rejects a conflicting %s definition before registering any other tag`,
+    async (conflictingTag) => {
+      const snapshot = await runInIsolatedPage<{
+        threw: boolean;
+        errorMessage: string;
+        preservedForeignCtor: boolean;
+        otherTagsUnregistered: Array<{ tag: string; registered: boolean }>;
+      }>(
+        moduleUrl,
+        `
+          const conflictTag = ${JSON.stringify(conflictingTag)};
+          const allTags = ${JSON.stringify(ELEMENT_TAGS.map(([tag]) => tag))};
 
-        class ForeignElement extends HTMLElement {}
-        customElements.define(conflictTag, ForeignElement);
+          class ForeignElement extends HTMLElement {}
+          customElements.define(conflictTag, ForeignElement);
 
-        let threw = false;
-        let errorMessage = '';
-        try {
-          mod.defineAll();
-        } catch (err) {
-          threw = true;
-          errorMessage = err instanceof Error ? err.message : String(err);
-        }
+          let threw = false;
+          let errorMessage = '';
+          try {
+            mod.defineAll();
+          } catch (err) {
+            threw = true;
+            errorMessage = err instanceof Error ? err.message : String(err);
+          }
 
-        return {
-          threw,
-          errorMessage,
-          preservedForeignCtor: customElements.get(conflictTag) === ForeignElement,
-          otherTagsUnregistered: allTags
-            .filter((tag) => tag !== conflictTag)
-            .map((tag) => ({
-              tag,
-              registered: customElements.get(tag) !== undefined,
-            })),
-        };
-      `,
-    );
+          return {
+            threw,
+            errorMessage,
+            preservedForeignCtor: customElements.get(conflictTag) === ForeignElement,
+            otherTagsUnregistered: allTags
+              .filter((tag) => tag !== conflictTag)
+              .map((tag) => ({
+                tag,
+                registered: customElements.get(tag) !== undefined,
+              })),
+          };
+        `,
+      );
 
-    expect(snapshot.threw).toBe(true);
-    expect(snapshot.errorMessage).toContain(conflictingTag);
-    expect(snapshot.preservedForeignCtor).toBe(true);
-    for (const other of snapshot.otherTagsUnregistered) {
-      expect(other.registered, `${other.tag} must not be registered after conflict on ${conflictingTag}`).toBe(false);
-    }
-  },
-);
+      expect(snapshot.threw).toBe(true);
+      expect(snapshot.errorMessage).toContain(conflictingTag);
+      expect(snapshot.preservedForeignCtor).toBe(true);
+      for (const other of snapshot.otherTagsUnregistered) {
+        expect(other.registered, `${other.tag} must not be registered after conflict on ${conflictingTag}`).toBe(false);
+      }
+    },
+  );
+}

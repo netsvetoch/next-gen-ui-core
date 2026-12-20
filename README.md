@@ -105,7 +105,7 @@ pnpm run test
 pnpm run build
 ```
 
-- Run the Chrome Canary capability verification suite:
+- Run the Chrome Canary capability verification suite (builds `dist/` first, so the registration checks load the current `dist/index.mjs`):
 
 ```bash
 pnpm run test:canary
@@ -121,7 +121,7 @@ Only a run of the whole suite writes that file. A run that leaves out a test fil
 
 | Field | Value |
 | --- | --- |
-| Verified date (UTC) | `2026-12-20` (`2026-12-20T11:56:57.726Z`) |
+| Verified date (UTC) | `2026-12-20` (`2026-12-20T11:59:47.417Z`) |
 | Browser | Chrome Canary `162.0.8228.0` (automated suite; the manual checks below ran on `162.0.8227.0`) |
 | Platform | `Windows` (`win32`, `x64`) |
 | Executable | `%LOCALAPPDATA%\Google\Chrome SxS\Application\chrome.exe` |
@@ -129,7 +129,7 @@ Only a run of the whole suite writes that file. A run that leaves out a test fil
 | Baseline launch args | `--no-first-run --no-default-browser-check` |
 | Headless | `true` |
 | Test command | `pnpm run test:canary` |
-| Latest result | 17 test files passed, 243 tests passed (`tests/browser/**/*.test.ts`) |
+| Latest result | 17 test files passed, 252 tests passed (`tests/browser/**/*.test.ts`) |
 
 ### Probed Capabilities
 
@@ -177,6 +177,8 @@ Automated probes do not cover browser UI chrome or assistive-technology announce
 - **Find in Page (`Ctrl+F` / `Cmd+F`)**: Confirm searching for text inside an inactive `hidden="until-found"` tab panel reveals the matching panel and fires `beforematch` (the automated `search-reveal` probe uses fragment navigation to exercise the reveal path).
   - Verified manually on `2026-12-20` in Chrome Canary `162.0.8227.0` (`Windows`, `win32`, `x64`, default flags, clean profile) using **Primitives / Tabs / Searchable Hidden Content** (`src/stories/Tabs.stories.js`): **passed** — searching with `Ctrl+F` revealed only the matching inactive panel, hid the previous panel, updated `Selected tab:`, moved subsequent `Tab` entry from **Before tabs** to the newly selected tab, and did not reveal the disabled panel.
   - Automated `tests/browser/tabs.test.ts` (24/24 passed) covers fragment-navigation `beforematch` reveal, `focusgroupstart` and real CDP `Tab` entry retargeting, ignored disabled/orphaned/detached panels, and nested `<ngui-tabs>` isolation. (`window.find()` returned `true` without firing `beforematch`, and Playwright synthetic `Ctrl+F` does not drive Chrome's native Find bar.)
+- **Read-only semantics (platform accessibility API)**: CDP omits the read-only property for checkbox, switch and radio group nodes, so check it outside the automated suite. On one page, place a `readonly` and a writable instance of each of `ngui-checkbox`, `ngui-switch` and `ngui-radio-group`, launch Canary with `--force-renderer-accessibility`, and inspect them with Accessibility Insights, `inspect.exe` or another MSAA client. Each read-only instance must report the read-only state (`STATE_SYSTEM_READONLY`, `0x40`) and its writable pair must not.
+  - Verified on `2026-12-20` through MSAA in headed Chrome Canary `162.0.8228.0` (`Windows`, `x64`, clean profile, `dist/index.mjs`): **passed** for all three pairs. The individual radio inside the read-only group does **not** report read-only; only the group does.
 - **Screen reader & accessibility tooling**: Check accessible names, roles, descriptions, and state announcements across all eleven elements (`ngui-dialog`, `ngui-popover`, `ngui-tabs`, `ngui-accordion`, `ngui-toggle`, `ngui-tooltip`, `ngui-checkbox`, `ngui-checkbox-group`, `ngui-radio-group`, `ngui-switch`, `ngui-toggle-group`) and all six native recipes (including merged `aria-describedby` descriptions on tooltip triggers and invalid/error descriptions on Field, Input and Form recipes).
   - Verified with automated **NVDA `2026.3.2`** via **Guidepup `0.41.0`** alongside `axe-core 4.14.1` and CDP AXTree checks (see [Combined Page Verification](#combined-page-verification) below).
 - **Real keyboard & pointer flows**: Verify focus order, `Escape` dismissal and focus return, hover transfer onto `popover="hint"` tooltips, and coexistence of nested controls (such as a tooltip inside an open auto popover).
