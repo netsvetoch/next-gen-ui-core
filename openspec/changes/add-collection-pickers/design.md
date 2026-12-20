@@ -109,7 +109,7 @@ Alternatives considered:
 
 - **Modes.** `mode` maps directly to `aria-autocomplete`.
 - **Inline completion.** Runs on `input` events whose `inputType` starts with `insert` and whose caret is at the end. The host writes the completed value and calls `setSelectionRange(typedLength, value.length)`. Deletions never complete.
-- **Choosing a suggestion.** Choosing sets `input.value` and dispatches `input` and then `change`. Chrome tracks the value at the last change event, and a script write updates it, so leaving the input fires no second native `change`. A test asserts this. If a build disagrees, the host swallows one matching native `change` in capture.
+- **Choosing a suggestion.** Choosing sets `input.value` and dispatches `input` and then `change`. On the documented Canary build, a script write to an edited input does not cancel its pending native `change`, so the host swallows that one matching event in capture. A test asserts that leaving the input fires no second `change`.
 - **Submit on select.** `submit-on-select` calls `form.requestSubmit()` after the events.
 - **Highlight.** `auto-highlight` highlights the first visible option after filtering, and `"always"` also restores it on `pointerleave` from the surface.
 
