@@ -259,6 +259,7 @@ export class NguiAutocompleteElement extends HTMLElement {
   /**
    * A script write leaves an edited input due to fire its own `change` when
    * focus leaves. That one repeats the choice already reported, so it stops here.
+   * Capturing listeners above the host run first and still see it.
    * @param {Event} event
    */
   #onChange(event) {
@@ -275,9 +276,11 @@ export class NguiAutocompleteElement extends HTMLElement {
   #write(text) {
     const input = /** @type {HTMLInputElement} */ (this.#input)
     this.#completion = null
-    this.#reported = text
     input.value = text
-    if (input.selectionStart !== null) input.setSelectionRange(text.length, text.length)
+    // The input sanitizes what it is given, so compare and count what it kept.
+    const { value } = input
+    this.#reported = value
+    if (input.selectionStart !== null) input.setSelectionRange(value.length, value.length)
     this.#popup.hide()
     this.#reporting = true
     input.dispatchEvent(new Event('input', { bubbles: true, composed: true }))

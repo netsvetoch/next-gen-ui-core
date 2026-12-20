@@ -53,7 +53,7 @@ Typing SHALL open the popup. Clicking the input SHALL open it only with the bool
 - **THEN** the input keeps "re" and Enter keeps its native behavior
 
 ### Requirement: Choosing a suggestion
-Choosing an option by click or Enter SHALL write its completion text into the input, place the caret at the end, close the popup, and dispatch one `input` event and one `change` event from the input. Leaving the input afterwards SHALL NOT produce a second `change`. With the boolean `submit-on-select` attribute, choosing SHALL then request submission of the owning form.
+Choosing an option by click or Enter SHALL write its completion text into the input, place the caret at the end, close the popup, and dispatch one `input` event and one `change` event from the input. Leaving the input afterwards SHALL NOT produce a second `change` for listeners on the input or bubbling-phase listeners above it, including when the input sanitizes the completion text. Capturing listeners above the host are not covered: they see the native `change` before the host can stop it. With the boolean `submit-on-select` attribute, choosing SHALL then request submission of the owning form.
 
 #### Scenario: Choose a suggestion and submit
 - **WHEN** a user types "re" in an autocomplete with `auto-highlight` and `submit-on-select` inside a form, then presses Enter

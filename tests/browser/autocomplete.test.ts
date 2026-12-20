@@ -379,6 +379,31 @@ test.each(['Enter', 'click'])('chooses by %s with one input and one change event
   expect(submissions).toEqual([]);
 });
 
+test.each([
+  ['email', '  red@example.org  ', 'red@example.org'],
+  ['text', 'Red&#10; Sea', 'Red Sea'],
+])('fires one change when the %s input sanitizes the completion', async (type, completion, value) => {
+  const { root, host, input, after } = page({
+    attributes: 'auto-highlight',
+    inputAttributes: `type="${type}"`,
+    entries: [],
+  });
+  host.querySelector('[role="listbox"]')!.innerHTML = `<div role="option" data-value="${completion}">Red</div>`;
+  await userEvent.type(input, 'r');
+  const seen: string[] = [];
+  root.addEventListener('change', (event) => {
+    if (event.target === input) seen.push(input.value);
+  });
+
+  await userEvent.keyboard('{Enter}');
+  // An email input has no selection to read the caret from.
+  if (type === 'text') expect(input.selectionStart).toBe(value.length);
+  await userEvent.keyboard('{Tab}');
+  await userEvent.click(after);
+
+  expect(seen).toEqual([value]);
+});
+
 test('submits once after choosing with submit-on-select', async () => {
   const { host, input, submissions } = page({ attributes: 'auto-highlight submit-on-select' });
   await userEvent.type(input, 'mex');

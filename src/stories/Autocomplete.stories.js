@@ -300,7 +300,7 @@ export default {
           '- `open-on-click` opens the popup from a click, `auto-highlight` (or `auto-highlight="always"`) highlights the first suggestion, and `submit-on-select` submits the form after choosing.',
           '- A `[data-empty]` element in the surface shows only when no option is visible.',
           '- An optional button with `command="--clear"` targeting the input empties it. Give a scrolling surface `tabindex="-1"`.',
-          '- Choosing fires one `input` and one `change` event from the input.',
+          '- Choosing fires one `input` and one `change` event from the input. Listen on the input, or in the bubbling phase above it: a capturing listener above the host also sees the native `change` the browser fires when focus leaves.',
           '- Style `[data-highlighted]` and `:state(open)`. Don\'t set `display` on options, groups or `[data-empty]` without excluding `[hidden]`.',
         ].join('\n'),
       },
