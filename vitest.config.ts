@@ -7,7 +7,7 @@ import { storybookTest } from '@storybook/addon-vitest/vitest-plugin';
 import { playwright } from '@vitest/browser-playwright';
 
 import { createCanaryReportCommand, resolveCanaryTarget } from './tests/browser/canary-harness.ts';
-import type { CanaryTarget } from './tests/browser/canary-target.ts';
+import { CANARY_HEADLESS, type CanaryTarget } from './tests/browser/canary-target.ts';
 
 declare module 'vitest' {
   interface ProvidedContext {
@@ -15,7 +15,48 @@ declare module 'vitest' {
   }
 }
 
-const canaryTarget = resolveCanaryTarget();
+function createCanaryTargetGetter(): () => CanaryTarget {
+  let cached: CanaryTarget | undefined;
+  return () => {
+    cached ??= resolveCanaryTarget();
+    return cached;
+  };
+}
+
+function createCanaryProvider(getTarget: () => CanaryTarget): ReturnType<typeof playwright> {
+  const base = playwright();
+  let resolvedProvider: ReturnType<typeof playwright> | undefined;
+  const getProvider = () => {
+    const target = getTarget();
+    resolvedProvider ??= playwright({
+      launchOptions: {
+        executablePath: target.executablePath,
+        args: target.args,
+      },
+    });
+    return resolvedProvider;
+  };
+  return {
+    ...base,
+    prewarm(ctx) {
+      let provider: ReturnType<typeof playwright>;
+      try {
+        provider = getProvider();
+      } catch {
+        // Defer missing-Canary errors to providerFactory so they surface through Vitest's normal provider flow.
+        return;
+      }
+      provider.prewarm?.(ctx);
+    },
+    providerFactory(project) {
+      const target = getTarget();
+      project.provide('canaryTarget', target);
+      return getProvider().providerFactory(project);
+    },
+  };
+}
+
+const getCanaryTarget = createCanaryTargetGetter();
 
 // More info at: https://storybook.js.org/docs/next/writing-tests/integrations/vitest-addon
 export default defineConfig({
@@ -43,21 +84,13 @@ export default defineConfig({
         test: {
           name: 'canary',
           include: ['tests/browser/**/*.test.ts'],
-          provide: {
-            canaryTarget,
-          },
           browser: {
             enabled: true,
-            headless: canaryTarget.headless,
-            provider: playwright({
-              launchOptions: {
-                executablePath: canaryTarget.executablePath,
-                args: canaryTarget.args,
-              },
-            }),
+            headless: CANARY_HEADLESS,
+            provider: createCanaryProvider(getCanaryTarget),
             instances: [{ browser: 'chromium' }],
             commands: {
-              recordCanaryEnvironment: createCanaryReportCommand(canaryTarget),
+              recordCanaryEnvironment: createCanaryReportCommand(getCanaryTarget),
             },
           },
         },

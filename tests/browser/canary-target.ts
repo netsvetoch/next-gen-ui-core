@@ -24,6 +24,9 @@ export const CANARY_BASELINE_ARGS = ['--no-first-run', '--no-default-browser-che
  */
 export const CANARY_EXPERIMENT_ARGS: string[] = [];
 
+/** Whether the Canary suite launches headless; shared with `test.browser.headless`. */
+export const CANARY_HEADLESS = true;
+
 /** Report path relative to the project root. */
 export const CANARY_REPORT_PATH = 'reports/canary-environment.json';
 

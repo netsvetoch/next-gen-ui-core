@@ -8,6 +8,7 @@ import {
   CANARY_EXPERIMENT_ARGS,
   CANARY_EXECUTABLE_ENV,
   CANARY_FLAGS_ENV,
+  CANARY_HEADLESS,
   CANARY_REPORT_PATH,
   type CanaryTarget,
 } from './canary-target.ts';
@@ -52,7 +53,7 @@ export function resolveCanaryTarget(
   return {
     executablePath,
     args: [...CANARY_BASELINE_ARGS, ...CANARY_EXPERIMENT_ARGS, ...extraArgs],
-    headless: true,
+    headless: CANARY_HEADLESS,
   };
 }
 
@@ -61,9 +62,10 @@ export function resolveCanaryTarget(
  * the launch options the suite actually used.
  */
 export function createCanaryReportCommand(
-  target: CanaryTarget,
+  getTarget: () => CanaryTarget,
 ): BrowserCommand<[version: string, platform: string, userAgent: string], string> {
   return ({ project }, version, platform, userAgent) => {
+    const target = getTarget();
     for (const [name, value] of [
       ['version', version],
       ['platform', platform],
