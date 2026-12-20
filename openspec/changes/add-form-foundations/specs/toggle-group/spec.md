@@ -33,11 +33,15 @@ Without `multiple`, at most one item SHALL be pressed: pressing an item SHALL un
 - **THEN** only the first pressed item in document order stays pressed and no `change` event fires
 
 ### Requirement: Group keyboard navigation
-The group SHALL form one sequential focus stop. Arrow keys SHALL move focus between enabled items along the `orientation` axis (`horizontal` by default, or `vertical`), without changing pressed state, and wrap at the ends unless `noloop` is present. The boolean `disabled` attribute SHALL disable every item and restore each item's own state when removed.
+The group's items SHALL form one sequential focus stop, except where a focusable non-item child sits between them and splits them into separate stops. Arrow keys SHALL skip direct children that are not items, including everything inside them, while those children stay reachable with Tab. A child that declares its own `focusgroup` SHALL keep it. Arrow keys SHALL move focus between enabled items along the `orientation` axis (`horizontal` by default, or `vertical`), without changing pressed state, and wrap at the ends unless `noloop` is present. The boolean `disabled` attribute SHALL disable every item and restore each item's own state when removed.
 
 #### Scenario: Navigate a horizontal group
 - **WHEN** a user tabs into a horizontal group, presses ArrowRight on the last enabled item, then presses Tab
 - **THEN** focus wraps to the first enabled item, no pressed state changes, and Tab leaves the group
+
+#### Scenario: Skip non-item children
+- **WHEN** a toggle without a value sits between two items and a user presses ArrowRight on the first item
+- **THEN** focus moves to the second item, and the unvalued toggle is still reachable with Tab
 
 #### Scenario: Stop at the ends
 - **WHEN** a vertical group has `noloop` and a user presses ArrowDown on its last enabled item

@@ -28,6 +28,9 @@ export class NguiToggleGroupElement extends HTMLElement {
   /** @type {Set<NguiToggleElement>} */
   #managedItems = new Set()
 
+  /** @type {Set<Element>} Direct children kept out of arrow navigation. */
+  #excludedChildren = new Set()
+
   #connected = false
 
   /** @type {MutationObserver | null} */
@@ -163,6 +166,10 @@ export class NguiToggleGroupElement extends HTMLElement {
         this.#attributes.release(item)
       }
       this.#managedItems.clear()
+      for (const child of this.#excludedChildren) {
+        this.#attributes.release(child)
+      }
+      this.#excludedChildren.clear()
       this.#attributes.release(this)
     })
 
@@ -260,10 +267,26 @@ export class NguiToggleGroupElement extends HTMLElement {
     }
     const items = this.#findItems()
     const nextItems = new Set(items)
+    // A nested group manages its own focusgroup, which already separates it.
+    const nextExcluded = new Set(
+      Array.from(this.children).filter(
+        (child) =>
+          !(child instanceof NguiToggleGroupElement) &&
+          !nextItems.has(/** @type {NguiToggleElement} */ (child))
+      )
+    )
     for (const previous of this.#managedItems) {
       if (!nextItems.has(previous)) this.#attributes.release(previous)
     }
+    for (const previous of this.#excludedChildren) {
+      if (!nextExcluded.has(previous)) this.#attributes.release(previous)
+    }
     this.#managedItems = nextItems
+    this.#excludedChildren = nextExcluded
+    // focusgroup delegates arrow keys to the whole subtree unless a child opts out.
+    for (const child of nextExcluded) {
+      this.#attributes.set(child, 'focusgroup', 'none', { defaultOnly: true })
+    }
 
     if (this.disabled) {
       for (const item of items) {

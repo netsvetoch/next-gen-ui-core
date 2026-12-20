@@ -146,6 +146,94 @@ test('treats direct ngui-toggle children with a non-empty value as items in docu
 
   await userEvent.click(getButton(group.querySelector('[value="bold"]')!));
   expect(group.value).toEqual(['bold']);
+
+  const [boldButton, italicButton, underlineButton] = getButtons(group);
+  const absentButton = getButton(group.querySelector('ngui-toggle:not([value])')!);
+  const emptyButton = getButton(group.querySelector('ngui-toggle[value=""]')!);
+  const nestedButton = getButton(nested);
+
+  boldButton!.focus();
+  for (const expected of [italicButton, underlineButton, boldButton]) {
+    await userEvent.keyboard('{ArrowRight}');
+    expect(document.activeElement).toBe(expected);
+  }
+  await userEvent.keyboard('{ArrowLeft}');
+  expect(document.activeElement).toBe(underlineButton);
+
+  // Excluded children keep their own place in the sequential focus order.
+  boldButton!.focus();
+  for (const expected of [absentButton, emptyButton, nestedButton, underlineButton]) {
+    await userEvent.keyboard('{Tab}');
+    expect(document.activeElement).toBe(expected);
+  }
+  for (const expected of [nestedButton, emptyButton, absentButton]) {
+    await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
+    expect(document.activeElement).toBe(expected);
+  }
+});
+
+test('updates arrow navigation membership as children change and restores authored focusgroup', async () => {
+  const group = mount<NguiToggleGroupElement>(`
+    <ngui-toggle-group aria-label="Changing membership">
+      <ngui-toggle value="one"><button type="button">One</button></ngui-toggle>
+      <ngui-toggle><button type="button">Later valued</button></ngui-toggle>
+      <div focusgroup="toolbar">
+        <button type="button">Own first</button>
+        <button type="button">Own second</button>
+      </div>
+      <div>
+        <div focusgroup="toolbar">
+          <button type="button">Deep first</button>
+          <button type="button">Deep second</button>
+        </div>
+      </div>
+      <ngui-toggle value="two"><button type="button">Two</button></ngui-toggle>
+    </ngui-toggle-group>
+  `);
+  const [one, later, own, wrapper, two] = Array.from(group.children);
+  const [ownFirst, ownSecond] = own!.querySelectorAll('button');
+  const [deepFirst, deepSecond] = wrapper!.querySelectorAll('button');
+
+  expect(later!.getAttribute('focusgroup')).toBe('none');
+  expect(own!.getAttribute('focusgroup')).toBe('toolbar');
+
+  for (const [first, second] of [
+    [ownFirst!, ownSecond!],
+    [deepFirst!, deepSecond!],
+  ]) {
+    first.focus();
+    await userEvent.keyboard('{ArrowRight}');
+    expect(document.activeElement).toBe(second);
+  }
+
+  later!.setAttribute('value', 'later');
+  await nextMicrotask();
+  expect(later!.hasAttribute('focusgroup')).toBe(false);
+  getButton(one!).focus();
+  await userEvent.keyboard('{ArrowRight}');
+  expect(document.activeElement).toBe(getButton(later!));
+
+  later!.setAttribute('value', '');
+  await nextMicrotask();
+  expect(later!.getAttribute('focusgroup')).toBe('none');
+  getButton(one!).focus();
+  await userEvent.keyboard('{ArrowRight}');
+  expect(document.activeElement).toBe(getButton(two!));
+
+  const added = document.createElement('button');
+  added.type = 'button';
+  group.append(added);
+  await nextMicrotask();
+  expect(added.getAttribute('focusgroup')).toBe('none');
+
+  added.remove();
+  await nextMicrotask();
+  expect(added.hasAttribute('focusgroup')).toBe(false);
+
+  group.remove();
+  expect(later!.hasAttribute('focusgroup')).toBe(false);
+  expect(wrapper!.hasAttribute('focusgroup')).toBe(false);
+  expect(own!.getAttribute('focusgroup')).toBe('toolbar');
 });
 
 test('reads the live value after activation and observers see exactly one change event', async () => {
@@ -766,6 +854,13 @@ test('isolates nested toggle groups for values, single selection, and disabling'
   outer.disabled = false;
   expect(outerItems.every((item) => !item.disabled)).toBe(true);
   expect(inner.disabled).toBe(false);
+
+  // A direct nested group keeps its own arrow navigation.
+  outer.noloop = true;
+  expect(inner.getAttribute('focusgroup')).toBe('toolbar inline wrap');
+  getButton(innerItems[0]!).focus();
+  await userEvent.keyboard('{ArrowRight}');
+  expect(document.activeElement).toBe(getButton(innerItems[1]!));
 });
 
 registerLifecycleTests<NguiToggleGroupElement, HTMLButtonElement>({

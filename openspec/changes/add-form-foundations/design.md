@@ -71,6 +71,8 @@ Because capture runs before target and bubble listeners, listeners on the group 
 
 The host gets a library-managed `focusgroup` attribute built from its inputs: a behavior token, the axis (`inline` for horizontal, `block` for vertical), and `wrap` unless `noloop` is present. This is the same delegation `ngui-tabs` uses with `tablist nomemory wrap`, rather than a roving-tabindex script.
 
+`focusgroup` covers the whole subtree, so the host sets `focusgroup="none"` on each direct child that is not an item. An authored `focusgroup` on such a child is left in place, nested toggle groups manage their own, and the added value is removed when the child becomes an item or leaves. Opted-out focusable children split the group into separate Tab stops.
+
 The host sets `internals.role = 'group'` unless the author sets `role`. The Canary probe confirms which behavior token keeps the accessibility role as `group`. If every token forces another role, the host writes `role="group"` explicitly.
 
 Disabled `ngui-toggle` buttons are skipped natively. Group `disabled` sets each child host's `disabled` attribute through the tracker with authored values restored, so `ngui-toggle` keeps working unchanged.
