@@ -337,6 +337,59 @@ test('inactive block-level panels hide their links and skip them in both tab dir
   expect(document.activeElement).toBe(tabs[1]);
 });
 
+test('Tab enters active panel when its only control is not the radio group tab stop', async () => {
+  const checkedGroup = nextId('radio-checked-group');
+  const uncheckedGroup = nextId('radio-unchecked-group');
+  const insideFirstGroup = nextId('radio-inside-first-group');
+
+  mount<HTMLInputElement>(
+    `<input type="radio" name="${checkedGroup}" checked data-external-checked>`,
+  );
+  mount<HTMLInputElement>(
+    `<input type="radio" name="${uncheckedGroup}" data-external-unchecked>`,
+  );
+
+  const { host, tabs, panels } = createTabsFixture([
+    {
+      id: nextId('tab-radio-checked-outside'),
+      label: 'Checked group member outside',
+      panelHtml: `<input type="radio" name="${checkedGroup}" data-inside-checked>`,
+    },
+    {
+      id: nextId('tab-radio-first-outside'),
+      label: 'First group member outside',
+      panelHtml: `<input type="radio" name="${uncheckedGroup}" data-inside-unchecked>`,
+    },
+    {
+      id: nextId('tab-radio-first-inside'),
+      label: 'First group member inside',
+      panelHtml: `<input type="radio" name="${insideFirstGroup}" data-inside-first>`,
+    },
+  ]);
+
+  expect(host.selectedId).toBe(tabs[0].id);
+  expect(panels[0]!.getAttribute('tabindex')).toBe('0');
+  tabs[0].focus();
+  await userEvent.keyboard('{Tab}');
+  expect(document.activeElement).toBe(panels[0]);
+  await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
+  expect(document.activeElement).toBe(tabs[0]);
+
+  await userEvent.click(tabs[1]);
+  expect(panels[1]!.getAttribute('tabindex')).toBe('0');
+  tabs[1].focus();
+  await userEvent.keyboard('{Tab}');
+  expect(document.activeElement).toBe(panels[1]);
+
+  // A panel whose own radio is the group's tab stop still relies on that radio.
+  await userEvent.click(tabs[2]);
+  expect(panels[2]!.hasAttribute('tabindex')).toBe(false);
+  const insideFirst = panels[2]!.querySelector<HTMLInputElement>('[data-inside-first]')!;
+  tabs[2].focus();
+  await userEvent.keyboard('{Tab}');
+  expect(document.activeElement).toBe(insideFirst);
+});
+
 test('Tab enters active panel when descendants do not participate in sequential keyboard navigation', async () => {
   const negButtonId = nextId('tab-neg-btn');
   const mixedNegId = nextId('tab-mixed-neg');

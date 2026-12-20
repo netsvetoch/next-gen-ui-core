@@ -79,6 +79,71 @@ function isRenderedFocusCandidate(candidate) {
 }
 
 /**
+ * @param {Element} candidate
+ * @returns {candidate is HTMLInputElement}
+ */
+function isRadioButton(candidate) {
+  return candidate instanceof HTMLInputElement && candidate.type === 'radio'
+}
+
+/**
+ * Whether a radio button is eligible to be its group's sequential focus stop.
+ * Disabled, hidden, inert, and explicitly non-tabbable radios are ignored by
+ * the browser when it picks the stop for a radio group.
+ * @param {HTMLInputElement} radio
+ * @returns {boolean}
+ */
+function isFocusableRadioGroupMember(radio) {
+  return (
+    radio.tabIndex >= 0 &&
+    !radio.matches(':disabled') &&
+    !radio.closest('[hidden], [inert]') &&
+    isRenderedFocusCandidate(radio)
+  )
+}
+
+/**
+ * Native radio groups expose only one Tab stop: the checked radio if one is
+ * focusable, otherwise the first focusable radio in the group. An unchecked
+ * radio is not a keyboard stop when its group's stop lives elsewhere.
+ * @param {HTMLInputElement} radio
+ * @returns {boolean}
+ */
+function isRadioGroupTabStop(radio) {
+  if (radio.checked) return true
+  const name = radio.getAttribute('name')
+  // Radios without a non-empty name are not grouped and each is its own stop.
+  if (!name) return true
+  const root = radio.getRootNode()
+  if (
+    !(root instanceof Document) &&
+    !(root instanceof ShadowRoot) &&
+    !(root instanceof DocumentFragment) &&
+    !(root instanceof Element)
+  ) {
+    return true
+  }
+  /** @type {HTMLInputElement[]} */
+  const group = []
+  for (const member of root.querySelectorAll('input')) {
+    if (
+      !isRadioButton(member) ||
+      member.getAttribute('name') !== name ||
+      member.form !== radio.form
+    ) {
+      continue
+    }
+    if (member === radio) {
+      group.push(member)
+    } else if (isFocusableRadioGroupMember(member)) {
+      group.push(member)
+    }
+  }
+  if (group.some((member) => member.checked)) return false
+  return group[0] === radio
+}
+
+/**
  * Returns whether the given visible panel contains any descendant that
  * participates in sequential keyboard navigation.
  * @param {HTMLElement} panel
@@ -95,6 +160,9 @@ function hasFocusableContent(panel) {
     }
     const hiddenAncestor = candidate.closest('[hidden], [inert]')
     if ((!hiddenAncestor || !panel.contains(hiddenAncestor)) && isRenderedFocusCandidate(candidate)) {
+      if (isRadioButton(candidate) && !isRadioGroupTabStop(candidate)) {
+        continue
+      }
       return true
     }
   }

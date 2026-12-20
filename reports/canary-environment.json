@@ -1,125 +1,22 @@
 {
-  "generatedAt": "2026-12-20T02:30:39.978Z",
-  "browser": {
-    "version": "162.0.8227.0",
-    "platform": "Windows",
-    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/162.0.0.0 Safari/537.36"
-  },
-  "launchOptions": {
-    "provider": "playwright",
-    "engine": "chromium",
-    "executablePath": "C:\\Users\\netsvetoch\\AppData\\Local\\Google\\Chrome SxS\\Application\\chrome.exe",
-    "args": [
-      "--no-first-run",
-      "--no-default-browser-check"
-    ],
-    "headless": true
-  },
+  "generatedAt": "2026-12-20T02:55:07.331Z",
+  "browser": null,
+  "launchOptions": null,
   "results": {
     "status": "passed",
-    "files": 10,
+    "files": 1,
     "tests": {
-      "passed": 123,
+      "passed": 24,
       "failed": 0,
       "skipped": 0,
       "pending": 0
     },
     "suites": [
       {
-        "file": "tests/browser/accordion.test.ts",
-        "status": "passed",
-        "tests": {
-          "passed": 13,
-          "failed": 0,
-          "skipped": 0,
-          "pending": 0
-        }
-      },
-      {
-        "file": "tests/browser/canary-environment.test.ts",
-        "status": "passed",
-        "tests": {
-          "passed": 1,
-          "failed": 0,
-          "skipped": 0,
-          "pending": 0
-        }
-      },
-      {
-        "file": "tests/browser/capabilities.test.ts",
-        "status": "passed",
-        "tests": {
-          "passed": 9,
-          "failed": 0,
-          "skipped": 0,
-          "pending": 0
-        }
-      },
-      {
-        "file": "tests/browser/dialog.test.ts",
-        "status": "passed",
-        "tests": {
-          "passed": 11,
-          "failed": 0,
-          "skipped": 0,
-          "pending": 0
-        }
-      },
-      {
-        "file": "tests/browser/popover.test.ts",
-        "status": "passed",
-        "tests": {
-          "passed": 19,
-          "failed": 0,
-          "skipped": 0,
-          "pending": 0
-        }
-      },
-      {
-        "file": "tests/browser/positioning.test.ts",
-        "status": "passed",
-        "tests": {
-          "passed": 8,
-          "failed": 0,
-          "skipped": 0,
-          "pending": 0
-        }
-      },
-      {
-        "file": "tests/browser/registration.test.ts",
-        "status": "passed",
-        "tests": {
-          "passed": 6,
-          "failed": 0,
-          "skipped": 0,
-          "pending": 0
-        }
-      },
-      {
         "file": "tests/browser/tabs.test.ts",
         "status": "passed",
         "tests": {
-          "passed": 22,
-          "failed": 0,
-          "skipped": 0,
-          "pending": 0
-        }
-      },
-      {
-        "file": "tests/browser/toggle.test.ts",
-        "status": "passed",
-        "tests": {
-          "passed": 15,
-          "failed": 0,
-          "skipped": 0,
-          "pending": 0
-        }
-      },
-      {
-        "file": "tests/browser/tooltip.test.ts",
-        "status": "passed",
-        "tests": {
-          "passed": 19,
+          "passed": 24,
           "failed": 0,
           "skipped": 0,
           "pending": 0
