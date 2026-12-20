@@ -199,6 +199,37 @@ test('a form reset restores the collection pickers and closes their popups', asy
   expect(surfaces()).toEqual([false, false]);
 });
 
+test('a script reset restores an open native select and leaves its picker open', async () => {
+  const form = mountForm(`
+    <style>
+      .reset-select, .reset-select::picker(select) { appearance: base-select; }
+    </style>
+
+    <select class="reset-select" name="fruit" aria-label="Fruit">
+      <button><selectedcontent></selectedcontent></button>
+      <option value="lemon">Lemon</option>
+      <option value="kiwi" selected>Kiwi</option>
+    </select>
+  `);
+  const select = find<HTMLSelectElement>(form, 'select');
+  const lemon = find<HTMLOptionElement>(select, 'option[value="lemon"]');
+  select.value = 'lemon';
+
+  select.focus();
+  await userEvent.keyboard('{Enter}');
+  await expect.poll(() => select.matches(':open')).toBe(true);
+  await expect.poll(() => document.activeElement).toBe(lemon);
+
+  form.reset();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  expect(select.value).toBe('kiwi');
+  expect(find(select, 'selectedcontent').textContent).toBe('Kiwi');
+  // The picker belongs to the browser, which keeps it open with focus where it was.
+  expect(select.matches(':open')).toBe(true);
+  expect(document.activeElement).toBe(lemon);
+});
+
 test('only native inputs and combobox hosts contribute entries to a submission', () => {
   // Every host has a `name` and, where it takes one, a `value`, so a stray entry would show.
   const form = mountForm(`

@@ -57,7 +57,7 @@ Every form-control element except `ngui-combobox` SHALL keep its native inputs a
 
 #### Scenario: Reset collection pickers
 - **WHEN** a form containing a changed autocomplete, a changed multiple combobox and a recipe select is reset
-- **THEN** the autocomplete input returns to its default text, the combobox returns to its authored selection with an empty input, the select returns to its default option, and every picker popup is closed
+- **THEN** the autocomplete input returns to its default text, the combobox returns to its authored selection with an empty input, the select returns to its default option, and the autocomplete and combobox popups are closed. The select's picker is left to the browser
 
 ## ADDED Requirements
 

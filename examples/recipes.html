@@ -958,7 +958,7 @@
         <p>
           A native <code>select</code> with <code>appearance: base-select</code> and a <code>button</code> holding
           <code>selectedcontent</code>. Options carry icons, <code>optgroup</code> and <code>hr</code> organize them,
-          and keyboard, typeahead, submission, reset and <code>required</code> validation stay native. The
+          and keyboard, typeahead, submission, reset and <code>required</code> validation stay native. A script that calls <code>form.reset()</code> while the picker is open restores the value but leaves the picker open, so Enter chooses the focused option again. The
           placeholder is an empty-value option, styled through <code>:has()</code>. Assistive technology gets a combobox named
           "Fruit" whose value is the selected option's text, reported as expanded while the picker is open. An option
           that starts with an icon repeats its text in <code>label</code>, because native typeahead would otherwise match

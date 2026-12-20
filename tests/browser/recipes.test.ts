@@ -1749,6 +1749,26 @@ for (const { source, mount, findFrameId } of SELECT_SOURCES) {
     await expect.poll(() => mirror.textContent?.trim()).toBe('Choose a fruit');
     await fruitAx('Choose a fruit', false);
   });
+
+  test(`Select recipe (${source}) keeps an open picker through a script reset`, async () => {
+    const { doc, form, select, mirror, lemon } = await mountSelect();
+
+    await chooseLemon(select);
+    await press(select, '{Enter}');
+    await expect.poll(() => select.matches(':open')).toBe(true);
+    await expect.poll(() => doc.activeElement).toBe(lemon);
+
+    form.reset();
+
+    expect(select.value).toBe('');
+    await expect.poll(() => mirror.textContent?.trim()).toBe('Choose a fruit');
+    expect(select.matches(':open')).toBe(true);
+    expect(doc.activeElement).toBe(lemon);
+
+    await userEvent.keyboard('{Enter}');
+    await expect.poll(() => select.matches(':open')).toBe(false);
+    expect(select.value).toBe('lemon');
+  });
 }
 
 test('the Select recipe points multiple selection to Combobox and Checkbox Group', () => {

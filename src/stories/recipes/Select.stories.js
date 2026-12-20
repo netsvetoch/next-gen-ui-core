@@ -144,7 +144,7 @@ export default {
     docs: {
       description: {
         component: [
-          'Plain-HTML recipe for Base UI **Select**: a native customizable `<select>` with `appearance: base-select`. It needs no library module or library stylesheet. Keyboard, typeahead, form submission, reset and `required` validation are native. An option that starts with an icon repeats its text in `label`, because native typeahead would otherwise match the icon.',
+          'Plain-HTML recipe for Base UI **Select**: a native customizable `<select>` with `appearance: base-select`. It needs no library module or library stylesheet. Keyboard, typeahead, form submission, reset and `required` validation are native. A script that calls `form.reset()` while the picker is open restores the value but leaves the picker open, so Enter chooses the focused option again. An option that starts with an icon repeats its text in `label`, because native typeahead would otherwise match the icon.',
           '',
           '**Markup contract:**',
           '- Name the select with `<label for="…">`.',

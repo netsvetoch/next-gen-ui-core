@@ -27,7 +27,7 @@ The Select recipe SHALL use a native `select`, named through a `label`, with `ap
 - **THEN** the picker opens with focus on the selected option, focus moves to the next option, and Enter selects it, closes the picker and returns focus to the select, which fires one `input` and one `change` event
 
 ### Requirement: Select recipe forms
-A placeholder SHALL be an `option` with an empty `value`, combined with `required` for validation. Submission and reset SHALL stay native.
+A placeholder SHALL be an `option` with an empty `value`, combined with `required` for validation. Submission and reset SHALL stay native, so a reset from script SHALL NOT be expected to close an open picker. The recipe SHALL say so.
 
 #### Scenario: Require a choice
 - **WHEN** a form with a required recipe select still on its empty-value placeholder is submitted
@@ -36,6 +36,10 @@ A placeholder SHALL be an `option` with an empty `value`, combined with `require
 #### Scenario: Reset a select
 - **WHEN** a user changes a recipe select and its form is reset
 - **THEN** the select returns to its default option and `selectedcontent` shows that option's content
+
+#### Scenario: Reset from script while the picker is open
+- **WHEN** a script resets the form of a recipe select whose picker is open on a chosen option
+- **THEN** the select returns to its default option, the picker stays open with focus on the chosen option, and pressing Enter selects that option again
 
 ### Requirement: Select recipe parity gaps
 The recipe SHALL list these as parity gaps:
