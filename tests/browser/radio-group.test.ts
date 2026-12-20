@@ -436,6 +436,45 @@ test('readonly blocks pointer and keyboard selection while arrows move focus amo
   expect(changeCount).toBe(1);
 });
 
+test('readonly arrows move past members that cannot take focus in both directions', async () => {
+  const group = mount<NguiRadioGroupElement>(`
+    <ngui-radio-group readonly aria-label="Partly unavailable choices">
+      <input type="radio" value="a" aria-label="A" checked>
+      <input type="radio" value="hidden" aria-label="Hidden" hidden>
+      <input type="radio" value="b" aria-label="B">
+      <input type="radio" value="inert" aria-label="Inert" inert>
+      <span inert><input type="radio" value="inert-ancestor" aria-label="Inert ancestor"></span>
+      <input type="radio" value="invisible" aria-label="Invisible" style="visibility: hidden">
+      <input type="radio" value="c" aria-label="C">
+      <span style="display: none"><input type="radio" value="undisplayed" aria-label="Undisplayed"></span>
+    </ngui-radio-group>
+  `);
+  const radios = getRadios(group);
+  const byValue = (value: string) => radios.find((radio) => radio.value === value)!;
+  let changeCount = 0;
+  group.addEventListener('change', () => {
+    changeCount += 1;
+  });
+
+  byValue('a').focus();
+  for (const [key, expected] of [
+    ['ArrowDown', 'b'],
+    ['ArrowDown', 'c'],
+    ['ArrowDown', 'a'],
+    ['ArrowUp', 'c'],
+    ['ArrowUp', 'b'],
+    ['ArrowUp', 'a'],
+    ['ArrowRight', 'b'],
+    ['ArrowLeft', 'a'],
+  ] as const) {
+    await userEvent.keyboard(`{${key}}`);
+    expect(document.activeElement).toBe(byValue(expected));
+    expect(group.value).toBe('a');
+  }
+  expect(radios.filter((radio) => radio.checked)).toEqual([byValue('a')]);
+  expect(changeCount).toBe(0);
+});
+
 test('leaves mixed author names untouched and lets native grouping win', async () => {
   const group = mount<NguiRadioGroupElement>(`
     <ngui-radio-group aria-label="Mixed author names">

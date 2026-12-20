@@ -279,7 +279,14 @@ export class NguiRadioGroupElement extends HTMLElement {
     if (currentIndex === -1) return
 
     event.preventDefault()
-    const nextIndex = (currentIndex + direction + enabled.length) % enabled.length
-    enabled[nextIndex]?.focus()
+
+    // Hidden and inert members silently refuse focus, so keep walking (at most
+    // once around the group) until focus actually leaves the current member.
+    const root = /** @type {Document | ShadowRoot} */ (target.getRootNode())
+    for (let step = 1; step < enabled.length; step += 1) {
+      const index = (currentIndex + direction * step + enabled.length) % enabled.length
+      enabled[index]?.focus()
+      if (root.activeElement !== target) return
+    }
   }
 }

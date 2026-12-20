@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-20T12:19:39.389Z",
+  "generatedAt": "2026-12-20T12:20:44.839Z",
   "browser": {
     "version": "162.0.8228.0",
     "platform": "Windows",
@@ -19,7 +19,7 @@
     "status": "passed",
     "files": 17,
     "tests": {
-      "passed": 262,
+      "passed": 263,
       "failed": 0,
       "skipped": 0,
       "pending": 0
@@ -109,7 +109,7 @@
         "file": "tests/browser/radio-group.test.ts",
         "status": "passed",
         "tests": {
-          "passed": 13,
+          "passed": 14,
           "failed": 0,
           "skipped": 0,
           "pending": 0
