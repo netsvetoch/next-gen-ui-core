@@ -7,7 +7,7 @@
 
 ## 2. Register the new elements and document coverage
 
-- [ ] 2.1 Add placeholder exports for `NguiCheckboxElement`, `NguiCheckboxGroupElement`, `NguiRadioGroupElement`, `NguiSwitchElement` and `NguiToggleGroupElement`, plus five new entries in `ELEMENT_DEFINITIONS` in `src/index.js`. Extend `tests/browser/registration.test.ts` for eleven tags and add a collision test on `ngui-switch`. Verify that `pnpm run test:canary` passes the registration file and `pnpm run typecheck` passes.
+- [x] 2.1 Add placeholder exports for `NguiCheckboxElement`, `NguiCheckboxGroupElement`, `NguiRadioGroupElement`, `NguiSwitchElement` and `NguiToggleGroupElement`, plus five new entries in `ELEMENT_DEFINITIONS` in `src/index.js`. Extend `tests/browser/registration.test.ts` for eleven tags and add a collision test on `ngui-switch`. Verify that `pnpm run test:canary` passes the registration file and `pnpm run typecheck` passes.
 - [ ] 2.2 Add the README coverage table for all 39 Base UI components (element, recipe or planned change name) and update the registration and migration text that lists tags and exported classes. Add a test that parses the table and checks element rows against `defineAll()` registrations. Verify that the test passes.
 
 ## 3. Native recipes

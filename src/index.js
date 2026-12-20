@@ -5,6 +5,17 @@ import { NguiTabsElement } from './tabs.js'
 import { NguiToggleElement } from './toggle.js'
 import { NguiTooltipElement } from './tooltip.js'
 
+/** Placeholder implementation until the checkable-input elements land. */
+export class NguiCheckboxElement extends HTMLElement {}
+/** Placeholder implementation until the checkbox group element lands. */
+export class NguiCheckboxGroupElement extends HTMLElement {}
+/** Placeholder implementation until the radio group element lands. */
+export class NguiRadioGroupElement extends HTMLElement {}
+/** Placeholder implementation until the switch element lands. */
+export class NguiSwitchElement extends HTMLElement {}
+/** Placeholder implementation until the toggle group element lands. */
+export class NguiToggleGroupElement extends HTMLElement {}
+
 export { NguiDialogElement }
 export { NguiPopoverElement }
 export { NguiTabsElement }
@@ -20,6 +31,11 @@ const ELEMENT_DEFINITIONS = [
   ['ngui-accordion', NguiAccordionElement],
   ['ngui-toggle', NguiToggleElement],
   ['ngui-tooltip', NguiTooltipElement],
+  ['ngui-checkbox', NguiCheckboxElement],
+  ['ngui-checkbox-group', NguiCheckboxGroupElement],
+  ['ngui-radio-group', NguiRadioGroupElement],
+  ['ngui-switch', NguiSwitchElement],
+  ['ngui-toggle-group', NguiToggleGroupElement],
 ]
 
 export function defineAll() {

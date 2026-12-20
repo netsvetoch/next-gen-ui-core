@@ -9,6 +9,11 @@ const ELEMENT_TAGS = [
   ['ngui-accordion', 'NguiAccordionElement'],
   ['ngui-toggle', 'NguiToggleElement'],
   ['ngui-tooltip', 'NguiTooltipElement'],
+  ['ngui-checkbox', 'NguiCheckboxElement'],
+  ['ngui-checkbox-group', 'NguiCheckboxGroupElement'],
+  ['ngui-radio-group', 'NguiRadioGroupElement'],
+  ['ngui-switch', 'NguiSwitchElement'],
+  ['ngui-toggle-group', 'NguiToggleGroupElement'],
 ] as const;
 
 interface IsolatedPageResult<T> {
@@ -284,7 +289,7 @@ test('defineAll() replays the pre-upgrade accordion property and preserves later
   });
 });
 
-test.each(['ngui-tabs', 'ngui-tooltip'] as const)(
+test.each(['ngui-tabs', 'ngui-tooltip', 'ngui-switch'] as const)(
   'defineAll() rejects a conflicting %s definition before registering any other tag',
   async (conflictingTag) => {
     const snapshot = await runInIsolatedPage<{
