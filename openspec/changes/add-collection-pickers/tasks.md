@@ -59,7 +59,7 @@
   - Enter and Escape handling, label writing, reverting text, clearing on an empty commit, `--clear`, and `change` events.
 
   Add the parts, semantics, filtering, visibility, highlight, keys, single-selection, clear, event and popup scenarios to `tests/browser/combobox.test.ts`, including nesting inside `ngui-dialog` and `ngui-popover` and dragging the popup scrollbar. Verify that they pass.
-- [ ] 6.2 Add form association:
+- [x] 6.2 Add form association:
   - `setFormValue` with single and `FormData` values;
   - `required` validity with the browser message anchored to the input, the user-interacted flag, `:state(user-invalid)` and `aria-invalid`;
   - the reset, disabled and state-restore callbacks, and `readonly`.

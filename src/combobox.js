@@ -3,6 +3,7 @@ import {
   createAttributeTracker,
   createLifecycleController,
   normalizeGroupValue,
+  syncCustomState,
 } from './lifecycle.js'
 import { createPickerPopup } from './picker-popup.js'
 
@@ -27,18 +28,39 @@ const isEnabled = (option) => option.getAttribute('aria-disabled') !== 'true'
  */
 const getValueOptions = (list) => getOptions(list, { requireValue: true })
 
+let missingMessage = ''
+
+/** The browser's own message for a required list without a selection. */
+function getMissingMessage() {
+  if (!missingMessage) {
+    const select = document.createElement('select')
+    select.required = true
+    missingMessage = select.validationMessage
+  }
+  return missingMessage
+}
+
 /**
  * Autonomous custom element enhancing one direct text-entry `input` and one
  * direct `popover="manual"` surface that is, or contains, a list of options.
  * Typing filters the list, and choosing an option writes its label into the
  * input. A direct `button type="button"` invoking `toggle-popover` on the
  * surface opens it, and a button invoking `--clear` on the input clears it.
+ *
+ * The host is form-associated: it submits the selected values under its `name`,
+ * validates `required` and follows form reset, disabling and state restoration.
  */
 export class NguiComboboxElement extends HTMLElement {
-  static observedAttributes = ['filter']
+  static formAssociated = true
+  static observedAttributes = ['filter', 'multiple', 'name', 'readonly', 'required']
 
   #lifecycle = createLifecycleController()
   #attributes = createAttributeTracker()
+  // One tracker for each attribute of the input, so each is released alone.
+  #disabling = createAttributeTracker()
+  #readOnly = createAttributeTracker()
+  #invalidity = createAttributeTracker()
+  #internals = this.attachInternals()
 
   /** @type {ReturnType<typeof createPickerPopup>} */
   #popup
@@ -49,10 +71,10 @@ export class NguiComboboxElement extends HTMLElement {
   /** @type {HTMLElement | null} */
   #surface = null
 
-  /** @type {string | null} */
-  #value = null
+  /** @type {string[]} The selected values in selection order. */
+  #values = []
 
-  /** The selected label, kept while filtering by the author removes the option. */
+  /** The first selected label, kept while filtering by the author removes the option. */
   #label = ''
 
   /** The typed text that filters the list. */
@@ -67,11 +89,17 @@ export class NguiComboboxElement extends HTMLElement {
   /** @type {Set<HTMLElement>} */
   #managed = new Set()
 
+  /** @type {Set<Element>} The input and buttons that follow disabling. */
+  #controls = new Set()
+
+  /** Whether the user has changed the selection or met a failed validation. */
+  #interacted = false
+
   #connected = false
 
   constructor() {
     super()
-    this.#popup = createPickerPopup(this, this.attachInternals(), {
+    this.#popup = createPickerPopup(this, this.#internals, {
       getOptions: getValueOptions,
       getAutocomplete: () => 'list',
       onClose: ({ escape }) => {
@@ -84,28 +112,31 @@ export class NguiComboboxElement extends HTMLElement {
     this.#popup.filter((option) => this.#matches(option))
   }
 
-  /** @returns {string | null} */
+  /** @returns {string | string[] | null} An array with `multiple`. */
   get value() {
     this.#adopt(this.#findOptions())
-    return this.#value
+    if (this.hasAttribute('multiple')) return [...this.#values]
+    return this.#values[0] ?? null
   }
 
   /** @param {Iterable<string> | string | null | undefined} value */
   set value(value) {
-    const next = normalizeGroupValue(value)[0] ?? null
+    const next = normalizeGroupValue(value)
+    const wanted = this.hasAttribute('multiple') ? [...new Set(next)] : next.slice(0, 1)
     const options = this.#findOptions()
     this.#adopt(options)
-    const option = options.find((candidate) => valueOf(candidate) === next)
-    if (option) {
-      this.#value = next
-      this.#label = labelOf(option)
-    } else if (next !== this.#value) {
-      // An unknown value has no label to show.
-      this.#value = null
-      this.#label = ''
-    }
+    const first = this.#values[0]
+    // An unknown value has no label to show.
+    this.#values = wanted.filter(
+      (entry) =>
+        this.#values.includes(entry) || options.some((option) => valueOf(option) === entry)
+    )
+    const option = options.find((candidate) => valueOf(candidate) === this.#values[0])
+    if (option) this.#label = labelOf(option)
+    else if (this.#values[0] !== first) this.#label = ''
     this.#query = ''
     this.#writeText()
+    this.#syncForm()
     if (this.#connected) this.#refresh()
   }
 
@@ -119,8 +150,18 @@ export class NguiComboboxElement extends HTMLElement {
     const replayed = replay ? this.value : null
     if (replay) Reflect.deleteProperty(this, 'value')
 
-    this.#lifecycle.connect()
+    const connection = this.#lifecycle.connect()
     this.#connected = true
+
+    this.addEventListener(
+      'invalid',
+      (event) => {
+        if (event.target !== this) return
+        this.#interacted = true
+        this.#syncUserInvalid()
+      },
+      { signal: connection }
+    )
 
     const observer = new MutationObserver(() => this.#syncParts())
     observer.observe(this, {
@@ -132,11 +173,18 @@ export class NguiComboboxElement extends HTMLElement {
     this.#lifecycle.onDisconnect(() => {
       for (const option of this.#managed) this.#attributes.release(option)
       this.#managed.clear()
+      for (const control of this.#controls) this.#disabling.release(control)
+      this.#controls.clear()
+      if (this.#input) {
+        this.#readOnly.release(this.#input)
+        this.#invalidity.release(this.#input)
+      }
       this.#input = null
       this.#surface = null
     })
 
     this.#syncParts()
+    this.#syncForm()
     if (replay) this.value = replayed
   }
 
@@ -145,8 +193,132 @@ export class NguiComboboxElement extends HTMLElement {
     this.#lifecycle.disconnect()
   }
 
-  attributeChangedCallback() {
-    if (this.#connected) this.#popup.refresh()
+  /** @param {string} name */
+  attributeChangedCallback(name) {
+    if (name === 'filter') {
+      if (this.#connected) this.#popup.refresh()
+    } else if (name === 'readonly') {
+      this.#syncLocks()
+      this.#syncUserInvalid()
+    } else {
+      if (name === 'multiple' && !this.hasAttribute('multiple')) this.#values.splice(1)
+      if (name === 'multiple' && this.#connected) {
+        this.#writeText()
+        this.#refresh()
+      }
+      this.#syncForm()
+    }
+  }
+
+  /** Runs for the host's `disabled` attribute and for a disabled fieldset. */
+  formDisabledCallback() {
+    this.#syncLocks()
+    this.#syncUserInvalid()
+  }
+
+  formResetCallback() {
+    this.#popup.hide()
+    const options = this.#findOptions()
+    this.#adopt(options)
+    const authored = options.filter(
+      (option) =>
+        this.#attributes.getBeforeBinding(option, 'aria-selected', { ignoreOwnChanges: true }) ===
+        'true'
+    )
+    this.#interacted = false
+    this.#select(authored.map(valueOf), options)
+  }
+
+  /**
+   * @param {string | File | FormData | null} state
+   * @param {'restore' | 'autocomplete'} mode
+   */
+  formStateRestoreCallback(state, mode) {
+    if (typeof state !== 'string') return
+    // Autofill provides a value, not the state saved by this host.
+    if (mode !== 'restore') {
+      this.value = state
+      return
+    }
+    const options = this.#findOptions()
+    this.#adopt(options)
+    this.#select(JSON.parse(state), options)
+  }
+
+  /**
+   * Replaces the selection, keeping values whose options have yet to arrive.
+   * @param {string[]} values
+   * @param {HTMLElement[]} options
+   */
+  #select(values, options) {
+    this.#values = this.hasAttribute('multiple') ? [...new Set(values)] : values.slice(0, 1)
+    const option = options.find((candidate) => valueOf(candidate) === this.#values[0])
+    this.#label = option ? labelOf(option) : ''
+    this.#query = ''
+    this.#writeText()
+    this.#syncForm()
+    if (this.#connected) this.#refresh()
+  }
+
+  /** Brings the submitted value, restore state and validity up to date. */
+  #syncForm() {
+    const values = this.#values
+    const name = this.getAttribute('name')
+    /** @type {string | FormData | null} */
+    let submitted = values[0] ?? null
+    if (this.hasAttribute('multiple') && values.length) {
+      // FormData entries carry their own name, so a nameless host submits none.
+      submitted = name ? new FormData() : null
+      if (name) for (const value of values) submitted?.append(name, value)
+    }
+    this.#internals.setFormValue(submitted, JSON.stringify(values))
+
+    if (this.hasAttribute('required') && !values.length) {
+      const input = this.#input
+      this.#internals.setValidity(
+        { valueMissing: true },
+        getMissingMessage(),
+        input && this.contains(input) ? input : undefined
+      )
+    } else {
+      this.#internals.setValidity({})
+    }
+    this.#syncUserInvalid()
+  }
+
+  /** Stands in for `:user-invalid`, which never matches a form-associated host. */
+  #syncUserInvalid() {
+    const internals = this.#internals
+    const invalid = this.#interacted && internals.willValidate && !internals.validity.valid
+    syncCustomState(internals, 'user-invalid', invalid)
+    if (!this.#connected || !this.#input) return
+    if (invalid) this.#invalidity.set(this.#input, 'aria-invalid', 'true')
+    else this.#invalidity.release(this.#input)
+  }
+
+  /** Mirrors disabling and `readonly` onto the host's controls. */
+  #syncLocks() {
+    if (!this.#connected) return
+    const input = this.#input
+    const disabled = this.matches(':disabled')
+    const readOnly = this.hasAttribute('readonly')
+
+    /** @type {Set<Element>} */
+    const controls = new Set(this.querySelectorAll('button'))
+    if (input) controls.add(input)
+    for (const control of this.#controls) {
+      if (!controls.has(control)) this.#disabling.release(control)
+    }
+    this.#controls = controls
+    for (const control of controls) {
+      if (disabled) this.#disabling.set(control, 'disabled', '')
+      else this.#disabling.release(control)
+    }
+    if (input) {
+      if (readOnly) this.#readOnly.set(input, 'readonly', '')
+      else this.#readOnly.release(input)
+    }
+    if (disabled || readOnly) this.#popup.hide()
   }
 
   /** @returns {HTMLInputElement | null} */
@@ -178,13 +350,24 @@ export class NguiComboboxElement extends HTMLElement {
   #syncParts() {
     const input = this.#findInput()
     const surface = this.#findSurface()
-    if (input === this.#input && surface === this.#surface) return
+    if (input === this.#input && surface === this.#surface) {
+      // Buttons may have been added or removed.
+      this.#syncLocks()
+      return
+    }
 
     const signal = this.#lifecycle.rebind()
+    if (this.#input && this.#input !== input) {
+      this.#readOnly.release(this.#input)
+      this.#invalidity.release(this.#input)
+    }
     this.#input = input
     this.#surface = surface
+    this.#syncLocks()
     this.#writeSelectedText()
     this.#reconcile()
+    // The validation message is anchored to the current input.
+    this.#syncForm()
     if (!signal || !input || !surface) return
 
     // These precede the popup's own listeners, so they see the state it closes.
@@ -205,15 +388,16 @@ export class NguiComboboxElement extends HTMLElement {
     this.#popup.attach(input, surface, signal)
   }
 
-  /** Writes the selected label into the input. */
+  /** Writes the selected label into the input. With `multiple` it only filters. */
   #writeText() {
-    if (this.#input && this.#input.value !== this.#label) this.#input.value = this.#label
+    const text = this.hasAttribute('multiple') ? '' : this.#label
+    if (this.#input && this.#input.value !== text) this.#input.value = text
   }
 
   /** Writes the label of a selection, leaving the text alone without one. */
   #writeSelectedText() {
     this.#adopt(this.#findOptions())
-    if (this.#value !== null) this.#writeText()
+    if (this.#values.length) this.#writeText()
   }
 
   /**
@@ -222,17 +406,24 @@ export class NguiComboboxElement extends HTMLElement {
    * @param {HTMLElement[]} options
    */
   #adopt(options) {
+    const multiple = this.hasAttribute('multiple')
+    let adopted = false
     for (const option of options) {
       if (this.#seen.has(option)) continue
       this.#seen.add(option)
       const authored = this.#attributes.getBeforeBinding(option, 'aria-selected', {
         ignoreOwnChanges: true,
       })
-      if (authored !== 'true' || this.#value !== null) continue
-      this.#value = valueOf(option)
-      this.#label = labelOf(option)
-      this.#writeText()
+      if (authored !== 'true') continue
+      const value = valueOf(option)
+      if (multiple ? this.#values.includes(value) : this.#values.length) continue
+      if (!this.#values.length) this.#label = labelOf(option)
+      this.#values.push(value)
+      adopted = true
     }
+    if (!adopted) return
+    this.#writeText()
+    this.#syncForm()
   }
 
   /** Brings the selection's label and `aria-selected` in line with the options. */
@@ -240,7 +431,7 @@ export class NguiComboboxElement extends HTMLElement {
     const options = this.#findOptions()
     this.#adopt(options)
 
-    const selected = options.find((option) => valueOf(option) === this.#value)
+    const selected = options.find((option) => valueOf(option) === this.#values[0])
     if (selected && labelOf(selected) !== this.#label) {
       // Text the user is editing stays as it is.
       const unedited = this.#input?.value === this.#label
@@ -254,7 +445,7 @@ export class NguiComboboxElement extends HTMLElement {
     }
     this.#managed = next
     for (const option of options) {
-      this.#attributes.set(option, 'aria-selected', String(valueOf(option) === this.#value))
+      this.#attributes.set(option, 'aria-selected', String(this.#values.includes(valueOf(option))))
     }
   }
 
@@ -292,11 +483,14 @@ export class NguiComboboxElement extends HTMLElement {
    * @param {string} label
    */
   #commit(value, label) {
-    const changed = value !== this.#value
-    this.#value = value
+    const next = value === null ? [] : [value]
+    const changed = next.length !== this.#values.length || next[0] !== this.#values[0]
+    this.#values = next
     this.#label = label
     this.#query = ''
+    if (changed) this.#interacted = true
     this.#writeText()
+    this.#syncForm()
     this.#reconcile()
     this.#popup.hide()
     if (changed) this.dispatchEvent(new Event('change', { bubbles: true }))
@@ -323,17 +517,22 @@ export class NguiComboboxElement extends HTMLElement {
     if (option) {
       event.preventDefault()
       this.#choose(option)
-    } else if (!this.#isLocked() && this.#input?.value === '') {
+    } else if (!this.#isLocked() && this.#isEmptied()) {
       // Implicit submission follows, and it sees the cleared value.
       this.#commit(null, '')
     }
+  }
+
+  /** Whether emptied text clears the value. With `multiple` it never does. */
+  #isEmptied() {
+    return !this.hasAttribute('multiple') && this.#input?.value === ''
   }
 
   /** @param {FocusEvent} event */
   #onFocusOut(event) {
     if (!this.isConnected || this.contains(/** @type {Node | null} */ (event.relatedTarget))) return
     if (this.#isLocked()) return
-    if (this.#input?.value === '') this.#commit(null, '')
+    if (this.#isEmptied()) this.#commit(null, '')
     else this.#writeText()
   }
 

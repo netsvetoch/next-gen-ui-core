@@ -2,6 +2,7 @@ import { afterEach, beforeAll, expect, test } from 'vitest';
 import { cdp, userEvent } from 'vitest/browser';
 
 import { defineAll, NguiComboboxElement } from '../../src/index.js';
+import { registerLifecycleTests } from './lifecycle.ts';
 
 type AXNodeLike = {
   ignored?: boolean;
@@ -561,4 +562,256 @@ test('releases its attributes on disconnect and keeps the selection', async () =
   mounted.push(host);
   expect(input.getAttribute('role')).toBe('combobox');
   expect(getOption(host, 'mx').getAttribute('aria-selected')).toBe('true');
+});
+
+const submitted = (form: HTMLFormElement) => Array.from(new FormData(form));
+
+/** A form holding a named combobox and its submit and reset buttons. */
+function form(options?: Parameters<typeof combobox>[0]) {
+  const root = mount<HTMLFormElement>(
+    `<form><fieldset>${combobox(options)}</fieldset><button>Send</button><button type="reset">Reset</button></form>`,
+  );
+  const host = root.querySelector('ngui-combobox') as NguiComboboxElement;
+  const [send, reset] = Array.from(root.querySelectorAll<HTMLButtonElement>(':scope > button'));
+  let submissions = 0;
+  root.addEventListener('submit', (event) => {
+    event.preventDefault();
+    submissions += 1;
+  });
+  return {
+    root,
+    host,
+    ...parts(host),
+    send: send!,
+    reset: reset!,
+    fieldset: root.querySelector('fieldset')!,
+    submissions: () => submissions,
+  };
+}
+
+test('submits the selected value under the host name', async () => {
+  const { root, host, input } = form({ attributes: 'name="country"', selected: 'ca' });
+  expect(submitted(root)).toEqual([['country', 'ca']]);
+
+  await userEvent.click(input);
+  await userEvent.click(getOption(host, 'mx'));
+  expect(submitted(root)).toEqual([['country', 'mx']]);
+
+  host.setAttribute('name', 'place');
+  expect(submitted(root)).toEqual([['place', 'mx']]);
+  host.value = null;
+  expect(submitted(root)).toEqual([]);
+});
+
+test('submits one entry for each of several values', () => {
+  const { root, host, input } = form({ attributes: 'name="countries" multiple' });
+  const changes = countChanges(host);
+
+  host.value = ['ca', 'mx', 'ca', 'missing'];
+  expect(host.value).toEqual(['ca', 'mx']);
+  expect(input.value).toBe('');
+  expect(submitted(root)).toEqual([
+    ['countries', 'ca'],
+    ['countries', 'mx'],
+  ]);
+  expect(changes()).toBe(0);
+
+  host.removeAttribute('name');
+  expect(submitted(root)).toEqual([]);
+  host.setAttribute('name', 'countries');
+  host.removeAttribute('multiple');
+  expect(host.value).toBe('ca');
+  expect(input.value).toBe('Canada');
+  expect(submitted(root)).toEqual([['countries', 'ca']]);
+});
+
+test('requires a selection with the browser message', async () => {
+  const { host, input, send, submissions } = form({ attributes: 'name="country" required' });
+  const select = document.createElement('select');
+  select.required = true;
+  let message = '';
+  host.addEventListener('invalid', () => {
+    message = (document.activeElement as HTMLElement | null)?.tagName ?? '';
+  });
+  expect(host.matches(':invalid')).toBe(true);
+  expect(host.matches(':state(user-invalid)')).toBe(false);
+  expect(input.hasAttribute('aria-invalid')).toBe(false);
+
+  await userEvent.click(send);
+
+  expect(submissions()).toBe(0);
+  expect(message).not.toBe('');
+  expect(document.activeElement).toBe(input);
+  expect(host.matches(':state(user-invalid)')).toBe(true);
+  expect(input.getAttribute('aria-invalid')).toBe('true');
+  expect((await inspectCombobox()).property('invalid')?.value).toBe('true');
+
+  host.value = 'ca';
+  expect(host.matches(':valid')).toBe(true);
+  expect(host.matches(':state(user-invalid)')).toBe(false);
+  expect(input.hasAttribute('aria-invalid')).toBe(false);
+  await userEvent.click(send);
+  expect(submissions()).toBe(1);
+});
+
+test('marks a required combobox the user has cleared', async () => {
+  const { host, input, clear } = form({ attributes: 'required', selected: 'ca' });
+  expect(host.matches(':valid')).toBe(true);
+
+  await userEvent.click(clear);
+  expect(host.matches(':state(user-invalid)')).toBe(true);
+  expect(input.getAttribute('aria-invalid')).toBe('true');
+
+  host.removeAttribute('required');
+  expect(host.matches(':valid')).toBe(true);
+  expect(input.hasAttribute('aria-invalid')).toBe(false);
+});
+
+test.each(['reset button', 'reset()'])('restores the authored selection on %s', async (way) => {
+  const { root, host, input, reset, clear } = form({ attributes: 'name="country" required', selected: 'ca' });
+  await userEvent.click(clear);
+  await userEvent.type(input, 'Mex');
+  const changes = countChanges(host);
+
+  if (way === 'reset()') root.reset();
+  else await userEvent.click(reset);
+  await nextTask();
+
+  expect(host.open).toBe(false);
+  expect(host.value).toBe('ca');
+  expect(input.value).toBe('Canada');
+  expect(submitted(root)).toEqual([['country', 'ca']]);
+  expect(getOption(host, 'ca').getAttribute('aria-selected')).toBe('true');
+  expect(host.matches(':state(user-invalid)')).toBe(false);
+  expect(input.hasAttribute('aria-invalid')).toBe(false);
+  expect(changes()).toBe(0);
+});
+
+test.each(['fieldset', 'attribute'])('follows disabling by %s', async (way) => {
+  const { root, host, input, trigger, clear, fieldset } = form({ attributes: 'name="country"', selected: 'ca' });
+  await userEvent.click(input);
+  const disable = (disabled: boolean) => {
+    if (way === 'fieldset') fieldset.disabled = disabled;
+    else host.toggleAttribute('disabled', disabled);
+  };
+
+  disable(true);
+  expect(host.open).toBe(false);
+  for (const control of [input, trigger, clear]) expect(control.matches(':disabled')).toBe(true);
+  expect(submitted(root)).toEqual([]);
+
+  host.insertAdjacentHTML('beforeend', '<button type="button">Chip</button>');
+  await nextTask();
+  const added = host.querySelector<HTMLButtonElement>(':scope > button:last-child')!;
+  expect(added.disabled).toBe(true);
+
+  disable(false);
+  for (const control of [input, trigger, clear, added]) expect(control.hasAttribute('disabled')).toBe(false);
+  expect(submitted(root)).toEqual([['country', 'ca']]);
+});
+
+test('keeps an author disabled button disabled after enabling', () => {
+  const { trigger, fieldset } = form();
+  trigger.disabled = true;
+  fieldset.disabled = true;
+  fieldset.disabled = false;
+  expect(trigger.disabled).toBe(true);
+});
+
+test('starts disabled inside a disabled fieldset', () => {
+  const root = mount<HTMLElement>(`<fieldset disabled>${combobox()}</fieldset>`);
+  const { input, trigger } = parts(root);
+  expect(input.disabled).toBe(true);
+  expect(trigger.disabled).toBe(true);
+});
+
+test('cannot be changed while read-only', async () => {
+  const { host, input, trigger, clear } = form({ attributes: 'readonly required', selected: 'ca' });
+  const changes = countChanges(host);
+  expect(input.readOnly).toBe(true);
+
+  input.focus();
+  await userEvent.keyboard('{ArrowDown}{Backspace}');
+  await userEvent.click(trigger);
+  await userEvent.click(input);
+  expect(document.activeElement).toBe(input);
+  await userEvent.click(clear);
+
+  expect(host.open).toBe(false);
+  expect(host.value).toBe('ca');
+  expect(input.value).toBe('Canada');
+  expect(changes()).toBe(0);
+
+  host.removeAttribute('readonly');
+  expect(input.hasAttribute('readonly')).toBe(false);
+  await userEvent.click(input);
+  expect(host.open).toBe(true);
+  host.setAttribute('readonly', '');
+  expect(host.open).toBe(false);
+});
+
+test('restores the value after history traversal', async () => {
+  const page = (body: string) =>
+    URL.createObjectURL(new Blob([`<!doctype html>${body}`], { type: 'text/html' }));
+  const library = new URL('../../src/index.js', import.meta.url).href;
+  const formPage = page(`
+    <form>${combobox({ attributes: 'name="country"', selected: 'ca' })}</form>
+    <script type="module">
+      import { defineAll } from '${library}';
+      defineAll();
+    </script>
+  `);
+  const otherPage = page('<p>elsewhere</p>');
+  const popup = window.open(formPage)!;
+  const find = <T extends Element>(selector: string) =>
+    popup.document.readyState === 'complete' ? popup.document.querySelector<T>(selector) : null;
+  const restored = () => find<NguiComboboxElement>('ngui-combobox:defined');
+  // A navigation started during load replaces the history entry.
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+  try {
+    await expect.poll(restored).toBeTruthy();
+    await settle();
+    restored()!.value = 'mx';
+    popup.location.assign(otherPage);
+    await expect.poll(() => find('p')).toBeTruthy();
+    await settle();
+    popup.history.back();
+
+    await expect.poll(() => restored()?.value).toBe('mx');
+    expect(restored()!.querySelector('input')!.value).toBe('Mexico');
+  } finally {
+    popup.close();
+    URL.revokeObjectURL(formPage);
+    URL.revokeObjectURL(otherPage);
+  }
+});
+
+function lifecycleInput(): HTMLInputElement {
+  const input = document.createElement('input');
+  input.setAttribute('aria-label', 'Lifecycle combobox');
+  return input;
+}
+
+registerLifecycleTests<NguiComboboxElement, HTMLInputElement>({
+  name: 'ngui-combobox',
+  actionEvent: 'change',
+  releasedControlAttributes: ['role', 'aria-expanded', 'aria-autocomplete'],
+  createHost() {
+    return document.createElement('ngui-combobox') as NguiComboboxElement;
+  },
+  createMarkup() {
+    const control = lifecycleInput();
+    const surface = document.createElement('div');
+    surface.popover = 'manual';
+    surface.innerHTML = `<div role="listbox">${optionMarkup([['first', 'Lifecycle option']])}</div>`;
+    return { nodes: [control, surface], control };
+  },
+  createReplacement: lifecycleInput,
+  async activate(control) {
+    await userEvent.click(control);
+    await userEvent.keyboard('{ArrowDown}{Enter}');
+  },
+  readState(host) {
+    return host.value;
+  },
 });
