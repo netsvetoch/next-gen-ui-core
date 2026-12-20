@@ -272,6 +272,56 @@ test('hides disallowed composition text and filters it when composing ends', asy
   ]);
 });
 
+/** A three-digit auto-submit field holding "12", ready to compose the last digit. */
+async function mountComposing() {
+  const { form, host, input } = mount('length="3" auto-submit');
+  await userEvent.type(input, '12');
+  const events = record(form);
+  const session = cdp() as unknown as CDPSessionLike;
+  const compose = (text: string) =>
+    session.send('Input.imeSetComposition', {
+      text,
+      selectionStart: text.length,
+      selectionEnd: text.length,
+    });
+  const commit = (text: string) => session.send('Input.insertText', { text });
+  const announced = () => events.filter((event) => /^(complete|submit):/.test(event));
+  return { host, input, events, compose, commit, announced };
+}
+
+test.each([
+  ['the composed digit', '3', '123'],
+  ['a changed digit', '4', '124'],
+  ['a digit with a disallowed character', '3a', '123'],
+])('completes only when composing ends with %s', async (_, committed, value) => {
+  const { input, compose, commit, announced } = await mountComposing();
+  await compose('3');
+  await nextTask();
+  expect(input.value).toBe('123');
+  expect(announced()).toEqual([]);
+
+  await commit(committed);
+  await nextTask();
+  expect(input.value).toBe(value);
+  expect(announced()).toEqual([`complete:${value}@3`, `submit:${value}@3`]);
+});
+
+test.each([
+  ['is canceled', (ime: Awaited<ReturnType<typeof mountComposing>>) => ime.compose('')],
+  ['ends rejected', (ime: Awaited<ReturnType<typeof mountComposing>>) => ime.commit('a')],
+])('does not complete when composing %s', async (_, end) => {
+  const ime = await mountComposing();
+  await ime.compose('3');
+  await end(ime);
+  await nextTask();
+
+  expect(ime.input.value).toBe('12');
+  expect(ime.host.matches(':state(complete)')).toBe(false);
+  expect(ime.announced()).toEqual([]);
+  // Listeners that heard the composed digit also hear that it is gone.
+  expect(ime.events.at(-1)).toBe('input:12@2');
+});
+
 test('filters an autofill-style value write and completes once', async () => {
   const { form, host, input } = mount('length="6" auto-submit');
   const events = record(form);

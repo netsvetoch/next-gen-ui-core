@@ -25,11 +25,19 @@ The `validation` attribute SHALL accept `numeric` (default), `alpha`, `alphanume
 - **THEN** the value stays the same, the caret stays where it was and no `input` event reaches listeners
 
 ### Requirement: Completion
-`:state(complete)` SHALL match while the value has `length` characters. When user input makes the value complete, the host SHALL dispatch one bubbling `complete` event after synchronization. With the boolean `auto-submit` attribute, it SHALL then request submission of the owning form, so that form validation and `submit` listeners run.
+`:state(complete)` SHALL match while the value has `length` characters. When user input makes the value complete, the host SHALL dispatch one bubbling `complete` event after synchronization. With the boolean `auto-submit` attribute, it SHALL then request submission of the owning form, so that form validation and `submit` listeners run. Text that is still being composed SHALL NOT dispatch `complete` or request submission; the host SHALL decide from the value left when composition ends.
 
 #### Scenario: Complete and auto-submit
 - **WHEN** a user types the last digit in a field with `auto-submit` inside a form
 - **THEN** the host matches `:state(complete)`, one `complete` event fires, and then the form's `submit` event fires once
+
+#### Scenario: Compose the last digit
+- **WHEN** a user composes the last digit with an input method and changes it before confirming
+- **THEN** nothing is announced or submitted during composition, and one `complete` event fires for the confirmed code
+
+#### Scenario: Cancel a composition
+- **WHEN** a user cancels the composition of the last digit
+- **THEN** no `complete` event fires and the form is not submitted
 
 #### Scenario: Edit after completion
 - **WHEN** a user deletes a character from a complete code and retypes it

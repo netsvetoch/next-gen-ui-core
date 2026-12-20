@@ -60,6 +60,9 @@ export class NguiOtpFieldElement extends HTMLElement {
   /** The value before the current edit. */
   #last = ''
 
+  /** The value before the current composition, which `#last` moves past. */
+  #beforeComposition = ''
+
   /** Set while the host edits the input: whether its `input` event is heard. */
   #editing = /** @type {'report' | 'swallow' | null} */ (null)
 
@@ -82,7 +85,9 @@ export class NguiOtpFieldElement extends HTMLElement {
       this.addEventListener(
         type,
         (event) => {
-          if (event.target === this.#ownedInput()) this.#remember()
+          if (event.target !== this.#ownedInput()) return
+          this.#remember()
+          if (type === 'compositionstart') this.#beforeComposition = this.#last
         },
         { capture: true, signal }
       )
@@ -334,29 +339,35 @@ export class NguiOtpFieldElement extends HTMLElement {
       }
     }
     this.#remember()
-    // Let the other `input` and `change` listeners run first.
-    if (!wasComplete) {
+    // Composing text can still change, so `compositionend` announces it.
+    // Otherwise let the other `input` and `change` listeners run first.
+    if (!isComposing && !wasComplete) {
       clearTimeout(this.#announcement)
       this.#announcement = setTimeout(() => this.#announce(), 0)
     }
   }
 
-  /** @param {Event} event */
+  /**
+   * Filters the composed text, then announces a code the composition completed.
+   * @param {Event} event
+   */
   #onCompositionEnd(event) {
     const input = this.#ownedInput()
     if (!input || event.target !== input) return
     const raw = input.value
     const next = this.#filter(raw)
-    if (raw === next) return
+    const before = this.#beforeComposition
 
-    const wasComplete = this.#last.length === this.#length
-    const caret = this.#filter(raw.slice(0, input.selectionEnd ?? raw.length)).length
-    const rejected = next === '' || next === this.#last
-    input.select()
-    this.#edit(input, rejected ? 'swallow' : 'report', rejected ? this.#last : next)
-    input.setSelectionRange(caret, caret)
-    this.#sync()
-    if (!rejected && !wasComplete) this.#announce()
+    if (raw !== next) {
+      const caret = this.#filter(raw.slice(0, input.selectionEnd ?? raw.length)).length
+      const value = next === '' ? before : next
+      input.select()
+      // Listeners need no event for a value they have already heard.
+      this.#edit(input, value === this.#last ? 'swallow' : 'report', value)
+      input.setSelectionRange(caret, caret)
+      this.#sync()
+    }
+    if (before.length !== this.#length) this.#announce()
   }
 
   /** Reports a code that user input has just completed. */
