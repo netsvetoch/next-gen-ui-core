@@ -13,6 +13,7 @@ import {
   fieldPatternCss,
   fieldPatternHtml,
 } from '../../src/stories/recipes/field-pattern.js';
+import fieldStories from '../../src/stories/recipes/Field.stories.js';
 import recipesPage from '../../examples/recipes.html?raw';
 
 type AXPropertyLike = { name: string; value?: { value?: unknown } };
@@ -198,7 +199,7 @@ interface FieldRecipeOptions {
   submitMessage: (data: FormData) => string;
 }
 
-function mountFieldRecipe(options: FieldRecipeOptions) {
+function mountFieldRecipe(options: FieldRecipeOptions, bind = bindFieldPatterns) {
   const wrapper = createWrapper(`
     <style>${fieldPatternCss}</style>
     <form>
@@ -223,7 +224,7 @@ function mountFieldRecipe(options: FieldRecipeOptions) {
     <button type="button" data-neutral>Neutral focus target</button>
   `);
 
-  bindFieldPatterns(wrapper);
+  bind(wrapper);
 
   const form = query<HTMLFormElement>(wrapper, 'form');
   const control = query<HTMLInputElement>(wrapper, '.recipe-control');
@@ -721,9 +722,25 @@ test('Button recipe keeps a loading button focusable, unavailable and guarded wh
   expect(recipe.requestCount()).toBe(2);
 });
 
-for (const recipe of [INPUT_RECIPE, FIELD_RECIPE]) {
+// Run the snippet exactly as the Field docs publish it, against the example markup.
+function bindPublishedSnippet(root: ParentNode) {
+  const docs = fieldStories.parameters.docs.description.component;
+  const script = /```js\n([\s\S]*?)\n```/.exec(docs)?.[1];
+  if (!script) throw new Error('The Field docs publish no script.');
+  const control = query<HTMLInputElement>(root, '.recipe-control');
+  control.id = 'name';
+  query<HTMLLabelElement>(root, 'label').htmlFor = control.id;
+  query<HTMLElement>(root, '.recipe-error').id = 'name-error';
+  new Function('document', script)(root);
+}
+
+for (const { bind, ...recipe } of [
+  { ...INPUT_RECIPE, bind: bindFieldPatterns },
+  { ...FIELD_RECIPE, bind: bindFieldPatterns },
+  { ...FIELD_RECIPE, name: 'Field published snippet', bind: bindPublishedSnippet },
+]) {
   test(`${recipe.name} recipe stays quiet on load and exposes the error in the description only after an edited blur while visible`, async () => {
-    const fixture = mountFieldRecipe(recipe.options);
+    const fixture = mountFieldRecipe(recipe.options, bind);
     const { control, description, error, neutral } = fixture;
     const label = recipe.options.label;
     const descriptionText = recipe.options.description;
@@ -802,7 +819,7 @@ for (const recipe of [INPUT_RECIPE, FIELD_RECIPE]) {
   });
 
   test(`${recipe.name} recipe stays quiet when an untouched control loses focus`, async () => {
-    const { control, description, error } = mountFieldRecipe(recipe.options);
+    const { control, description, error } = mountFieldRecipe(recipe.options, bind);
 
     control.focus();
     expect(document.activeElement).toBe(control);
@@ -824,7 +841,7 @@ for (const recipe of [INPUT_RECIPE, FIELD_RECIPE]) {
   });
 
   test(`${recipe.name} recipe blocks submission and marks a required empty control :user-invalid with the error in its description`, async () => {
-    const fixture = mountFieldRecipe(recipe.options);
+    const fixture = mountFieldRecipe(recipe.options, bind);
     const { control, description, error, submitButton, status } = fixture;
     const label = recipe.options.label;
     const descriptionText = recipe.options.description;
@@ -1161,6 +1178,7 @@ function bindPageFieldPatterns(root: ParentNode) {
 for (const [source, bind] of [
   ['shared module', bindFieldPatterns],
   ['examples page', bindPageFieldPatterns],
+  ['published snippet', bindPublishedSnippet],
 ] as const) {
   for (const value of ['', 'person@example.com']) {
     test(`Form recipe (${source}) keeps a first server error visible until cleared with ${value ? 'a prefilled' : 'an empty'} value`, async () => {

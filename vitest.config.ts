@@ -85,6 +85,8 @@ export default defineConfig({
       },
       {
         extends: true,
+        // The recipe tests import a story; pre-bundling its dependency avoids a mid-run reload.
+        optimizeDeps: { include: ['storybook/test'] },
         test: {
           name: canaryProjectName,
           include: ['tests/browser/**/*.test.ts'],
