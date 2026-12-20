@@ -29,7 +29,7 @@
 
 ## 4. Shared option model and popup controller
 
-- [ ] 4.1 Implement `src/collection.js`: option discovery that skips nested `ngui-*` hosts, label resolution, the `Intl.Collator` contains and starts-with matcher, the typeahead buffer and the subtree option observer. Cover them through the element test files below rather than separately, and verify with `pnpm run typecheck`.
+- [x] 4.1 Implement `src/collection.js`: option discovery that skips nested `ngui-*` hosts, label resolution, the `Intl.Collator` contains and starts-with matcher, the typeahead buffer and the subtree option observer. Cover them through the element test files below rather than separately, and verify with `pnpm run typecheck`.
 - [ ] 4.2 Implement `src/picker-popup.js`:
   - opening with `showPopover({ source: input })`, and trigger `command` interception;
   - focus retention on `pointerdown`;
