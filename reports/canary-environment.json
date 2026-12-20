@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-20T12:17:02.752Z",
+  "generatedAt": "2026-12-20T12:19:39.389Z",
   "browser": {
     "version": "162.0.8228.0",
     "platform": "Windows",
@@ -19,7 +19,7 @@
     "status": "passed",
     "files": 17,
     "tests": {
-      "passed": 258,
+      "passed": 262,
       "failed": 0,
       "skipped": 0,
       "pending": 0
@@ -59,7 +59,7 @@
         "file": "tests/browser/checkbox-group.test.ts",
         "status": "passed",
         "tests": {
-          "passed": 18,
+          "passed": 22,
           "failed": 0,
           "skipped": 0,
           "pending": 0

@@ -132,6 +132,14 @@ export class NguiCheckboxGroupElement extends HTMLElement {
       attributes: true,
       attributeFilter: OBSERVED_SUBTREE_ATTRIBUTE_FILTER,
     })
+    // Enclosing fieldsets disable members from outside the subtree, through
+    // `disabled` or by which child is their first legend. Moving an ancestor
+    // reconnects the group, so the set found here stays current.
+    for (let node = this.parentElement; node; node = node.parentElement) {
+      if (node instanceof HTMLFieldSetElement) {
+        observer.observe(node, { childList: true, attributeFilter: ['disabled'] })
+      }
+    }
 
     this.#lifecycle.onDisconnect(() => {
       observer.disconnect()
@@ -247,31 +255,21 @@ export class NguiCheckboxGroupElement extends HTMLElement {
   }
 
   /**
-   * Whether a member is enabled for parent calculations. Group-imposed
-   * disabling does not change the state the parent reflects, and disabled
-   * members keep their state when the parent is activated.
-   * @param {HTMLInputElement} input
-   * @returns {boolean}
+   * The members the parent reflects and controls, with their current
+   * selection. Disabled members are left out, whatever disables them, as are
+   * read-only ones because a parent activation is a user change.
+   * @param {CheckboxEntry[]} members
    */
-  #isMemberEnabled(input) {
-    if (this.disabled) {
-      return (
-        this.#attributes.getBeforeBinding(input, 'disabled', {
-          ignoreOwnChanges: true,
-        }) === null
-      )
+  #writableSelection(members) {
+    const writable = members.filter(
+      ({ checkbox, input }) => !checkbox.hasAttribute('readonly') && !input.matches(':disabled')
+    )
+    const checkedCount = writable.filter(({ input }) => input.checked).length
+    return {
+      writable,
+      allChecked: writable.length > 0 && checkedCount === writable.length,
+      mixed: checkedCount > 0 && checkedCount < writable.length,
     }
-    return !input.matches(':disabled')
-  }
-
-  /**
-   * Whether the parent reflects and controls a member. Read-only members are
-   * left out because a parent activation is a user change.
-   * @param {CheckboxEntry} member
-   * @returns {boolean}
-   */
-  #isMemberWritable({ checkbox, input }) {
-    return !checkbox.hasAttribute('readonly') && this.#isMemberEnabled(input)
   }
 
   /**
@@ -279,17 +277,7 @@ export class NguiCheckboxGroupElement extends HTMLElement {
    * @param {CheckboxEntry[]} parents
    */
   #syncParents(members, parents) {
-    let writableCount = 0
-    let checkedCount = 0
-    for (const member of members) {
-      if (!this.#isMemberWritable(member)) continue
-      writableCount += 1
-      if (member.input.checked) checkedCount += 1
-    }
-
-    const allChecked = writableCount > 0 && checkedCount === writableCount
-    const mixed = checkedCount > 0 && checkedCount < writableCount
-
+    const { allChecked, mixed } = this.#writableSelection(members)
     for (const { checkbox } of parents) {
       this.#setChecked(checkbox, allChecked)
       setCheckboxIndeterminate(checkbox, mixed)
@@ -318,10 +306,10 @@ export class NguiCheckboxGroupElement extends HTMLElement {
       (entry) => entry.checkbox === checkbox && entry.input === target
     )
     if (parent) {
-      const nextChecked = target.checked
-      for (const member of entries.members) {
-        if (!this.#isMemberWritable(member)) continue
-        this.#setChecked(member.checkbox, nextChecked)
+      // The parent's native toggle may start from a state not yet recalculated.
+      const { writable, allChecked } = this.#writableSelection(entries.members)
+      for (const member of writable) {
+        this.#setChecked(member.checkbox, !allChecked)
       }
       this.#syncParents(entries.members, entries.parents)
       return

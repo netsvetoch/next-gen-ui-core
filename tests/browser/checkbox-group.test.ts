@@ -311,6 +311,90 @@ test('disables members and the parent while disabled, preserves authored disable
   expect(addedInput.disabled).toBe(true);
 });
 
+const TWO_CHECKED_MEMBERS = `
+  <ngui-checkbox-group>
+    <ngui-checkbox parent><input type="checkbox" aria-label="All"></ngui-checkbox>
+    <ngui-checkbox><input type="checkbox" value="a" aria-label="A" checked></ngui-checkbox>
+    <ngui-checkbox><input type="checkbox" value="b" aria-label="B" checked></ngui-checkbox>
+  </ngui-checkbox-group>
+`;
+
+test('recalculates the parent when an enclosing fieldset is disabled or enabled', async () => {
+  const outer = mount<HTMLFieldSetElement>(`
+    <fieldset disabled><fieldset>${TWO_CHECKED_MEMBERS}</fieldset></fieldset>
+  `);
+  const inner = outer.querySelector('fieldset')!;
+  const group = getGroup(outer);
+  const parent = getCheckbox(group, '[parent]');
+  const parentState = () => [parent.checked, parent.indeterminate];
+
+  expect(parentState()).toEqual([false, false]);
+
+  // Each fieldset in turn, with the other one enabled.
+  for (const fieldset of [outer, inner]) {
+    fieldset.disabled = false;
+    await nextMicrotask();
+    expect(parentState()).toEqual([true, false]);
+
+    fieldset.disabled = true;
+    await nextMicrotask();
+    expect(parentState()).toEqual([false, false]);
+    expect(group.value).toEqual(['a', 'b']);
+
+    fieldset.disabled = false;
+    await nextMicrotask();
+    expect(parentState()).toEqual([true, false]);
+  }
+
+  await userEvent.click(getInput(parent));
+  expect(group.value).toEqual([]);
+  expect(parentState()).toEqual([false, false]);
+});
+
+test('recalculates the parent when a new legend moves the group into a disabled fieldset body', async () => {
+  const fieldset = mount<HTMLFieldSetElement>(`
+    <fieldset disabled><legend>${TWO_CHECKED_MEMBERS}</legend></fieldset>
+  `);
+  const parent = getCheckbox(fieldset, '[parent]');
+  expect(parent.checked).toBe(true);
+
+  fieldset.prepend(document.createElement('legend'));
+  await nextMicrotask();
+  expect(parent.checked).toBe(false);
+});
+
+test('takes the bulk action from the writable selection when the parent is not yet recalculated', () => {
+  const fieldset = mount<HTMLFieldSetElement>(`
+    <fieldset disabled>${TWO_CHECKED_MEMBERS}</fieldset>
+  `);
+  const group = getGroup(fieldset);
+  const parent = getCheckbox(group, '[parent]');
+
+  // No await: the click arrives before any observer has run.
+  fieldset.disabled = false;
+  getInput(parent).click();
+
+  expect(group.value).toEqual([]);
+  expect([parent.checked, parent.indeterminate]).toEqual([false, false]);
+});
+
+test('clears the parent while the group is disabled and restores it for the first click', async () => {
+  const group = mount<NguiCheckboxGroupElement>(TWO_CHECKED_MEMBERS);
+  const parent = getCheckbox(group, '[parent]');
+  const parentState = () => [parent.checked, parent.indeterminate];
+
+  group.disabled = true;
+  expect(parentState()).toEqual([false, false]);
+  expect(group.value).toEqual(['a', 'b']);
+
+  group.disabled = false;
+  expect(parentState()).toEqual([true, false]);
+
+  await userEvent.click(getInput(parent));
+  expect(group.value).toEqual([]);
+  expect(parentState()).toEqual([false, false]);
+});
+
 test('isolates nested groups for values, parents, and disabling', async () => {
   const outer = mount<NguiCheckboxGroupElement>(`
     <ngui-checkbox-group>

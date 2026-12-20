@@ -20,6 +20,10 @@ Give a set of checkboxes one scriptable value and an optional parent checkbox th
 ### Requirement: Parent checkbox state
 A descendant `ngui-checkbox` with `parent` SHALL reflect and control the writable members: those that are enabled and not read-only. It SHALL be checked when all writable members are checked, unchecked when none is or there is no writable member, and mixed otherwise. Adding or removing a member's `readonly` SHALL recalculate the parent. Writing a checkbox host's `checked` property from script SHALL recalculate the parent without dispatching events.
 
+#### Scenario: Disable and enable the members from outside
+- **WHEN** the group or an enclosing `fieldset` of a group with every member checked is disabled and then enabled
+- **THEN** the parent is unchecked and not mixed while disabled, checked again afterwards, and its first activation unchecks every writable member
+
 #### Scenario: Check members from script
 - **WHEN** script checks some and then all writable members through their host `checked` property
 - **THEN** the parent becomes mixed and then checked, no `change` event fires, and activating the parent unchecks every writable member
@@ -29,7 +33,7 @@ A descendant `ngui-checkbox` with `parent` SHALL reflect and control the writabl
 - **THEN** the parent checkbox reports a mixed state and its host matches `:state(indeterminate)`
 
 ### Requirement: Parent checkbox activation
-Activating the parent checkbox SHALL uncheck every writable member when all are checked, and check every writable member otherwise. Disabled and read-only members SHALL keep their state.
+Activating the parent checkbox SHALL uncheck every writable member when all are checked, and check every writable member otherwise, judged from the members at the time of activation rather than from the parent's own toggled state. Disabled and read-only members SHALL keep their state.
 
 #### Scenario: Toggle all from the parent
 - **WHEN** a user activates a mixed parent checkbox and then activates it again
