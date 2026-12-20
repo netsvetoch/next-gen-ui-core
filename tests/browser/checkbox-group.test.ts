@@ -731,16 +731,25 @@ test('leaves read-only members alone and derives the parent from writable member
   `);
   const parent = getCheckbox(group, '[parent]');
   const parentState = () => [parent.checked, parent.indeterminate];
+  const lockedMixed = getCheckbox(group, '[readonly]');
+  const lockedMixedState = () => [
+    getInput(lockedMixed).indeterminate,
+    lockedMixed.matches(':state(indeterminate)'),
+  ];
+  lockedMixed.indeterminate = true;
 
   expect(parentState()).toEqual([false, false]);
+  expect(lockedMixedState()).toEqual([true, true]);
 
   await userEvent.click(getInput(parent));
   expect(group.value).toEqual(['a', 'b', 'locked-on', 'on']);
   expect(parentState()).toEqual([true, false]);
+  expect(lockedMixedState()).toEqual([true, true]);
 
   await userEvent.click(getInput(parent));
   expect(group.value).toEqual(['locked-on', 'on']);
   expect(parentState()).toEqual([false, false]);
+  expect(lockedMixedState()).toEqual([true, true]);
 
   // Script writes are not user changes, so they still reach read-only members.
   group.value = ['a', 'locked-off'];

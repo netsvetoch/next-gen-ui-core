@@ -768,6 +768,7 @@ test('the recipes page applies and clears a server error by keyboard without the
   expect(error.hidden).toBe(false);
   expect(error.textContent).toBe('This email is already registered.');
   expect(email.getAttribute('aria-invalid')).toBe('true');
+  expect(email.matches(':user-invalid')).toBe(true);
 
   await press(email, '{Enter}');
   expect(status.textContent).toBe('Server error applied; submission is blocked.');
