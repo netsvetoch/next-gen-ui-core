@@ -298,6 +298,32 @@ test('updates arrow navigation membership as children change and restores author
   expect(own!.getAttribute('focusgroup')).toBe('toolbar');
 });
 
+test('restores non-item exclusion when an authored focusgroup is removed', async () => {
+  const group = mount<NguiToggleGroupElement>(`
+    <ngui-toggle-group aria-label="Removed override">
+      <ngui-toggle value="one"><button type="button">One</button></ngui-toggle>
+      <ngui-toggle focusgroup="toolbar"><button type="button">Authored first</button></ngui-toggle>
+      <ngui-toggle><button type="button">Authored later</button></ngui-toggle>
+      <ngui-toggle value="two"><button type="button">Two</button></ngui-toggle>
+    </ngui-toggle-group>
+  `);
+  const [one, first, later, two] = Array.from(group.children);
+
+  later!.setAttribute('focusgroup', 'toolbar');
+  await nextMicrotask();
+  expect(later!.getAttribute('focusgroup')).toBe('toolbar');
+
+  for (const child of [first!, later!]) child.removeAttribute('focusgroup');
+  await nextMicrotask();
+  expect([first, later].map((child) => child!.getAttribute('focusgroup'))).toEqual(['none', 'none']);
+  getButton(one!).focus();
+  await userEvent.keyboard('{ArrowRight}');
+  expect(document.activeElement).toBe(getButton(two!));
+
+  group.remove();
+  expect([first, later].map((child) => child!.hasAttribute('focusgroup'))).toEqual([false, false]);
+});
+
 test('reads the live value after activation and observers see exactly one change event', async () => {
   const group = mount<NguiToggleGroupElement>(`
     <ngui-toggle-group aria-label="Alignment">

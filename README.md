@@ -129,7 +129,7 @@ Only a run of the whole suite writes that file. A run that leaves out a test fil
 | Baseline launch args | `--no-first-run --no-default-browser-check` |
 | Headless | `true` |
 | Test command | `pnpm run test:canary` |
-| Latest result | 17 test files passed, 268 tests passed (`tests/browser/**/*.test.ts`) |
+| Latest result | 17 test files passed, 269 tests passed (`tests/browser/**/*.test.ts`) |
 
 ### Probed Capabilities
 
