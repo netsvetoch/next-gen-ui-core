@@ -1,12 +1,11 @@
 import { NguiAccordionElement } from './accordion.js'
+import { NguiCheckboxElement } from './checkbox.js'
 import { NguiDialogElement } from './dialog.js'
 import { NguiPopoverElement } from './popover.js'
 import { NguiTabsElement } from './tabs.js'
 import { NguiToggleElement } from './toggle.js'
 import { NguiTooltipElement } from './tooltip.js'
 
-/** Placeholder implementation until the checkable-input elements land. */
-export class NguiCheckboxElement extends HTMLElement {}
 /** Placeholder implementation until the checkbox group element lands. */
 export class NguiCheckboxGroupElement extends HTMLElement {}
 /** Placeholder implementation until the radio group element lands. */
@@ -16,6 +15,7 @@ export class NguiSwitchElement extends HTMLElement {}
 /** Placeholder implementation until the toggle group element lands. */
 export class NguiToggleGroupElement extends HTMLElement {}
 
+export { NguiCheckboxElement }
 export { NguiDialogElement }
 export { NguiPopoverElement }
 export { NguiTabsElement }
