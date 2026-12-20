@@ -17,7 +17,7 @@
 ## 4. Password field
 
 - [x] 4.1 Implement `ngui-password-field` in `src/password-field.js`: `--toggle-reveal` command binding restricted to direct child buttons, tracked `type`, `aria-pressed` and `aria-controls`, selection preservation, `revealed` with silent writes, `revealchange`, hiding on form submit and reset, `disabled` propagation and `:state(revealed)`. Add `tests/browser/password-field.test.ts` for every scenario plus the shared lifecycle cases, including buttons outside the host being ignored. Verify that the file passes.
-- [ ] 4.2 Add a Storybook story with an eye icon styled through `:state(revealed)` and sign-in and sign-up (`new-password`) examples. Verify that `pnpm build-storybook` succeeds and the a11y addon reports no violations.
+- [x] 4.2 Add a Storybook story with an eye icon styled through `:state(revealed)` and sign-in and sign-up (`new-password`) examples. Verify that `pnpm build-storybook` succeeds and the a11y addon reports no violations.
 
 ## 5. Number field
 
