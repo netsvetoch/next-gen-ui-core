@@ -181,6 +181,68 @@ test('defineAll() upgrades pre-existing hosts and is safe to call repeatedly', a
   }
 });
 
+test('defineAll() replays pre-upgrade toggle properties and keeps later clicks synchronized', async () => {
+  const snapshot = await runInIsolatedPage(
+    MODULE_URL,
+    `
+      const host = document.createElement('ngui-toggle');
+      host.innerHTML = '<button type="button">Mute</button>';
+      host.setAttribute('pressed', '');
+      host.pressed = false;
+      host.disabled = true;
+      document.body.append(host);
+
+      const button = host.firstElementChild;
+      let changeCount = 0;
+      host.addEventListener('change', () => { changeCount += 1; });
+      const readState = () => ({
+        pressed: host.pressed,
+        pressedAttribute: host.hasAttribute('pressed'),
+        pressedState: host.matches(':state(pressed)'),
+        ariaPressed: button.getAttribute('aria-pressed'),
+        disabled: host.disabled,
+        disabledAttribute: host.hasAttribute('disabled'),
+        buttonDisabled: button.disabled,
+        changeCount,
+      });
+
+      mod.defineAll();
+      const afterUpgrade = readState();
+      button.click();
+      const afterDisabledClick = readState();
+      host.disabled = false;
+      button.click();
+
+      return { afterUpgrade, afterDisabledClick, afterEnabledClick: readState() };
+    `,
+  );
+
+  const disabledState = {
+    pressed: false,
+    pressedAttribute: false,
+    pressedState: false,
+    ariaPressed: 'false',
+    disabled: true,
+    disabledAttribute: true,
+    buttonDisabled: true,
+    changeCount: 0,
+  };
+  expect(snapshot).toEqual({
+    afterUpgrade: disabledState,
+    afterDisabledClick: disabledState,
+    afterEnabledClick: {
+      pressed: true,
+      pressedAttribute: true,
+      pressedState: true,
+      ariaPressed: 'true',
+      disabled: false,
+      disabledAttribute: false,
+      buttonDisabled: false,
+      changeCount: 1,
+    },
+  });
+});
+
 test.each(['ngui-tabs', 'ngui-tooltip'] as const)(
   'defineAll() rejects a conflicting %s definition before registering any other tag',
   async (conflictingTag) => {

@@ -47,6 +47,13 @@ export class NguiToggleElement extends HTMLElement {
   }
 
   connectedCallback() {
+    // Replay pre-upgrade writes once the setters can safely reflect attributes.
+    for (const property of /** @type {const} */ (['pressed', 'disabled'])) {
+      if (!Object.hasOwn(this, property)) continue
+      const value = this[property]
+      if (Reflect.deleteProperty(this, property)) this[property] = value
+    }
+
     this.#lifecycle.connect()
     const observer = new MutationObserver((records) => {
       if (records.some((record) => record.type === 'childList')) observeChildren()
