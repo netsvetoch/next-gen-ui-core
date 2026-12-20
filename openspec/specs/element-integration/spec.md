@@ -1,0 +1,55 @@
+# element-integration Specification
+
+## Purpose
+
+Let authors add headless controls to ordinary HTML, retain ownership of markup and appearance, and reproduce the browser environment required by the controls.
+
+## Requirements
+
+### Requirement: Explicit browser registration
+The package SHALL expose `defineAll()` in a browser ES module with no runtime dependencies. Importing it SHALL leave the custom element registry unchanged. Registration SHALL be repeatable for the same definitions and report conflicting definitions by name.
+
+#### Scenario: Load from plain HTML
+- **WHEN** a page imports the built module by URL and calls `defineAll()` twice
+- **THEN** `ngui-dialog`, `ngui-popover`, `ngui-tabs`, `ngui-accordion`, `ngui-toggle` and `ngui-tooltip` each have one definition and existing matching hosts upgrade without errors
+
+#### Scenario: Name collision
+- **WHEN** an unrelated definition already owns `ngui-tabs` and the page calls `defineAll()`
+- **THEN** the call throws an error naming `ngui-tabs` before registering any additional tags and the original definition remains intact
+
+### Requirement: Consumer-owned HTML and CSS
+Each primitive SHALL enhance its light DOM children in place and work without a library stylesheet. The module SHALL inject no visual styles, resets or theme. An optional `positioning.css` export SHALL limit its effects to positioning the library's popover and tooltip surfaces.
+
+#### Scenario: Style a native child
+- **WHEN** a page styles a button before upgrade and attaches a listener to it
+- **THEN** the same node, listener, author styles and browser focus indication remain available after upgrade and interaction
+
+#### Scenario: Opt into anchor positioning
+- **WHEN** an author loads `positioning.css` and opens a library surface near a viewport edge with sufficient room on the opposite side
+- **THEN** the surface flips to fit beside its invoker and unrelated native popovers retain their original positioning
+
+### Requirement: Independent lifecycle
+Each host SHALL handle late insertion and replacement of its required children, limit its enhancements and cleanup to its own parts and library-added associations, and release its listeners on disconnection. Native invoker relationships (`commandfor`, `command` and `interestfor`) remain author-owned.
+
+#### Scenario: Children arrive after connection
+- **WHEN** an empty host connects and later receives the documented markup
+- **THEN** the primitive becomes operable without manual initialization
+
+#### Scenario: Reconnect and replace
+- **WHEN** a host reconnects twice and a required child is replaced with an equivalent node
+- **THEN** a single activation on the replacement produces one action, library listeners and library-added associations are released from the removed node, and activating a removed node cannot change the host through library behavior
+
+#### Scenario: Replaced overlay trigger retains target ID
+- **WHEN** a `ngui-dialog`, `ngui-popover` or `ngui-tooltip` trigger is replaced while its surface retains the original `id`, and the removed trigger is reinserted elsewhere with its original `commandfor` or `interestfor` attribute
+- **THEN** the host releases any library-added attributes from the removed trigger and tracks only the replacement pair, while the author-owned native invoker relationship continues to operate the surface natively and the host reflects the surface's resulting native state
+
+### Requirement: Reproducible Canary compatibility
+The library SHALL work on a documented Chrome Canary build with its stated experimental flags. Each required feature MUST have a behavior check on that build. Documentation SHALL identify the build, platform, required flags or absence of flags, and affected primitives.
+
+#### Scenario: Reproduce the supported environment
+- **WHEN** a developer follows the documented setup and runs the browser checks
+- **THEN** the report identifies the tested browser version and flags and covers all six primitives
+
+#### Scenario: Missing browser capability
+- **WHEN** a required feature is unavailable or fails its behavior check
+- **THEN** verification fails with the affected feature and primitive identified, without substituting another browser or a polyfill
