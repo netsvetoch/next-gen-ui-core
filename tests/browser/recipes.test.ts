@@ -289,7 +289,7 @@ const FIELD_RECIPE = {
   validValue: 'Ada Lovelace',
 };
 
-function mountFormRecipe() {
+function mountFormRecipe(bind = bindFieldPatterns, value = '') {
   const wrapper = createWrapper(`
     <style>${fieldPatternCss}</style>
     <form>
@@ -319,7 +319,9 @@ function mountFormRecipe() {
     </form>
   `);
 
-  bindFieldPatterns(wrapper);
+  // A server-rendered prefill is a default value, not a user edit.
+  query<HTMLInputElement>(wrapper, 'input[name="email"]').defaultValue = value;
+  bind(wrapper);
 
   const form = query<HTMLFormElement>(wrapper, 'form');
   const email = query<HTMLInputElement>(wrapper, 'input[name="email"]');
@@ -1147,6 +1149,66 @@ test('Form recipe round-trips a server error through setCustomValidity() and rep
   expect(status.textContent).toBe('Submitted work email: person@example.com');
 });
 
+// The examples page carries its own copy of the field script, so run that source too.
+function bindPageFieldPatterns(root: ParentNode) {
+  const script = recipesPage.slice(
+    recipesPage.indexOf('// Input, Field and Form recipes:'),
+    recipesPage.indexOf('// Input recipe form status'),
+  );
+  new Function('document', script)(root);
+}
+
+for (const [source, bind] of [
+  ['shared module', bindFieldPatterns],
+  ['examples page', bindPageFieldPatterns],
+] as const) {
+  for (const value of ['', 'person@example.com']) {
+    test(`Form recipe (${source}) keeps a first server error visible until cleared with ${value ? 'a prefilled' : 'an empty'} value`, async () => {
+      const { email, description, error, simulate, clear } = mountFormRecipe(bind, value);
+      const expectExposed = () => {
+        expect(error.hidden).toBe(false);
+        expect(error.textContent).toBe('This email is already registered.');
+        expect(email.getAttribute('aria-invalid')).toBe('true');
+        expect(email.getAttribute('aria-describedby')).toBe(`${description.id} ${error.id}`);
+      };
+
+      await userEvent.click(simulate);
+      expect(email.matches(':user-invalid')).toBe(false);
+      expectExposed();
+
+      await userEvent.tab();
+      expect(document.activeElement).not.toBe(email);
+      expect(email.matches(':user-invalid')).toBe(false);
+      expectExposed();
+
+      await userEvent.click(clear);
+      expect(error.hidden).toBe(true);
+      expect(email.hasAttribute('aria-invalid')).toBe(false);
+      expect(email.getAttribute('aria-describedby')).toBe(description.id);
+    });
+  }
+
+  test(`Form recipe (${source}) resynchronizes after reset`, async () => {
+    const { form, email, description, error, submitButton, simulate } = mountFormRecipe(bind);
+
+    await userEvent.click(submitButton);
+    expect(error.hidden).toBe(false);
+    form.reset();
+    await nextTask();
+    expect(email.matches(':user-invalid')).toBe(false);
+    expect(error.hidden).toBe(true);
+    expect(email.hasAttribute('aria-invalid')).toBe(false);
+    expect(email.getAttribute('aria-describedby')).toBe(description.id);
+
+    // Reset does not clear a custom validity message, so a reported one stays.
+    await userEvent.click(simulate);
+    form.reset();
+    await nextTask();
+    expect(email.validity.customError).toBe(true);
+    expect(error.hidden).toBe(false);
+    expect(email.getAttribute('aria-invalid')).toBe('true');
+  });
+}
 test('Separator recipe exposes horizontal and vertical separator roles and is not a focus stop', async () => {
   const recipe = mountSeparatorRecipe();
   const { horizontal, vertical, lead, trail } = recipe;

@@ -2,7 +2,7 @@
  * Shared plain-HTML field pattern used by the Input, Field and Form recipes.
  * It needs no library module or library stylesheet. The author script keeps
  * `aria-invalid`, the error reference and the visible error in sync with
- * `:user-invalid` because Chrome Canary does not expose native validity to the
+ * `:user-invalid` or a reported custom error because Chrome Canary does not expose native validity to the
  * accessibility tree on its own.
  */
 
@@ -143,7 +143,8 @@ export function fieldPatternHtml({
 /**
  * Wires every `[data-recipe-field]` inside `root` using native validation and
  * `:user-invalid`. Shows one author-written error (or a custom validity
- * message) and references it only while the error is visible.
+ * message, from the time it is reported until it is cleared) and references it
+ * only while the error is visible.
  * @param {ParentNode} root
  */
 export function bindFieldPatterns(root) {
@@ -194,7 +195,13 @@ function bindFieldPattern(field) {
     }
   };
 
-  const sync = () => apply(control.matches(':user-invalid'));
+  // reportValidity() alone does not set `:user-invalid`, so remember a reported
+  // custom error and keep it exposed until the message is cleared.
+  let reported = false;
+  const sync = () => {
+    reported &&= control.validity.customError;
+    apply(reported || control.matches(':user-invalid'));
+  };
   const syncSoon = () => {
     sync();
     queueMicrotask(sync);
@@ -202,7 +209,10 @@ function bindFieldPattern(field) {
 
   // `invalid` fires on submit or reportValidity(), including server errors from
   // setCustomValidity(), so expose the message immediately.
-  control.addEventListener('invalid', () => apply(true));
+  control.addEventListener('invalid', () => {
+    reported = control.validity.customError;
+    apply(true);
+  });
   control.addEventListener('input', sync);
   control.addEventListener('change', sync);
   control.addEventListener('blur', syncSoon);
@@ -210,6 +220,9 @@ function bindFieldPattern(field) {
   const form = control.form;
   if (form) {
     form.addEventListener('submit', () => queueMicrotask(sync));
+    // `reset` fires before the values and user validity are restored, and a
+    // microtask can still run too early, so resync in a later task.
+    form.addEventListener('reset', () => setTimeout(sync));
   }
 
   sync();

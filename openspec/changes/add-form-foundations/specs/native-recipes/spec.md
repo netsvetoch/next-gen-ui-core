@@ -52,7 +52,19 @@ The Fieldset recipe SHALL group controls with native `fieldset` and `legend`, us
 
 #### Scenario: Display a server error
 - **WHEN** script applies a server-returned message to a named control with `setCustomValidity()` and calls `reportValidity()`
-- **THEN** the form does not submit, the control matches `:user-invalid` and the message is exposed, and clearing the message lets the next submission proceed
+- **THEN** the message becomes visible and the control is exposed as invalid with it, the form does not submit while the message is set, and clearing the message lets the next submission proceed
+
+#### Scenario: Keep a reported server error visible before user validity applies
+- **WHEN** `reportValidity()` reports a server error on a control the user has not edited and then left, whose form has not had a submission attempt, and focus then moves away
+- **THEN** the control does not match `:user-invalid`, and the message stays visible, referenced by the control and exposed as invalid until it is cleared
+
+#### Scenario: Match user validity with a server error
+- **WHEN** a server error is set and, since the last form reset, the user has attempted to submit the form or has edited the value and then left the control
+- **THEN** the control matches `:user-invalid`; calling `setCustomValidity()` and `reportValidity()` without either of these does not make it match
+
+#### Scenario: Resynchronize after reset
+- **WHEN** a form showing a recipe error is reset
+- **THEN** an error for a native constraint is hidden and removed from the accessible description, and a reported server error that has not been cleared stays exposed
 
 ### Requirement: Separator recipe
 The Separator recipe SHALL use `hr` for horizontal separators and an element with `role="separator"` and `aria-orientation="vertical"` for vertical separators. Neither SHALL be focusable.

@@ -93,7 +93,7 @@ export default {
           '**Markup contract:**',
           '- Use a native `<form>` and native `required`, `type` and other constraint attributes. Let the browser block invalid submission.',
           '- Read submitted values with `new FormData(form)` in a `submit` listener.',
-          '- For a server error, call `control.setCustomValidity(message)` and `control.reportValidity()`. The `invalid` event fires and the Field recipe script exposes `aria-invalid` and the error description.',
+          '- For a server error, call `control.setCustomValidity(message)` and `control.reportValidity()`. The `invalid` event fires and the Field recipe script exposes `aria-invalid` and the error description until the message is cleared, even though `reportValidity()` alone does not set `:user-invalid`.',
           '- To clear a server error, call `control.setCustomValidity(\'\')` and resync the field (for example, dispatch an `input` event). The next valid submission proceeds.',
           '',
           '```js',

@@ -658,8 +658,9 @@
 
         <p class="recipe-note">
           The author script toggles <code>aria-invalid</code> and the error reference on
-          <code>invalid</code>, <code>input</code> and <code>blur</code>, and removes them when the control is
-          no longer <code>:user-invalid</code>. The script is in the page source below.
+          <code>invalid</code>, <code>input</code>, <code>blur</code> and form <code>reset</code>, and removes them
+          when the control no longer matches <code>:user-invalid</code> and has no reported custom error. The
+          script is in the page source below.
         </p>
 
         <h3>Base UI parity gaps</h3>
@@ -767,18 +768,28 @@
           }
         };
 
-        const sync = () => apply(control.matches(':user-invalid'));
+        // reportValidity() alone does not set :user-invalid, so keep a reported custom error until cleared.
+        let reported = false;
+        const sync = () => {
+          reported &&= control.validity.customError;
+          apply(reported || control.matches(':user-invalid'));
+        };
         const syncSoon = () => {
           sync();
           queueMicrotask(sync);
         };
 
         // invalid fires on submit or reportValidity(), including server errors from setCustomValidity().
-        control.addEventListener('invalid', () => apply(true));
+        control.addEventListener('invalid', () => {
+          reported = control.validity.customError;
+          apply(true);
+        });
         control.addEventListener('input', sync);
         control.addEventListener('change', sync);
         control.addEventListener('blur', syncSoon);
         control.form?.addEventListener('submit', () => queueMicrotask(sync));
+        // reset fires before the values are restored, so resync in a later task.
+        control.form?.addEventListener('reset', () => setTimeout(sync));
         sync();
       }
 
