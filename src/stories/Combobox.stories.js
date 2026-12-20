@@ -493,6 +493,8 @@ export default {
           '- With `multiple`, `value` is an array in selection order and Backspace in the empty input removes the last value. Render chips yourself on `change`, each with `command="--deselect"` and the value it removes.',
           '- With a `name`, the form submits one entry per selected value; leave the input unnamed. `required`, `readonly`, `disabled`, form reset and state restoration are supported.',
           '- Style `[data-highlighted]`, `[aria-selected="true"]`, `:state(open)` and `:state(user-invalid)`. Don\'t set `display` on options, groups or `[data-empty]` without excluding `[hidden]`.',
+          '',
+          '**Out of scope:** virtualization (every option is real DOM), grid layout (the list is one-dimensional) and creatable items (a typed value that matches no option can\'t be added). The status part is covered above: you write the live region yourself.',
         ].join('\n'),
       },
     },

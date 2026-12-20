@@ -245,6 +245,8 @@ export default {
           '- `disabled` removes the list from sequential focus and ignores input. Options with `aria-disabled="true"` stay focusable but can\'t be selected.',
           '- Each user action that changes the selection fires one bubbling `change` event. The list has no form value.',
           '- Style `[aria-selected="true"]` and `:focus-visible` in your own CSS without relying on color alone; these examples add bold text and a border.',
+          '',
+          '**Out of scope:** virtualization (every option is real DOM), grid layout (the list is one-dimensional), creatable items (it only selects the options you wrote) and a status part that the library fills. Write your own live region if you need to announce anything.',
         ].join('\n'),
       },
     },

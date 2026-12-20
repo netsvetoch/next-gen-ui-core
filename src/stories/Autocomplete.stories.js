@@ -302,6 +302,8 @@ export default {
           '- An optional button with `command="--clear"` targeting the input empties it. Give a scrolling surface `tabindex="-1"`.',
           '- Choosing fires one `input` and one `change` event from the input. Listen on the input, or in the bubbling phase above it: a capturing listener above the host also sees the native `change` the browser fires when focus leaves.',
           '- Style `[data-highlighted]` and `:state(open)`. Don\'t set `display` on options, groups or `[data-empty]` without excluding `[hidden]`.',
+          '',
+          '**Out of scope:** virtualization (every option is real DOM), grid layout (the list is one-dimensional), creatable items (free text stays in the input, but it isn\'t added as a suggestion) and a status part that the library fills. Write your own live region to announce result counts.',
         ].join('\n'),
       },
     },
