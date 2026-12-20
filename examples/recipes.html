@@ -270,6 +270,60 @@
         color: #475569;
         font-size: 0.875rem;
       }
+
+      /* Author styling for the Meter and Progress recipes. */
+      .recipe-meter-demo,
+      .recipe-progress-demo {
+        display: grid;
+        gap: 1rem;
+        max-inline-size: 24rem;
+      }
+      .recipe-progress-demo {
+        gap: 0.5rem;
+      }
+      .recipe-meter-field {
+        display: grid;
+        gap: 0.35rem;
+      }
+      .recipe-meter,
+      .recipe-progress {
+        appearance: none;
+        inline-size: 100%;
+        block-size: 0.75rem;
+      }
+      .recipe-meter::-webkit-meter-bar {
+        block-size: 0.75rem;
+        border: 1px solid #64748b;
+        border-radius: 999px;
+        background: #e2e8f0;
+      }
+      .recipe-meter::-webkit-meter-optimum-value {
+        background: #15803d;
+      }
+      .recipe-meter::-webkit-meter-suboptimum-value {
+        background: #b45309;
+      }
+      .recipe-meter::-webkit-meter-even-less-good-value {
+        background: #b91c1c;
+      }
+      .recipe-progress {
+        border: 1px solid #64748b;
+        border-radius: 999px;
+        overflow: hidden;
+      }
+      .recipe-progress::-webkit-progress-bar {
+        background: #e2e8f0;
+      }
+      .recipe-progress::-webkit-progress-value {
+        background: #0f766e;
+      }
+      .recipe-progress:indeterminate::-webkit-progress-bar {
+        background: repeating-linear-gradient(135deg, #0f766e 0 0.5rem, #e2e8f0 0.5rem 1rem);
+      }
+      .recipe-progress-actions {
+        display: flex;
+        gap: 0.5rem;
+      }
     </style>
   </head>
   <body>
@@ -278,7 +332,7 @@
         <h1>Native Recipes</h1>
         <p>
           Plain-HTML patterns for Base UI components that need no custom element: Button, Input, Separator,
-          Fieldset, Form and Field. This page does not import the package and uses no library stylesheet.
+          Fieldset, Form, Field, Meter and Progress. This page does not import the package and uses no library stylesheet.
           Each recipe names the Base UI features it does not reproduce.
         </p>
       </header>
@@ -291,6 +345,8 @@
           <li><a href="#recipe-fieldset">Fieldset</a></li>
           <li><a href="#recipe-form">Form</a></li>
           <li><a href="#recipe-field">Field</a></li>
+          <li><a href="#recipe-meter">Meter</a></li>
+          <li><a href="#recipe-progress">Progress</a></li>
         </ul>
       </nav>
 
@@ -697,6 +753,119 @@
           </li>
         </ul>
       </section>
+
+      <section id="recipe-meter" data-recipe="meter" aria-labelledby="recipe-meter-heading">
+        <h2 id="recipe-meter-heading">Meter</h2>
+        <p>
+          A native <code>meter</code> named by a <code>label</code>, with author-written value text. Where ranges
+          matter, <code>low</code>, <code>high</code> and <code>optimum</code> let the browser pick the range state
+          from <code>value</code> alone. A meter is not a control and takes no focus.
+        </p>
+
+        <div class="recipe-meter-demo">
+          <div class="recipe-meter-field">
+            <label for="recipe-meter-storage">Storage used</label>
+            <meter
+              id="recipe-meter-storage"
+              class="recipe-meter"
+              min="0"
+              max="1"
+              low="0.5"
+              high="0.8"
+              optimum="0"
+              value="0.6"
+              aria-describedby="recipe-meter-storage-text"
+            ></meter>
+            <span id="recipe-meter-storage-text">6 GB of 10 GB used</span>
+          </div>
+
+          <div class="recipe-meter-field">
+            <label for="recipe-meter-humidity">Room humidity</label>
+            <meter
+              id="recipe-meter-humidity"
+              class="recipe-meter"
+              min="0"
+              max="100"
+              low="30"
+              high="60"
+              optimum="45"
+              value="45"
+              aria-describedby="recipe-meter-humidity-text"
+            ></meter>
+            <span id="recipe-meter-humidity-text">45% relative humidity</span>
+          </div>
+
+          <div class="recipe-meter-field">
+            <label for="recipe-meter-reading">Simulated humidity reading</label>
+            <input id="recipe-meter-reading" type="range" min="0" max="100" value="45" />
+          </div>
+        </div>
+
+        <p class="recipe-note">
+          The author script sets <code>meter.value</code> and rewrites the value text together; see the page
+          source below.
+        </p>
+
+        <h3>Base UI parity gaps</h3>
+        <ul>
+          <li>
+            Intl value formatting: the <code>format</code>, <code>locale</code> and
+            <code>getAriaValueText</code> props, and the automatically formatted <code>Meter.Value</code>. The
+            recipe shows author-written value text and keeps it in sync with an author script.
+          </li>
+          <li>
+            The <code>Meter.Root</code>, <code>Meter.Track</code>, <code>Meter.Indicator</code>,
+            <code>Meter.Value</code> and <code>Meter.Label</code> parts. The recipe uses one native
+            <code>meter</code> with a <code>label</code>, styled through <code>::-webkit-meter-*</code>
+            pseudo-elements.
+          </li>
+          <li><code>render</code> prop and state-driven <code>className</code> / <code>style</code> callbacks.</li>
+        </ul>
+      </section>
+
+      <section id="recipe-progress" data-recipe="progress" aria-labelledby="recipe-progress-heading">
+        <h2 id="recipe-progress-heading">Progress</h2>
+        <p>
+          A native <code>progress</code> named by a <code>label</code>, with author-written status text. Without
+          <code>value</code> it is indeterminate and matches <code>:indeterminate</code>. The area being updated
+          carries <code>aria-busy="true"</code> while the task runs.
+        </p>
+
+        <div class="recipe-progress-demo">
+          <label for="recipe-progress-upload">Upload report</label>
+          <progress id="recipe-progress-upload" class="recipe-progress" max="100"></progress>
+          <output id="recipe-progress-status" for="recipe-progress-upload">Preparing upload…</output>
+          <div id="recipe-progress-files" aria-busy="true">
+            <p>Attached files: report.pdf</p>
+          </div>
+          <div class="recipe-progress-actions">
+            <button type="button" class="recipe-field-button" data-advance-progress>Advance upload</button>
+            <button type="button" class="recipe-field-button" data-restart-progress>Restart upload</button>
+          </div>
+        </div>
+
+        <h3>Base UI parity gaps</h3>
+        <ul>
+          <li>
+            Intl value formatting: the <code>format</code>, <code>locale</code> and
+            <code>getAriaValueText</code> props, and the automatically formatted <code>Progress.Value</code>. The
+            recipe shows author-written status text and keeps it in sync with an author script.
+          </li>
+          <li>
+            A completion state: the <code>complete</code> status and the <code>data-complete</code>,
+            <code>data-progressing</code> and <code>data-indeterminate</code> attributes. The author script
+            detects completion, and only the indeterminate state has a native selector,
+            <code>:indeterminate</code>.
+          </li>
+          <li>
+            The <code>Progress.Root</code>, <code>Progress.Track</code>, <code>Progress.Indicator</code>,
+            <code>Progress.Value</code> and <code>Progress.Label</code> parts. The recipe uses one native
+            <code>progress</code> with a <code>label</code>, styled through <code>::-webkit-progress-*</code>
+            pseudo-elements.
+          </li>
+          <li><code>render</code> prop and state-driven <code>className</code> / <code>style</code> callbacks.</li>
+        </ul>
+      </section>
     </main>
 
     <script>
@@ -848,6 +1017,37 @@
           email.setCustomValidity('');
           email.dispatchEvent(new Event('input', { bubbles: true }));
           status.textContent = 'Server error cleared.';
+        });
+      })();
+
+      // Meter recipe
+      (() => {
+        const meter = document.querySelector('#recipe-meter-humidity');
+        const text = document.querySelector('#recipe-meter-humidity-text');
+        const reading = document.querySelector('#recipe-meter-reading');
+        reading.addEventListener('input', () => {
+          meter.value = reading.valueAsNumber;
+          text.textContent = `${meter.value}% relative humidity`;
+        });
+      })();
+
+      // Progress recipe
+      (() => {
+        const progress = document.querySelector('#recipe-progress-upload');
+        const status = document.querySelector('#recipe-progress-status');
+        const files = document.querySelector('#recipe-progress-files');
+
+        document.querySelector('[data-advance-progress]').addEventListener('click', () => {
+          // An indeterminate progress reports value 0, so the first step is 30.
+          progress.value = Math.min(progress.value + 30, progress.max);
+          const done = progress.value === progress.max;
+          status.textContent = done ? 'Upload complete' : `Uploading: ${progress.value}%`;
+          if (done) files.removeAttribute('aria-busy');
+        });
+        document.querySelector('[data-restart-progress]').addEventListener('click', () => {
+          progress.removeAttribute('value');
+          status.textContent = 'Preparing upload…';
+          files.setAttribute('aria-busy', 'true');
         });
       })();
     </script>

@@ -613,6 +613,8 @@ test('recipes example page ships every recipe and lists its Base UI parity gaps 
     'fieldset',
     'form',
     'input',
+    'meter',
+    'progress',
     'separator',
   ]);
 

@@ -11,7 +11,7 @@
 
 ## 3. Meter and Progress recipes
 
-- [ ] 3.1 Add the Meter and Progress recipes to `src/stories/recipes/` and `examples/recipes.html`, with labels, author value text, `low`/`high`/`optimum`, the indeterminate state, `aria-busy`, `appearance: none` styling and parity gaps. Verify that `pnpm build-storybook` succeeds and `examples/recipes.html` loads with no console errors.
+- [x] 3.1 Add the Meter and Progress recipes to `src/stories/recipes/` and `examples/recipes.html`, with labels, author value text, `low`/`high`/`optimum`, the indeterminate state, `aria-busy`, `appearance: none` styling and parity gaps. Verify that `pnpm build-storybook` succeeds and `examples/recipes.html` loads with no console errors.
 - [ ] 3.2 Extend `tests/browser/recipes.test.ts` with every Meter and Progress scenario, including AXTree role, name and value, `:indeterminate`, and range-state rendering changes. Record whether Canary honors `aria-valuetext` on `meter` and `progress`, adjust the recipe snippet, and mark the design Open Question as resolved. Verify that the file passes in `pnpm run test:canary`.
 
 ## 4. Password field
