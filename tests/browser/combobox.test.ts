@@ -374,6 +374,29 @@ test('reverts unmatched text when focus leaves or the popup closes', async () =>
   expect(input.value).toBe('Canada');
 });
 
+test.each(['pointer', 'keyboard'])('restores the label when the trigger closes an emptied input by %s', async (way) => {
+  const { root, host, input, trigger } = form({ attributes: 'name="country"', selected: 'ca' });
+  const changes = countChanges(host);
+  await userEvent.click(input);
+  input.select();
+  await userEvent.keyboard('{Backspace}');
+  expect(host.open).toBe(true);
+
+  if (way === 'pointer') {
+    await userEvent.click(trigger);
+  } else {
+    trigger.focus();
+    await userEvent.keyboard('{Enter}');
+  }
+
+  expect(host.open).toBe(false);
+  expect(document.activeElement).toBe(input);
+  expect(input.value).toBe('Canada');
+  expect(host.value).toBe('ca');
+  expect(submitted(root)).toEqual([['country', 'ca']]);
+  expect(changes()).toBe(0);
+});
+
 test('skips disabled options and never selects them', async () => {
   const { host, input } = page();
   getOption(host, 'cm').setAttribute('aria-disabled', 'true');

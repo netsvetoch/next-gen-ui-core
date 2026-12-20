@@ -107,11 +107,11 @@ export class NguiComboboxElement extends HTMLElement {
     this.#popup = createPickerPopup(this, this.#internals, {
       getOptions: getValueOptions,
       getAutocomplete: () => 'list',
-      onClose: ({ escape }) => {
+      onClose: ({ escape, trigger }) => {
         this.#query = ''
-        // Escape keeps the text, and an emptied input clears the value only
-        // once it is committed.
-        if (!escape && this.#input?.value) this.#writeText()
+        // Escape keeps the text. An emptied input stays empty for Enter or
+        // leaving the host to commit, but closing by the trigger commits nothing.
+        if (trigger || (!escape && this.#input?.value)) this.#writeText()
       },
     })
     this.#popup.filter((option) => this.#matches(option))

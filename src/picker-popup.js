@@ -25,7 +25,8 @@ const isEnabled = (element) => element.getAttribute('aria-disabled') !== 'true'
  * @param {(list: Element) => HTMLElement[]} config.getOptions
  * @param {() => string} config.getAutocomplete The `aria-autocomplete` value.
  * @param {() => boolean} [config.opensOnClick] Whether clicking the input opens the popup.
- * @param {(reason: { escape: boolean }) => void} [config.onClose] Runs after the popup closes.
+ * @param {(reason: { escape: boolean, trigger: boolean }) => void} [config.onClose] Runs after
+ *   the popup closes.
  * @param {() => void} [config.onPointerLeave] Runs when the pointer leaves the popup.
  */
 export function createPickerPopup(
@@ -50,6 +51,8 @@ export function createPickerPopup(
   let open = false
   /** Whether Escape is closing the popup. */
   let escaping = false
+  /** Whether a trigger button is closing the popup. */
+  let toggling = false
 
   /** @returns {Element | null} */
   const findList = () =>
@@ -141,7 +144,7 @@ export function createPickerPopup(
     if (next) return
     highlight(null)
     releaseFilter()
-    if (closed) onClose?.({ escape: escaping })
+    if (closed) onClose?.({ escape: escaping, trigger: toggling })
   }
 
   /** Reconciles filtering, the highlight and the input's semantics. */
@@ -241,8 +244,13 @@ export function createPickerPopup(
     if (command !== 'toggle-popover' && command !== 'show-popover') return
     // Opening here keeps the input, not the button, as the anchor.
     event.preventDefault()
-    if (command === 'toggle-popover' && isOpen()) hide()
-    else show()
+    if (command === 'toggle-popover' && isOpen()) {
+      toggling = true
+      hide()
+      toggling = false
+    } else {
+      show()
+    }
     input?.focus()
   }
 
