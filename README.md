@@ -25,13 +25,15 @@ Build the browser ES module, serve the repository root over HTTP, and open [exam
 </ngui-dialog>
 ```
 
-Importing `dist/index.mjs` does **not** modify `customElements`. Call `defineAll()` explicitly to register all fifteen elements (`ngui-dialog`, `ngui-popover`, `ngui-tabs`, `ngui-accordion`, `ngui-toggle`, `ngui-tooltip`, `ngui-checkbox`, `ngui-checkbox-group`, `ngui-radio-group`, `ngui-switch`, `ngui-toggle-group`, `ngui-slider`, `ngui-number-field`, `ngui-password-field`, and `ngui-otp-field`). Calling `defineAll()` again with the same definitions is safe; if a different constructor already owns any of the fifteen tag names, it throws before registering any additional tags.
+Importing `dist/index.mjs` does **not** modify `customElements`. Call `defineAll()` explicitly to register all eighteen elements (`ngui-dialog`, `ngui-popover`, `ngui-tabs`, `ngui-accordion`, `ngui-toggle`, `ngui-tooltip`, `ngui-checkbox`, `ngui-checkbox-group`, `ngui-radio-group`, `ngui-switch`, `ngui-toggle-group`, `ngui-slider`, `ngui-number-field`, `ngui-password-field`, `ngui-otp-field`, `ngui-listbox`, `ngui-combobox`, and `ngui-autocomplete`). Calling `defineAll()` again with the same definitions is safe; if a different constructor already owns any of the eighteen tag names, it throws before registering any additional tags.
 
 For `<ngui-tabs>`, use direct, block-level panels such as `<div role="tabpanel" aria-labelledby="tab-id">`. Keep panel containers block-level in your CSS. With inline panels (such as an unstyled `<span>`) or `display: contents`, `hidden="until-found"` can leave inactive content visible and keyboard-focusable.
 
 ## Form Participation
 
-`ngui-checkbox`, `ngui-checkbox-group`, `ngui-radio-group`, `ngui-switch`, `ngui-slider`, `ngui-number-field`, `ngui-password-field`, and `ngui-otp-field` keep their native inputs as the form controls. The inputs submit, reset, validate, take `label` elements and respond to `fieldset[disabled]`; the hosts add no submitted values and are not form-associated elements.
+`ngui-checkbox`, `ngui-checkbox-group`, `ngui-radio-group`, `ngui-switch`, `ngui-slider`, `ngui-number-field`, `ngui-password-field`, `ngui-otp-field`, and `ngui-autocomplete` keep their native inputs as the form controls. The inputs submit, reset, validate, take `label` elements and respond to `fieldset[disabled]`; the hosts add no submitted values and are not form-associated elements. `ngui-listbox` has no form value.
+
+`ngui-combobox` is the exception: it is the only form-associated host, because no native control can submit a selection that differs from its visible text. Put `name` and `required` on the host and give its visible input no `name`; the host submits one entry per selected value. Labels stay on the input, and a disabled ancestor `fieldset` disables the combobox through the form-associated callbacks. Chrome Canary doesn't apply `:user-invalid` to form-associated hosts, so style `ngui-combobox:state(user-invalid)` instead.
 
 `ngui-password-field` hides a revealed password when its form fires `submit` (submit button, `Enter` or `form.requestSubmit()`) or `reset`. Native `form.submit()` fires no `submit` event, so set the host's `revealed` to `false` before calling it, or use `requestSubmit()`.
 
@@ -43,13 +45,13 @@ All 39 components in Base UI's component index, and how each is covered: a regis
 | --- | --- | --- |
 | Accordion | element (`ngui-accordion`) | [Plain HTML example](examples/index.html) |
 | Alert Dialog | planned: `add-overlays-and-feedback` | — |
-| Autocomplete | planned: `add-collection-pickers` | — |
+| Autocomplete | element (`ngui-autocomplete`) | [Plain HTML example](examples/index.html) |
 | Avatar | planned: `add-overlays-and-feedback` | — |
 | Button | recipe | [Recipes example](examples/recipes.html) |
 | Checkbox | element (`ngui-checkbox`) | [Plain HTML example](examples/index.html) |
 | Checkbox Group | element (`ngui-checkbox-group`) | [Plain HTML example](examples/index.html) |
 | Collapsible | planned: `add-overlays-and-feedback` | — |
-| Combobox | planned: `add-collection-pickers` | — |
+| Combobox | element (`ngui-combobox`) | [Plain HTML example](examples/index.html) |
 | Context Menu | planned: `add-menus-and-navigation` | — |
 | Dialog | element (`ngui-dialog`) | [Plain HTML example](examples/index.html) |
 | Drawer | planned: `add-overlays-and-feedback` | — |
@@ -57,7 +59,7 @@ All 39 components in Base UI's component index, and how each is covered: a regis
 | Fieldset | recipe | [Recipes example](examples/recipes.html) |
 | Form | recipe | [Recipes example](examples/recipes.html) |
 | Input | recipe | [Recipes example](examples/recipes.html) |
-| Listbox | planned: `add-collection-pickers` | — |
+| Listbox | element (`ngui-listbox`) | [Plain HTML example](examples/index.html) |
 | Menu | planned: `add-menus-and-navigation` | — |
 | Menubar | planned: `add-menus-and-navigation` | — |
 | Meter | recipe | [Recipes example](examples/recipes.html) |
@@ -70,7 +72,7 @@ All 39 components in Base UI's component index, and how each is covered: a regis
 | Progress | recipe | [Recipes example](examples/recipes.html) |
 | Radio Group | element (`ngui-radio-group`) | [Plain HTML example](examples/index.html) |
 | Scroll Area | planned: `add-overlays-and-feedback` | — |
-| Select | planned: `add-collection-pickers` | — |
+| Select | recipe | [Recipes example](examples/recipes.html) |
 | Separator | recipe | [Recipes example](examples/recipes.html) |
 | Slider | element (`ngui-slider`) | [Plain HTML example](examples/index.html) |
 | Switch | element (`ngui-switch`) | [Plain HTML example](examples/index.html) |
@@ -86,7 +88,7 @@ All 39 components in Base UI's component index, and how each is covered: a regis
 **Breaking change:** The starter `fn()` export has been removed.
 
 - Remove any imports or calls to `fn()` from `./dist/index.mjs`.
-- Replace them with an explicit import of `defineAll` (and optionally the exported element classes: `NguiDialogElement`, `NguiPopoverElement`, `NguiTabsElement`, `NguiAccordionElement`, `NguiToggleElement`, `NguiTooltipElement`, `NguiCheckboxElement`, `NguiCheckboxGroupElement`, `NguiRadioGroupElement`, `NguiSwitchElement`, `NguiToggleGroupElement`, `NguiSliderElement`, `NguiNumberFieldElement`, `NguiPasswordFieldElement`, and `NguiOtpFieldElement`).
+- Replace them with an explicit import of `defineAll` (and optionally the exported element classes: `NguiDialogElement`, `NguiPopoverElement`, `NguiTabsElement`, `NguiAccordionElement`, `NguiToggleElement`, `NguiTooltipElement`, `NguiCheckboxElement`, `NguiCheckboxGroupElement`, `NguiRadioGroupElement`, `NguiSwitchElement`, `NguiToggleGroupElement`, `NguiSliderElement`, `NguiNumberFieldElement`, `NguiPasswordFieldElement`, `NguiOtpFieldElement`, `NguiListboxElement`, `NguiComboboxElement`, and `NguiAutocompleteElement`).
 - Call `defineAll()` in a browser ES module before relying on custom element upgrades.
 - Author the required light DOM markup directly in HTML (see [examples/index.html](examples/index.html)); no bundler, transpilation step, or stylesheet is required to upgrade the elements.
 - To roll back, restore the previous package version, remove the module reference, and reload the page (registered custom elements cannot be unregistered in place).
@@ -141,7 +143,7 @@ Only a run of the whole suite writes that file. A run that leaves out a test fil
 
 | Feature | Probe ID | Required Flags | Affected Primitives and Recipes |
 | --- | --- | --- | --- |
-| Custom states (`:state()` and `ElementInternals.states`) | `custom-states` | None (default) | `ngui-toggle`, `ngui-dialog`, `ngui-popover`, `ngui-accordion`, `ngui-tooltip`, `ngui-checkbox`, `ngui-checkbox-group`, `ngui-radio-group`, `ngui-switch`, `ngui-slider`, `ngui-number-field`, `ngui-password-field`, `ngui-otp-field` |
+| Custom states (`:state()` and `ElementInternals.states`) | `custom-states` | None (default) | `ngui-toggle`, `ngui-dialog`, `ngui-popover`, `ngui-accordion`, `ngui-tooltip`, `ngui-checkbox`, `ngui-checkbox-group`, `ngui-radio-group`, `ngui-switch`, `ngui-slider`, `ngui-number-field`, `ngui-password-field`, `ngui-otp-field`, `ngui-listbox`, `ngui-combobox`, `ngui-autocomplete` |
 | Invoker commands (`commandfor` and `command`) | `invoker-commands` | None (default) | `ngui-dialog`, `ngui-popover` |
 | Focus group navigation (`focusgroup` and `focusgroupstart`) | `focus-group` | None (default) | `ngui-tabs` |
 | Focus group axes, wrapping and role tokens (`focusgroup` axes and behavior tokens) | `focus-group-axis` | None (default) | `ngui-toggle-group` |
@@ -222,7 +224,7 @@ Verified [examples/index.html](examples/index.html) (loading `dist/index.mjs` ov
 | Nested `ngui-dialog` → `ngui-accordion[exclusive]` | Modal autofocus lands on input, opening `Privacy` closes `General`, `Space` collapses final item and clears `:state(open)`, close button restores focus to opener | Passed |
 | `ngui-slider` | Arrow, `PageUp`, `Shift+Arrow` and `End` (stops at the `min-steps-between` gap), pointer drag with `:state(dragging)`, formatted `output` and `aria-valuetext`, position properties, AX `slider` names | Passed |
 | `ngui-number-field` | Stepper click, `Enter` and `Space`, `ArrowUp`, `Shift+ArrowUp`, press-and-hold, `aria-disabled` at `min`, AX `spinbutton`; inside a modal `ngui-dialog`, stepping, `Escape` and focus return | Passed |
-| `ngui-password-field`, `ngui-otp-field` | Reveal by `Space`, `Enter` and click; code filtering, slot mirroring, `:state(complete)`, AX `textbox`; submit carries the typed values and hides the password; reset restores defaults; `fieldset[disabled]` disables toggle and stepper buttons | Passed |
+| `ngui-password-field`, `ngui-otp-field`, `ngui-listbox`, `ngui-combobox`, `ngui-autocomplete` | Reveal by `Space`, `Enter` and click; code filtering, slot mirroring, `:state(complete)`, AX `textbox`; submit carries the typed values and hides the password; reset restores defaults; `fieldset[disabled]` disables toggle and stepper buttons | Passed |
 | Optional `dist/positioning.css` | Popover opens with `0` axe violations; anchor placement and flipping are covered by `tests/browser/positioning.test.ts` (8/8 passed) | Passed |
 
 - **Native recipes page results**:
