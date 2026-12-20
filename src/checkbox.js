@@ -119,21 +119,36 @@ export function createCheckableInput(
     )
 
     if (boundFormElement) {
+      const syncAfterReset = () => {
+        if (
+          !host.isConnected ||
+          input !== boundInputElement ||
+          boundForm !== boundFormElement ||
+          !ownsInput(boundInputElement)
+        ) {
+          return
+        }
+        sync()
+      }
+      /** @type {ReturnType<typeof setTimeout> | undefined} */
+      let resetTimer
+      signal.addEventListener(
+        'abort',
+        () => {
+          clearTimeout(resetTimer)
+        },
+        { once: true }
+      )
       boundFormElement.addEventListener(
         'reset',
         () => {
-          // The reset event fires before the form resets its controls.
-          queueMicrotask(() => {
-            if (
-              !host.isConnected ||
-              input !== boundInputElement ||
-              boundForm !== boundFormElement ||
-              !ownsInput(boundInputElement)
-            ) {
-              return
-            }
-            sync()
-          })
+          // The reset event fires before the form resets its controls. A
+          // programmatic reset() finishes before the microtask, while a native
+          // reset button can run microtasks before the controls are reset, so
+          // also resync in a later task.
+          queueMicrotask(syncAfterReset)
+          clearTimeout(resetTimer)
+          resetTimer = setTimeout(syncAfterReset, 0)
         },
         { signal }
       )

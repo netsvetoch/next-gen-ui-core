@@ -1,6 +1,13 @@
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, beforeAll, expect, test } from 'vitest';
 import { cdp, userEvent } from 'vitest/browser';
 
+import {
+  defineAll,
+  NguiCheckboxElement,
+  NguiCheckboxGroupElement,
+  NguiRadioGroupElement,
+  NguiSwitchElement,
+} from '../../src/index.js';
 import {
   bindFieldPatterns,
   fieldPatternCss,
@@ -411,6 +418,147 @@ function mountFieldsetRecipe() {
   return { wrapper, fieldset, toggle, company, taxId, receipts, invoiceCopy };
 }
 
+function mountNativeFormControlsRecipe() {
+  const wrapper = createWrapper(`
+    <form>
+      <fieldset data-native-form-controls>
+        <legend>Notification preferences</legend>
+
+        <div class="recipe-fieldset-choice">
+          <ngui-checkbox>
+            <input
+              id="native-form-newsletter"
+              name="newsletter"
+              type="checkbox"
+              value="yes"
+              checked
+            />
+          </ngui-checkbox>
+          <label for="native-form-newsletter">Weekly newsletter</label>
+        </div>
+
+        <div class="recipe-fieldset-choice">
+          <ngui-switch>
+            <input id="native-form-updates" name="updates" type="checkbox" value="on" />
+          </ngui-switch>
+          <label for="native-form-updates">Product updates</label>
+        </div>
+
+        <ngui-checkbox-group>
+          <div class="recipe-fieldset-choice">
+            <ngui-checkbox>
+              <input
+                id="native-form-email"
+                name="channels"
+                type="checkbox"
+                value="email"
+                checked
+              />
+            </ngui-checkbox>
+            <label for="native-form-email">Email channel</label>
+          </div>
+          <div class="recipe-fieldset-choice">
+            <ngui-checkbox>
+              <input id="native-form-sms" name="channels" type="checkbox" value="sms" />
+            </ngui-checkbox>
+            <label for="native-form-sms">SMS channel</label>
+          </div>
+        </ngui-checkbox-group>
+
+        <ngui-radio-group>
+          <div class="recipe-fieldset-choice">
+            <input id="native-form-free" name="plan" type="radio" value="free" checked />
+            <label for="native-form-free">Free plan</label>
+          </div>
+          <div class="recipe-fieldset-choice">
+            <input id="native-form-pro" name="plan" type="radio" value="pro" />
+            <label for="native-form-pro">Pro plan</label>
+          </div>
+        </ngui-radio-group>
+      </fieldset>
+
+      <button type="submit">Save preferences</button>
+      <button type="reset">Reset preferences</button>
+    </form>
+  `);
+
+  const form = query<HTMLFormElement>(wrapper, 'form');
+  const fieldset = query<HTMLFieldSetElement>(wrapper, 'fieldset');
+  const submitButton = query<HTMLButtonElement>(wrapper, 'button[type="submit"]');
+  const resetButton = query<HTMLButtonElement>(wrapper, 'button[type="reset"]');
+
+  const newsletterInput = query<HTMLInputElement>(wrapper, '#native-form-newsletter');
+  const updatesInput = query<HTMLInputElement>(wrapper, '#native-form-updates');
+  const emailInput = query<HTMLInputElement>(wrapper, '#native-form-email');
+  const smsInput = query<HTMLInputElement>(wrapper, '#native-form-sms');
+  const freeInput = query<HTMLInputElement>(wrapper, '#native-form-free');
+  const proInput = query<HTMLInputElement>(wrapper, '#native-form-pro');
+
+  const checkboxHost = newsletterInput.closest('ngui-checkbox');
+  if (!(checkboxHost instanceof NguiCheckboxElement)) {
+    throw new Error('Expected an upgraded ngui-checkbox host.');
+  }
+  const switchHost = updatesInput.closest('ngui-switch');
+  if (!(switchHost instanceof NguiSwitchElement)) {
+    throw new Error('Expected an upgraded ngui-switch host.');
+  }
+  const emailHost = emailInput.closest('ngui-checkbox');
+  if (!(emailHost instanceof NguiCheckboxElement)) {
+    throw new Error('Expected an upgraded checkbox group member host.');
+  }
+  const smsHost = smsInput.closest('ngui-checkbox');
+  if (!(smsHost instanceof NguiCheckboxElement)) {
+    throw new Error('Expected an upgraded checkbox group member host.');
+  }
+  const checkboxGroup = query<NguiCheckboxGroupElement>(wrapper, 'ngui-checkbox-group');
+  const radioGroup = query<NguiRadioGroupElement>(wrapper, 'ngui-radio-group');
+
+  const newsletterLabel = query<HTMLLabelElement>(wrapper, 'label[for="native-form-newsletter"]');
+  const updatesLabel = query<HTMLLabelElement>(wrapper, 'label[for="native-form-updates"]');
+  const emailLabel = query<HTMLLabelElement>(wrapper, 'label[for="native-form-email"]');
+  const smsLabel = query<HTMLLabelElement>(wrapper, 'label[for="native-form-sms"]');
+  const freeLabel = query<HTMLLabelElement>(wrapper, 'label[for="native-form-free"]');
+  const proLabel = query<HTMLLabelElement>(wrapper, 'label[for="native-form-pro"]');
+
+  const submissions: Array<Array<[string, FormDataEntryValue]>> = [];
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    submissions.push(Array.from(new FormData(form).entries()));
+  });
+
+  return {
+    wrapper,
+    form,
+    fieldset,
+    submitButton,
+    resetButton,
+    newsletterInput,
+    updatesInput,
+    emailInput,
+    smsInput,
+    freeInput,
+    proInput,
+    checkboxHost,
+    switchHost,
+    emailHost,
+    smsHost,
+    checkboxGroup,
+    radioGroup,
+    newsletterLabel,
+    updatesLabel,
+    emailLabel,
+    smsLabel,
+    freeLabel,
+    proLabel,
+    submissionCount: () => submissions.length,
+    lastSubmission: () => submissions.at(-1),
+  };
+}
+
+function nextTask(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
 function mountSeparatorRecipe() {
   const wrapper = createWrapper(`
     <button type="button" data-lead>Before separators</button>
@@ -441,6 +589,10 @@ function mountSeparatorRecipe() {
     vertical: query<HTMLElement>(wrapper, '#recipe-separator-vertical'),
   };
 }
+
+beforeAll(() => {
+  defineAll();
+});
 
 afterEach(() => {
   while (mounted.length > 0) {
@@ -746,6 +898,157 @@ test('Fieldset recipe disables every native and library-wrapped control through 
   expect(recipe.company.value).toBe('Acme');
   await userEvent.click(recipe.receipts);
   expect(recipe.receipts.checked).toBe(true);
+});
+
+test('Library form controls submit, reset, follow labels and fieldset[disabled] together in one native form', async () => {
+  const recipe = mountNativeFormControlsRecipe();
+  const {
+    form,
+    fieldset,
+    submitButton,
+    resetButton,
+    newsletterInput,
+    updatesInput,
+    emailInput,
+    smsInput,
+    freeInput,
+    proInput,
+    checkboxHost,
+    switchHost,
+    emailHost,
+    smsHost,
+    checkboxGroup,
+    radioGroup,
+    newsletterLabel,
+    updatesLabel,
+    emailLabel,
+    smsLabel,
+    freeLabel,
+    proLabel,
+  } = recipe;
+  const inputs = [newsletterInput, updatesInput, emailInput, smsInput, freeInput, proInput];
+
+  expect(checkboxHost.matches(':state(checked)')).toBe(true);
+  expect(switchHost.checked).toBe(false);
+  expect(emailHost.matches(':state(checked)')).toBe(true);
+  expect(smsHost.matches(':state(checked)')).toBe(false);
+  expect(checkboxGroup.value).toEqual(['email']);
+  expect(radioGroup.value).toBe('free');
+  expect(Array.from(new FormData(form).entries())).toEqual([
+    ['newsletter', 'yes'],
+    ['channels', 'email'],
+    ['plan', 'free'],
+  ]);
+
+  // Every author label toggles or selects its native control and host state follows.
+  await userEvent.click(newsletterLabel);
+  expect(newsletterInput.checked).toBe(false);
+  expect(checkboxHost.checked).toBe(false);
+  expect(checkboxHost.matches(':state(checked)')).toBe(false);
+
+  await userEvent.click(updatesLabel);
+  expect(updatesInput.checked).toBe(true);
+  expect(switchHost.checked).toBe(true);
+  expect(switchHost.matches(':state(checked)')).toBe(true);
+
+  await userEvent.click(smsLabel);
+  expect(smsInput.checked).toBe(true);
+  expect(smsHost.matches(':state(checked)')).toBe(true);
+  expect(checkboxGroup.value).toEqual(['email', 'sms']);
+
+  await userEvent.click(emailLabel);
+  expect(emailInput.checked).toBe(false);
+  expect(emailHost.matches(':state(checked)')).toBe(false);
+  expect(checkboxGroup.value).toEqual(['sms']);
+
+  await userEvent.click(proLabel);
+  expect(proInput.checked).toBe(true);
+  expect(freeInput.checked).toBe(false);
+  expect(radioGroup.value).toBe('pro');
+
+  await userEvent.click(freeLabel);
+  expect(freeInput.checked).toBe(true);
+  expect(proInput.checked).toBe(false);
+  expect(radioGroup.value).toBe('free');
+
+  // Submission contains exactly the checked native inputs, with no host duplicates.
+  await userEvent.click(submitButton);
+  expect(recipe.submissionCount()).toBe(1);
+  expect(recipe.lastSubmission()).toEqual([
+    ['updates', 'on'],
+    ['channels', 'sms'],
+    ['plan', 'free'],
+  ]);
+
+  // Reset restores native defaults and every host state follows.
+  await userEvent.click(resetButton);
+  await nextTask();
+  expect(newsletterInput.checked).toBe(true);
+  expect(checkboxHost.checked).toBe(true);
+  expect(checkboxHost.matches(':state(checked)')).toBe(true);
+  expect(updatesInput.checked).toBe(false);
+  expect(switchHost.checked).toBe(false);
+  expect(switchHost.matches(':state(checked)')).toBe(false);
+  expect(emailInput.checked).toBe(true);
+  expect(emailHost.matches(':state(checked)')).toBe(true);
+  expect(smsInput.checked).toBe(false);
+  expect(smsHost.matches(':state(checked)')).toBe(false);
+  expect(checkboxGroup.value).toEqual(['email']);
+  expect(freeInput.checked).toBe(true);
+  expect(proInput.checked).toBe(false);
+  expect(radioGroup.value).toBe('free');
+  expect(Array.from(new FormData(form).entries())).toEqual([
+    ['newsletter', 'yes'],
+    ['channels', 'email'],
+    ['plan', 'free'],
+  ]);
+
+  // A disabled fieldset disables every native input and makes labels inert.
+  fieldset.disabled = true;
+  for (const input of inputs) {
+    expect(input.matches(':disabled')).toBe(true);
+  }
+  // Playwright treats labels for disabled controls as disabled; force the
+  // pointer clicks so they reach the labels and must remain inert.
+  await userEvent.click(newsletterLabel, { force: true });
+  await userEvent.click(updatesLabel, { force: true });
+  await userEvent.click(emailLabel, { force: true });
+  await userEvent.click(smsLabel, { force: true });
+  await userEvent.click(freeLabel, { force: true });
+  await userEvent.click(proLabel, { force: true });
+  expect(newsletterInput.checked).toBe(true);
+  expect(checkboxHost.checked).toBe(true);
+  expect(updatesInput.checked).toBe(false);
+  expect(switchHost.checked).toBe(false);
+  expect(emailInput.checked).toBe(true);
+  expect(smsInput.checked).toBe(false);
+  expect(checkboxGroup.value).toEqual(['email']);
+  expect(freeInput.checked).toBe(true);
+  expect(proInput.checked).toBe(false);
+  expect(radioGroup.value).toBe('free');
+
+  await userEvent.click(submitButton);
+  expect(recipe.submissionCount()).toBe(2);
+  expect(recipe.lastSubmission()).toEqual([]);
+
+  // Re-enabling the fieldset restores label activation for every control.
+  fieldset.disabled = false;
+  for (const input of inputs) {
+    expect(input.matches(':disabled')).toBe(false);
+  }
+  await userEvent.click(newsletterLabel);
+  expect(newsletterInput.checked).toBe(false);
+  expect(checkboxHost.checked).toBe(false);
+  await userEvent.click(updatesLabel);
+  expect(updatesInput.checked).toBe(true);
+  expect(switchHost.checked).toBe(true);
+  await userEvent.click(smsLabel);
+  expect(smsInput.checked).toBe(true);
+  expect(checkboxGroup.value).toEqual(['email', 'sms']);
+  await userEvent.click(proLabel);
+  expect(proInput.checked).toBe(true);
+  expect(freeInput.checked).toBe(false);
+  expect(radioGroup.value).toBe('pro');
 });
 
 test('Form recipe round-trips a server error through setCustomValidity() and reportValidity()', async () => {

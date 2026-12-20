@@ -153,14 +153,29 @@ export class NguiCheckboxGroupElement extends HTMLElement {
 
     const form = this.closest('form')
     if (form) {
+      const reconcileAfterReset = () => {
+        if (!this.#connected || !this.isConnected) return
+        this.#reconcile()
+      }
+      /** @type {ReturnType<typeof setTimeout> | undefined} */
+      let resetTimer
+      signal.addEventListener(
+        'abort',
+        () => {
+          clearTimeout(resetTimer)
+        },
+        { once: true }
+      )
       form.addEventListener(
         'reset',
         () => {
-          // The reset event fires before the form resets its controls.
-          queueMicrotask(() => {
-            if (!this.#connected || !this.isConnected) return
-            this.#reconcile()
-          })
+          // The reset event fires before the form resets its controls. A
+          // programmatic reset() finishes before the microtask, while a native
+          // reset button can run microtasks before the controls are reset, so
+          // also reconcile in a later task.
+          queueMicrotask(reconcileAfterReset)
+          clearTimeout(resetTimer)
+          resetTimer = setTimeout(reconcileAfterReset, 0)
         },
         { signal }
       )
