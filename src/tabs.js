@@ -108,7 +108,7 @@ function hasFocusableContent(panel) {
 /**
  * Autonomous custom element coordinating single selection, accessible state,
  * native `focusgroup` keyboard navigation, and panel visibility across a
- * direct `[role="tablist"]` and direct `[role="tabpanel"]` children.
+ * direct `[role="tablist"]` and direct, block-level `[role="tabpanel"]` children.
  */
 export class NguiTabsElement extends HTMLElement {
   #lifecycle = createLifecycleController()

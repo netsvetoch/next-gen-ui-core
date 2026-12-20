@@ -296,6 +296,35 @@ test('Tab enters selected tab, moves into active panel or its first control, and
   expect(document.activeElement).toBe(panels[0]);
 });
 
+test('inactive block-level panels hide their links and skip them in both tab directions', async () => {
+  const { tabs, panels, trailing } = createTabsFixture(
+    [
+      { id: nextId('tab-link-a'), label: 'First', panelHtml: '<a href="#first">First link</a>' },
+      { id: nextId('tab-link-b'), label: 'Second', panelHtml: '<a href="#second">Second link</a>' },
+      { id: nextId('tab-link-c'), label: 'Third', panelHtml: '<a href="#third">Third link</a>' },
+    ],
+    { withTrailing: true },
+  );
+  const [firstLink, secondLink, thirdLink] = panels.map((panel) => panel!.querySelector('a')!);
+
+  expect(firstLink.checkVisibility()).toBe(true);
+  await userEvent.click(tabs[1]);
+
+  // Until-found retains the panel's box, so check visibility on its content.
+  expect(firstLink.checkVisibility()).toBe(false);
+  expect(secondLink.checkVisibility()).toBe(true);
+  expect(thirdLink.checkVisibility()).toBe(false);
+
+  await userEvent.keyboard('{Tab}');
+  expect(document.activeElement).toBe(secondLink);
+  await userEvent.keyboard('{Tab}');
+  expect(document.activeElement).toBe(trailing);
+  await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
+  expect(document.activeElement).toBe(secondLink);
+  await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
+  expect(document.activeElement).toBe(tabs[1]);
+});
+
 test('Tab enters active panel when descendants do not participate in sequential keyboard navigation', async () => {
   const negButtonId = nextId('tab-neg-btn');
   const mixedNegId = nextId('tab-mixed-neg');

@@ -27,6 +27,8 @@ Build the browser ES module, serve the repository root over HTTP, and open [exam
 
 Importing `dist/index.mjs` does **not** modify `customElements`. Call `defineAll()` explicitly to register all six elements (`ngui-dialog`, `ngui-popover`, `ngui-tabs`, `ngui-accordion`, `ngui-toggle`, and `ngui-tooltip`). Calling `defineAll()` again with the same definitions is safe; if a different constructor already owns any of the six tag names, it throws before registering any additional tags.
 
+For `<ngui-tabs>`, use direct, block-level panels such as `<div role="tabpanel" aria-labelledby="tab-id">`. Keep panel containers block-level in your CSS. With inline panels (such as an unstyled `<span>`) or `display: contents`, `hidden="until-found"` can leave inactive content visible and keyboard-focusable.
+
 ## Migration from `fn()`
 
 **Breaking change:** The starter `fn()` export has been removed.
