@@ -1,7 +1,7 @@
 import {
+  createAttributeTracker,
   createLifecycleController,
   observeDirectChildren,
-  setAttributeIfChanged,
   syncCustomState,
   toggleAttributeIfChanged,
 } from './lifecycle.js'
@@ -17,6 +17,7 @@ export class NguiToggleElement extends HTMLElement {
   #internals
 
   #lifecycle = createLifecycleController()
+  #attributes = createAttributeTracker()
 
   /** @type {HTMLButtonElement | null} */
   #button = null
@@ -53,12 +54,11 @@ export class NguiToggleElement extends HTMLElement {
         this.#reconcile()
       })
     )
-    this.#reconcile()
+    this.#reconcile(true)
   }
 
   disconnectedCallback() {
     this.#lifecycle.disconnect()
-    this.#button = null
   }
 
   /**
@@ -81,9 +81,13 @@ export class NguiToggleElement extends HTMLElement {
     return null
   }
 
-  #reconcile() {
+  #reconcile(reconnecting = false) {
     const nextButton = this.#findButton()
-    if (nextButton !== this.#button) {
+    const previousButton = this.#button
+    if (nextButton !== previousButton && previousButton) {
+      this.#attributes.release(previousButton)
+    }
+    if (nextButton !== previousButton || reconnecting) {
       const signal = this.#lifecycle.rebind()
       this.#button = nextButton
       if (nextButton && signal) {
@@ -116,9 +120,12 @@ export class NguiToggleElement extends HTMLElement {
   #sync() {
     const pressed = this.pressed
     syncCustomState(this.#internals, 'pressed', pressed)
-    if (this.#button) {
-      setAttributeIfChanged(this.#button, 'aria-pressed', pressed ? 'true' : 'false')
-      toggleAttributeIfChanged(this.#button, 'disabled', this.disabled)
-    }
+    const button = this.#button
+    if (!this.isConnected || button?.parentElement !== this || button.type !== 'button') return
+
+    this.#attributes.set(button, 'aria-pressed', pressed ? 'true' : 'false')
+    this.#attributes.set(
+      button, 'disabled', this.disabled ? button.getAttribute('disabled') ?? '' : null
+    )
   }
 }

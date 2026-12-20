@@ -1,8 +1,8 @@
 import {
+  createAttributeTracker,
   createLifecycleController,
   observeDirectChildren,
   setAttributeIfChanged,
-  toggleAttributeIfChanged,
 } from './lifecycle.js'
 
 const FOCUSGROUP_VALUE = 'tablist nomemory wrap'
@@ -113,6 +113,7 @@ function hasFocusableContent(panel) {
  */
 export class NguiTabsElement extends HTMLElement {
   #lifecycle = createLifecycleController()
+  #attributes = createAttributeTracker()
 
   /** @type {HTMLElement | null} */
   #tablist = null
@@ -136,9 +137,6 @@ export class NguiTabsElement extends HTMLElement {
 
   /** @type {WeakSet<HTMLElement>} */
   #ownedTabindex = new WeakSet()
-
-  /** @type {WeakSet<HTMLButtonElement>} */
-  #ownedFocusgroupstart = new WeakSet()
 
   /** @type {Set<HTMLButtonElement>} */
   #boundTabs = new Set()
@@ -314,16 +312,9 @@ export class NguiTabsElement extends HTMLElement {
     }
   }
 
-  /** @param {HTMLButtonElement} tab */
-  #releaseTab(tab) {
-    if (this.#ownedFocusgroupstart.has(tab)) {
-      tab.removeAttribute('focusgroupstart')
-      this.#ownedFocusgroupstart.delete(tab)
-    }
-  }
-
   /** @param {HTMLElement} panel */
   #releasePanel(panel) {
+    this.#attributes.release(panel)
     if (this.#ownedTabindex.has(panel)) {
       panel.removeAttribute('tabindex')
       this.#ownedTabindex.delete(panel)
@@ -423,22 +414,6 @@ export class NguiTabsElement extends HTMLElement {
 
     const tabs = this.#findTabs(nextTablist)
     const panels = this.#findPanels()
-    const nextTabSet = new Set(tabs)
-    const nextPanelSet = new Set(panels)
-
-    for (const previousTab of this.#boundTabs) {
-      if (!nextTabSet.has(previousTab)) {
-        this.#releaseTab(previousTab)
-      }
-    }
-    for (const previousPanel of this.#boundPanels) {
-      if (!nextPanelSet.has(previousPanel)) {
-        this.#releasePanel(previousPanel)
-      }
-    }
-    this.#boundTabs = nextTabSet
-    this.#boundPanels = nextPanelSet
-
     const pairs = this.#buildPairs(tabs, panels)
     const enabledPairs = pairs.filter((pair) => !pair.tab.disabled)
 
@@ -460,6 +435,21 @@ export class NguiTabsElement extends HTMLElement {
    * @param {TabPair[]} enabledPairs
    */
   #sync(tabs, panels, pairs, enabledPairs) {
+    const nextTabSet = new Set(tabs)
+    const nextPanelSet = new Set(panels)
+    for (const previousTab of this.#boundTabs) {
+      if (!nextTabSet.has(previousTab)) {
+        this.#attributes.release(previousTab)
+      }
+    }
+    for (const previousPanel of this.#boundPanels) {
+      if (!nextPanelSet.has(previousPanel)) {
+        this.#releasePanel(previousPanel)
+      }
+    }
+    this.#boundTabs = nextTabSet
+    this.#boundPanels = nextPanelSet
+
     const selectedTab =
       enabledPairs.find((pair) => pair.tab === this.#selectedTab)?.tab ?? null
     const selectedPair =
@@ -468,18 +458,15 @@ export class NguiTabsElement extends HTMLElement {
 
     for (const tab of tabs) {
       const isSelected = tab === selectedTab
-      setAttributeIfChanged(tab, 'aria-selected', isSelected ? 'true' : 'false')
-      if (isSelected && !tab.hasAttribute('focusgroupstart')) {
-        this.#ownedFocusgroupstart.add(tab)
-      }
-      toggleAttributeIfChanged(tab, 'focusgroupstart', isSelected)
+      this.#attributes.set(tab, 'aria-selected', isSelected ? 'true' : 'false')
+      this.#attributes.set(
+        tab, 'focusgroupstart', isSelected ? tab.getAttribute('focusgroupstart') ?? '' : null
+      )
     }
 
     for (const panel of panels) {
       if (selectedPair && panel === selectedPair.panel) {
-        if (panel.hasAttribute('hidden')) {
-          panel.removeAttribute('hidden')
-        }
+        this.#attributes.set(panel, 'hidden', null)
         if (hasFocusableContent(panel)) {
           if (this.#ownedTabindex.has(panel)) {
             panel.removeAttribute('tabindex')
@@ -494,11 +481,7 @@ export class NguiTabsElement extends HTMLElement {
           panel.removeAttribute('tabindex')
           this.#ownedTabindex.delete(panel)
         }
-        if (enabledPanels.has(panel)) {
-          setAttributeIfChanged(panel, 'hidden', 'until-found')
-        } else {
-          setAttributeIfChanged(panel, 'hidden', '')
-        }
+        this.#attributes.set(panel, 'hidden', enabledPanels.has(panel) ? 'until-found' : '')
       }
     }
   }

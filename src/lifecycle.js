@@ -106,6 +106,49 @@ export function toggleAttributeIfChanged(element, name, force) {
   }
 }
 
+/** Tracks managed attribute changes so replaced children can be restored. */
+export function createAttributeTracker() {
+  /** @type {WeakMap<Element, Map<string, { original: string | null, value: string | null }>>} */
+  const changes = new WeakMap()
+
+  return {
+    /**
+     * @param {Element} element
+     * @param {string} name
+     * @param {string | null} value
+     */
+    set(element, name, value) {
+      const current = element.getAttribute(name)
+      if (current === value) return
+
+      let attributes = changes.get(element)
+      if (!attributes) {
+        attributes = new Map()
+        changes.set(element, attributes)
+      }
+      const previous = attributes.get(name)
+      const original = previous && previous.value === current ? previous.original : current
+      attributes.set(name, { original, value })
+
+      if (value === null) element.removeAttribute(name)
+      else element.setAttribute(name, value)
+    },
+
+    /** @param {Element} element */
+    release(element) {
+      const attributes = changes.get(element)
+      if (!attributes) return
+      changes.delete(element)
+
+      for (const [name, { original, value }] of attributes) {
+        if (element.getAttribute(name) !== value || original === value) continue
+        if (original === null) element.removeAttribute(name)
+        else element.setAttribute(name, original)
+      }
+    },
+  }
+}
+
 /**
  * Updates membership in an `ElementInternals.states` set only when it differs.
  * @param {ElementInternals} internals

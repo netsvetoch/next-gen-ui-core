@@ -520,6 +520,12 @@ test('replaces tabs, tablist, and panels cleanly while isolating removed control
     { id: secondId, label: 'Second' },
   ]);
 
+  for (let reconnects = 0; reconnects < 2; reconnects += 1) {
+    host.remove();
+    document.body.appendChild(host);
+    await nextMicrotask();
+  }
+
   expect(host.selectedId).toBe(firstId);
 
   // Replace unselected tab B and update its panel reference.
@@ -535,6 +541,7 @@ test('replaces tabs, tablist, and panels cleanly while isolating removed control
   oldTab.click();
   expect(host.selectedId).toBe(firstId);
   await nextMicrotask();
+  expect(oldTab.hasAttribute('aria-selected')).toBe(false);
 
   // Activating removed tab parked outside the host must not affect the host.
   const parking = mount<HTMLDivElement>('<div></div>');
@@ -558,8 +565,19 @@ test('replaces tabs, tablist, and panels cleanly while isolating removed control
   tablist.replaceWith(newTablist);
   await nextMicrotask();
   expect(tablist.hasAttribute('focusgroup')).toBe(false);
+  expect(replacementTab.hasAttribute('aria-selected')).toBe(false);
+  expect(replacementTab.hasAttribute('focusgroupstart')).toBe(false);
   expect(newTablist.getAttribute('focusgroup')).toBe('tablist nomemory wrap');
   expect(host.selectedId).toBe(replacementId);
+
+  const oldPanel = panels[0]!;
+  expect(oldPanel.getAttribute('hidden')).toBe('until-found');
+  const newPanel = oldPanel.cloneNode(true) as HTMLElement;
+  newPanel.setAttribute('hidden', '');
+  oldPanel.replaceWith(newPanel);
+  await nextMicrotask();
+  expect(oldPanel.hasAttribute('hidden')).toBe(false);
+  expect(newPanel.getAttribute('hidden')).toBe('until-found');
 
   // Clicking old tablist button outside the host must not change selection.
   parking.appendChild(tablist);
@@ -569,6 +587,12 @@ test('replaces tabs, tablist, and panels cleanly while isolating removed control
 
   await userEvent.click(newFirst);
   expect(host.selectedId).toBe(firstId);
+  expect(newPanel.hasAttribute('hidden')).toBe(false);
+
+  newPanel.remove();
+  await nextMicrotask();
+  expect(newPanel.getAttribute('hidden')).toBe('');
+  expect(newPanel.hasAttribute('tabindex')).toBe(false);
 });
 
 test('survives repeated disconnection and reconnection while preserving selection, listeners, and author styles', async () => {

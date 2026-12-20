@@ -356,6 +356,40 @@ test('cleans up listeners on disconnect and ignores synchronously removed button
   expect(changeCount).toBe(1);
 });
 
+test('restores replaced button attributes without writing to the button before reconciliation', async () => {
+  const host = mount<NguiToggleElement>(`
+    <ngui-toggle pressed disabled><button type="button">Mute</button></ngui-toggle>
+  `);
+  const oldButton = getButton(host);
+  const replacement = document.createElement('button');
+  replacement.type = 'button';
+  replacement.setAttribute('aria-pressed', 'mixed');
+  replacement.setAttribute('disabled', 'disabled');
+
+  for (let reconnects = 0; reconnects < 2; reconnects += 1) {
+    host.remove();
+    document.body.appendChild(host);
+    await nextMicrotask();
+  }
+
+  oldButton.replaceWith(replacement);
+  host.pressed = false;
+  host.disabled = false;
+  expect(oldButton.getAttribute('aria-pressed')).toBe('true');
+  expect(oldButton.disabled).toBe(true);
+
+  await nextMicrotask();
+  expect(oldButton.hasAttribute('aria-pressed')).toBe(false);
+  expect(oldButton.disabled).toBe(false);
+  expect(replacement.getAttribute('aria-pressed')).toBe('false');
+  expect(replacement.disabled).toBe(false);
+
+  replacement.remove();
+  await nextMicrotask();
+  expect(replacement.getAttribute('aria-pressed')).toBe('mixed');
+  expect(replacement.getAttribute('disabled')).toBe('disabled');
+});
+
 test('preserves button node, author styles, listener, and focus indication across upgrade', async () => {
   const iframe = document.createElement('iframe');
   iframe.setAttribute('aria-hidden', 'true');
@@ -475,6 +509,7 @@ test('preserves button node, author styles, listener, and focus indication acros
 registerLifecycleTests<NguiToggleElement, HTMLButtonElement>({
   name: 'ngui-toggle',
   actionEvent: 'change',
+  releasedControlAttributes: ['aria-pressed', 'disabled'],
   createHost() {
     return document.createElement('ngui-toggle') as NguiToggleElement;
   },

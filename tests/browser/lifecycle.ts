@@ -24,6 +24,8 @@ export interface LifecycleHarness<
   readState(host: THost): unknown;
   /** Optional host event expected to fire once per user activation. */
   actionEvent?: string;
+  /** Control attributes expected to return to their original values on replacement. */
+  releasedControlAttributes?: string[];
 }
 
 function nextMicrotask(): Promise<void> {
@@ -156,9 +158,18 @@ export function registerLifecycleTests<
       const host = track(harness.createHost());
       const events = countActionEvents(host);
       const { nodes, control: oldControl } = harness.createMarkup();
+      const originalAttributes = (harness.releasedControlAttributes ?? []).map(
+        (name) => ({ name, value: oldControl.getAttribute(name) }),
+      );
       host.append(...nodes);
       document.body.appendChild(host);
       await nextMicrotask();
+
+      for (let reconnects = 0; reconnects < 2; reconnects += 1) {
+        host.remove();
+        document.body.appendChild(host);
+        await nextMicrotask();
+      }
 
       const stateBeforeReplacement = harness.readState(host);
       const replacement = harness.createReplacement({ host, control: oldControl });
@@ -180,6 +191,9 @@ export function registerLifecycleTests<
 
       await nextMicrotask();
       expect(harness.readState(host)).toEqual(stateBeforeReplacement);
+      for (const { name, value } of originalAttributes) {
+        expect(oldControl.getAttribute(name), `released ${name}`).toBe(value);
+      }
       if (harness.actionEvent) {
         expect(events.count()).toBe(0);
       }
