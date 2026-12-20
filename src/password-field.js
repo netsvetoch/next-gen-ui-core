@@ -11,7 +11,9 @@ const TOGGLE_COMMAND = '--toggle-reveal'
  * Autonomous custom element enhancing one direct `input type="password"` with
  * an `id`. Direct `button type="button"` children invoking `--toggle-reveal`
  * on that input switch it between hidden and revealed. The input is hidden
- * again on form submit and reset, and whenever the host lets go of it.
+ * again on the form's `submit` and `reset` events, and whenever the host lets go
+ * of it. `form.submit()` fires no `submit` event: set `revealed = false` before
+ * calling it, or call `form.requestSubmit()`.
  */
 export class NguiPasswordFieldElement extends HTMLElement {
   static observedAttributes = ['disabled']

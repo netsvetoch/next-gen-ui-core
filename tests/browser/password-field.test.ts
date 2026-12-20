@@ -195,6 +195,28 @@ test('hides before a canceled or stopped submission and submits the typed value'
   expect(reveals()).toBe(1);
 });
 
+test('leaves form.submit() to the author, who hides the password first', () => {
+  // A dialog form outside a dialog submits nowhere, so the page stays put.
+  const form = mount<HTMLFormElement>(`<form method="dialog">${field()}</form>`);
+  const { host, input, button } = parts(form);
+  const reveals = countReveals(host);
+  let submits = 0;
+  form.addEventListener('submit', () => {
+    submits += 1;
+  });
+
+  host.revealed = true;
+  form.submit();
+  expect(submits).toBe(0);
+  expect(host.revealed).toBe(true);
+  expect(input.type).toBe('text');
+
+  host.revealed = false;
+  form.submit();
+  expectHidden(host, input, button);
+  expect(reveals()).toBe(0);
+});
+
 test('hides on reset of the owning form only', async () => {
   const root = mount<HTMLDivElement>(
     `<div><form id="owner"></form><form id="other"></form>${field()}</div>`,

@@ -9,7 +9,7 @@
 - Add four autonomous elements, each built on native inputs that keep form submission, reset, labels, `fieldset[disabled]` and constraint validation:
   - **`ngui-slider`**: one or more `input type="range"` thumbs. Adds multi-thumb ordering with a minimum gap, a large step, formatted value text in `output` parts, a dragging state and position custom properties for author-drawn tracks and fills. Vertical sliders use author `writing-mode` and native behavior.
   - **`ngui-number-field`**: an `input type="number"` with stepper buttons wired through custom invoker commands (`--step-up`, `--step-down`), press-and-hold repeat, a large step, optional wheel scrubbing and an optional scrub area.
-  - **`ngui-password-field`**: a password input with a reveal button wired through a custom invoker command (`--toggle-reveal`). It hides on submit, restores on reset and never leaves an input as `type="text"` after release.
+  - **`ngui-password-field`**: a password input with a reveal button wired through a custom invoker command (`--toggle-reveal`). It hides on the form's `submit` and `reset` events (not on `form.submit()`) and never leaves an input as `type="text"` after release.
   - **`ngui-otp-field`**: one native input with `autocomplete="one-time-code"`. Adds code length, character filtering by type, a completion state and event, optional auto-submit, and mirroring of characters into author-provided, `aria-hidden` slot boxes.
 - Add **Meter** and **Progress** recipes, using native `meter` and `progress` with no new element.
 - Allow hosts to write `--ngui-*` custom properties on themselves and to write text into designated output or mirror parts. No other inline styles or content rewriting is allowed.

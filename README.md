@@ -33,6 +33,8 @@ For `<ngui-tabs>`, use direct, block-level panels such as `<div role="tabpanel" 
 
 `ngui-checkbox`, `ngui-checkbox-group`, `ngui-radio-group`, `ngui-switch`, `ngui-slider`, `ngui-number-field`, `ngui-password-field`, and `ngui-otp-field` keep their native inputs as the form controls. The inputs submit, reset, validate, take `label` elements and respond to `fieldset[disabled]`; the hosts add no submitted values and are not form-associated elements.
 
+`ngui-password-field` hides a revealed password when its form fires `submit` (submit button, `Enter` or `form.requestSubmit()`) or `reset`. Native `form.submit()` fires no `submit` event, so set the host's `revealed` to `false` before calling it, or use `requestSubmit()`.
+
 ## Component Coverage
 
 All 39 components in Base UI's component index, and how each is covered: a registered `ngui-*` element, a plain-HTML native recipe, or the planned change that will deliver it.

@@ -63,7 +63,7 @@ Custom commands are inert before upgrade, which is the correct no-script state. 
 
 - **Switching type.** Revealing sets `type="text"` through the attribute tracker, so releasing the input (on removal, replacement or disconnect) restores `type="password"` by construction. Before switching, the host saves `selectionStart`, `selectionEnd` and `selectionDirection` and restores them afterwards.
 - **Toggle semantics.** The toggle gets `aria-pressed` and `aria-controls` (the input ID) through the tracker.
-- **Submit and reset.** The host listens for `submit` and `reset` on the owning form, as `checkable.js` does for reset. `submit` hides the password even when another listener calls `preventDefault()`, matching Base UI. `reset` hides it.
+- **Submit and reset.** The host listens for `submit` and `reset` on the owning form, as `checkable.js` does for reset. `submit` hides the password even when another listener calls `preventDefault()`, matching Base UI. `reset` hides it. `form.submit()` fires no `submit` event, so it leaves a revealed password revealed; authors set `revealed = false` first or use `requestSubmit()`. Patching `submit()` would change a native method the library does not own. The `formdata` event does fire for `form.submit()`, but also for every `new FormData(form)`, so hiding on it would hide the password whenever a script only reads the form.
 - **Notification.** `revealchange` is a plain bubbling `Event` dispatched after synchronization, only for user, submit and reset changes. Script writes are silent, as elsewhere in the library.
 
 ### 5. OTP Field sanitizing at `beforeinput`
