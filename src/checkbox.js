@@ -82,6 +82,16 @@ export function createCheckableInput(
    * @param {AbortSignal} signal
    */
   function bind(boundInputElement, boundFormElement, signal) {
+    /** @type {ReturnType<typeof setTimeout> | undefined} */
+    let clickTimer
+    signal.addEventListener(
+      'abort',
+      () => {
+        clearTimeout(clickTimer)
+      },
+      { once: true }
+    )
+
     boundInputElement.addEventListener(
       'input',
       () => {
@@ -114,6 +124,15 @@ export function createCheckableInput(
           return
         }
         sync()
+        // The pre-click activation has already toggled the input here. An
+        // author listener can still cancel the click, after which the browser
+        // restores checked without firing input or change, so resync in a
+        // later task once the click and its default-action rollback finish.
+        clearTimeout(clickTimer)
+        clickTimer = setTimeout(() => {
+          if (!ownsInput(boundInputElement)) return
+          sync()
+        }, 0)
       },
       { capture: true, signal }
     )

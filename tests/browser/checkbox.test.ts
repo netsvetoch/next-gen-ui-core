@@ -49,6 +49,10 @@ function nextMicrotask(): Promise<void> {
   return new Promise((resolve) => queueMicrotask(resolve));
 }
 
+function nextTask(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
 function axProperty(node: AXNodeLike, name: string): unknown {
   return node.properties?.find((property) => property.name === name)?.value?.value;
 }
@@ -276,6 +280,33 @@ test('pointer and Space activation toggle a mixed checkbox once and clear mixed 
       bubbles: true,
     });
   }
+});
+
+test('resyncs host checked state when an author cancels a click', async () => {
+  const host = mount<NguiCheckboxElement>(`
+    <ngui-checkbox>
+      <input type="checkbox" aria-label="Author-canceled checkbox">
+    </ngui-checkbox>
+  `);
+  const input = getInput(host);
+  input.addEventListener('click', (event) => {
+    event.preventDefault();
+  });
+
+  await userEvent.click(input);
+  await nextTask();
+
+  expect(input.checked).toBe(false);
+  expect(host.checked).toBe(false);
+  expect(host.matches(':state(checked)')).toBe(false);
+
+  host.checked = true;
+  await userEvent.click(input);
+  await nextTask();
+
+  expect(input.checked).toBe(true);
+  expect(host.checked).toBe(true);
+  expect(host.matches(':state(checked)')).toBe(true);
 });
 
 test('submits only the native checked value and resyncs host states after form reset', async () => {

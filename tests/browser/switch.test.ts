@@ -49,6 +49,10 @@ function nextMicrotask(): Promise<void> {
   return new Promise((resolve) => queueMicrotask(resolve));
 }
 
+function nextTask(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
 function axProperty(node: AXNodeLike, name: string): unknown {
   return node.properties?.find((property) => property.name === name)?.value?.value;
 }
@@ -262,6 +266,33 @@ test('script writes to checked and readonly synchronize silently', async () => {
     'the switch named Write switch state from script',
   );
   expect(axProperty(node, 'checked')).toBe('true');
+});
+
+test('resyncs host checked state when an author cancels a click', async () => {
+  const host = mount<NguiSwitchElement>(`
+    <ngui-switch>
+      <input type="checkbox" aria-label="Author-canceled switch">
+    </ngui-switch>
+  `);
+  const input = getInput(host);
+  input.addEventListener('click', (event) => {
+    event.preventDefault();
+  });
+
+  await userEvent.click(input);
+  await nextTask();
+
+  expect(input.checked).toBe(false);
+  expect(host.checked).toBe(false);
+  expect(host.matches(':state(checked)')).toBe(false);
+
+  host.checked = true;
+  await userEvent.click(input);
+  await nextTask();
+
+  expect(input.checked).toBe(true);
+  expect(host.checked).toBe(true);
+  expect(host.matches(':state(checked)')).toBe(true);
 });
 
 test('Space and pointer activation toggle the switch once with the native input change event', async () => {
