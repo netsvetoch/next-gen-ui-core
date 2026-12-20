@@ -7,18 +7,29 @@
  * proves an experiment is required.
  */
 
-import { userEvent } from 'vitest/browser';
+import { cdp, userEvent } from 'vitest/browser';
 
 import type { CapabilityProbe } from './capability-harness.ts';
 
 /** Structural types for APIs newer than the project's TypeScript lib. */
 type StateSetLike = { add(state: string): void; delete(state: string): boolean; has(state: string): boolean };
 type InternalsLike = { states: StateSetLike };
+type InternalsAriaLike = InternalsLike & { role: string | null; ariaReadOnly: string | null };
 type StateHost = HTMLElement & { internals: InternalsLike };
+type AriaHost = HTMLElement & { internals: InternalsAriaLike };
 type InvokerButton = HTMLButtonElement & { commandForElement: Element | null; command: string };
 type InterestInvoker = HTMLButtonElement & { interestForElement: Element | null };
 type CommandEventLike = Event & { command: string; source: EventTarget | null };
 type InterestEventLike = Event & { source: EventTarget | null };
+type AXPropertyLike = { name: string; value?: { value?: unknown } };
+type AXNodeLike = {
+  role?: { value?: string };
+  name?: { value?: string };
+  properties?: AXPropertyLike[];
+};
+type CDPSessionLike = {
+  send(method: string, params?: Record<string, unknown>): Promise<unknown>;
+};
 
 function query<T extends Element>(container: ParentNode, selector: string): T {
   const element = container.querySelector<T>(selector);
@@ -26,11 +37,66 @@ function query<T extends Element>(container: ParentNode, selector: string): T {
   return element;
 }
 
+async function getTestFrameId(session: CDPSessionLike): Promise<string | undefined> {
+  const frameTree = (await session.send('Page.getFrameTree')) as {
+    frameTree?: { childFrames?: Array<{ frame?: { id?: string; name?: string } }> };
+  };
+  const childFrames = frameTree.frameTree?.childFrames ?? [];
+  return (
+    childFrames.find(({ frame }) => frame?.name === 'vitest-iframe')?.frame?.id ??
+    childFrames[0]?.frame?.id
+  );
+}
+
+async function getAxNodeByName(name: string): Promise<AXNodeLike | undefined> {
+  const session = cdp() as unknown as CDPSessionLike;
+  await session.send('Accessibility.enable');
+  const frameId = await getTestFrameId(session);
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const result = (await session.send('Accessibility.getFullAXTree', frameId ? { frameId } : {})) as {
+      nodes?: AXNodeLike[];
+    };
+    const node = result.nodes?.find((candidate) => candidate.name?.value === name);
+    if (node) return node;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  return undefined;
+}
+
+function axProperty(node: AXNodeLike | undefined, name: string): unknown {
+  return node?.properties?.find((property) => property.name === name)?.value?.value;
+}
+
+function defineProbeElement(tagName: string, configure: (internals: InternalsAriaLike) => void): void {
+  if (customElements.get(tagName)) return;
+  customElements.define(
+    tagName,
+    class extends HTMLElement {
+      internals: InternalsAriaLike;
+      constructor() {
+        super();
+        this.internals = (this as HTMLElement & { attachInternals: () => InternalsAriaLike }).attachInternals();
+        configure(this.internals);
+      }
+    },
+  );
+}
+
 export const capabilityProbes: CapabilityProbe[] = [
   {
     id: 'custom-states',
     feature: 'custom states (:state() and ElementInternals.states)',
-    primitives: ['ngui-toggle', 'ngui-dialog', 'ngui-popover', 'ngui-accordion', 'ngui-tooltip'],
+    primitives: [
+      'ngui-toggle',
+      'ngui-dialog',
+      'ngui-popover',
+      'ngui-accordion',
+      'ngui-tooltip',
+      'ngui-checkbox',
+      'ngui-checkbox-group',
+      'ngui-radio-group',
+      'ngui-switch',
+    ],
     requiredFlags: [],
     fixture: `
       <style>
@@ -394,6 +460,283 @@ export const capabilityProbes: CapabilityProbe[] = [
         `an unstyled popover left the user-agent centered placement ` +
           `(center ${Math.round(centerX)},${Math.round(centerY)} in ${window.innerWidth}x${window.innerHeight})`,
       );
+    },
+  },
+  {
+    id: 'canceled-activation',
+    feature: 'canceled activation (a prevented click restores checkbox and radio state without input or change)',
+    primitives: ['ngui-checkbox', 'ngui-switch', 'ngui-radio-group'],
+    requiredFlags: [],
+    fixture: `
+      <input type="checkbox" id="probe-cancel-checked" checked aria-label="Probe checked checkbox">
+      <input type="checkbox" id="probe-cancel-mixed" aria-label="Probe mixed checkbox">
+      <input type="radio" name="probe-cancel-radio" id="probe-cancel-radio-a" value="a" checked aria-label="Probe radio A">
+      <input type="radio" name="probe-cancel-radio" id="probe-cancel-radio-b" value="b" aria-label="Probe radio B">
+    `,
+    async verify({ container, check }) {
+      const checked = query<HTMLInputElement>(container, '#probe-cancel-checked');
+      const mixed = query<HTMLInputElement>(container, '#probe-cancel-mixed');
+      const radioA = query<HTMLInputElement>(container, '#probe-cancel-radio-a');
+      const radioB = query<HTMLInputElement>(container, '#probe-cancel-radio-b');
+      const inputs = [checked, mixed, radioA, radioB];
+      const events: string[] = [];
+      for (const input of inputs) {
+        for (const type of ['input', 'change']) {
+          input.addEventListener(type, () => events.push(`${input.id}:${type}`));
+        }
+        input.addEventListener('click', (event) => event.preventDefault());
+      }
+      mixed.indeterminate = true;
+
+      await userEvent.click(checked);
+      check(checked.checked, 'a prevented click did not restore a checked checkbox to checked');
+      check(!checked.indeterminate, 'a prevented click on a checked checkbox changed its mixed state');
+
+      await userEvent.click(mixed);
+      check(
+        !mixed.checked && mixed.indeterminate,
+        'a prevented click did not restore a mixed checkbox to unchecked and indeterminate',
+      );
+
+      await userEvent.click(radioB);
+      check(radioA.checked && !radioB.checked, 'a prevented click changed the selected radio button instead of restoring it');
+      check(events.length === 0, `a prevented activation fired ${JSON.stringify(events)} instead of no input or change events`);
+    },
+  },
+  {
+    id: 'internals-aria',
+    feature: 'ElementInternals ARIA (role and ariaReadOnly reach the accessibility tree)',
+    primitives: ['ngui-radio-group', 'ngui-toggle-group'],
+    requiredFlags: [],
+    fixture: `
+      <probe-internals-radio id="probe-internals-radio" aria-label="Probe internals radiogroup"></probe-internals-radio>
+      <probe-internals-group id="probe-internals-group" aria-label="Probe internals group"></probe-internals-group>
+      <probe-internals-textbox id="probe-internals-textbox" aria-label="Probe internals textbox"></probe-internals-textbox>
+    `,
+    async verify({ container, check, note }) {
+      const internalsApi =
+        typeof (HTMLElement.prototype as { attachInternals?: unknown }).attachInternals === 'function';
+      check(internalsApi, 'attachInternals() is missing: an element cannot expose role or readOnly through ElementInternals');
+      if (!internalsApi) return;
+
+      defineProbeElement('probe-internals-radio', (internals) => {
+        internals.role = 'radiogroup';
+        internals.ariaReadOnly = 'true';
+      });
+      defineProbeElement('probe-internals-group', (internals) => {
+        internals.role = 'group';
+      });
+      defineProbeElement('probe-internals-textbox', (internals) => {
+        internals.role = 'textbox';
+        internals.ariaReadOnly = 'true';
+      });
+
+      const radiogroup = query<AriaHost>(container, '#probe-internals-radio');
+      check(radiogroup.internals?.role === 'radiogroup', 'ElementInternals.role did not hold "radiogroup"');
+      check(
+        radiogroup.internals?.ariaReadOnly === 'true',
+        `ElementInternals.ariaReadOnly did not hold "true" (got "${String(radiogroup.internals?.ariaReadOnly)}")`,
+      );
+
+      const radioNode = await getAxNodeByName('Probe internals radiogroup');
+      check(
+        radioNode?.role?.value === 'radiogroup',
+        `ElementInternals.role="radiogroup" did not reach the accessibility tree (AX role is "${radioNode?.role?.value}")`,
+      );
+
+      const groupNode = await getAxNodeByName('Probe internals group');
+      check(
+        groupNode?.role?.value === 'group',
+        `ElementInternals.role="group" did not reach the accessibility tree (AX role is "${groupNode?.role?.value}")`,
+      );
+
+      const textboxNode = await getAxNodeByName('Probe internals textbox');
+      check(
+        textboxNode?.role?.value === 'textbox',
+        `ElementInternals.role="textbox" did not reach the accessibility tree (AX role is "${textboxNode?.role?.value}")`,
+      );
+      check(
+        axProperty(textboxNode, 'readonly') === true,
+        `ElementInternals.ariaReadOnly="true" did not reach the accessibility tree as readonly (AX readonly is "${String(
+          axProperty(textboxNode, 'readonly'),
+        )}")`,
+      );
+      // CDP only serializes the AX readonly property for text-entry roles; the
+      // radiogroup host still reflects ariaReadOnly through ElementInternals.
+      note('readonly AX mapping is checked on a textbox role because CDP omits it from radiogroup AX nodes');
+    },
+  },
+  {
+    id: 'focus-group-axis',
+    feature: 'focus group axis and role behavior (focusgroup axes, wrapping and behavior tokens)',
+    primitives: ['ngui-toggle-group'],
+    requiredFlags: [],
+    fixture: `
+      <div id="probe-fg-axis-inline" focusgroup="toolbar inline wrap" aria-label="Probe inline group">
+        <button type="button" id="probe-fg-axis-inline-1">Inline one</button>
+        <button type="button" id="probe-fg-axis-inline-2" disabled>Inline two</button>
+        <button type="button" id="probe-fg-axis-inline-3">Inline three</button>
+      </div>
+      <div id="probe-fg-axis-block" focusgroup="toolbar block wrap" aria-label="Probe block group">
+        <button type="button" id="probe-fg-axis-block-1">Block one</button>
+        <button type="button" id="probe-fg-axis-block-2" disabled>Block two</button>
+        <button type="button" id="probe-fg-axis-block-3">Block three</button>
+      </div>
+      <div id="probe-fg-axis-nowrap" focusgroup="toolbar inline" aria-label="Probe no-wrap group">
+        <button type="button" id="probe-fg-axis-nowrap-1">No-wrap one</button>
+        <button type="button" id="probe-fg-axis-nowrap-2">No-wrap two</button>
+      </div>
+      <div id="probe-fg-axis-token" focusgroup="toolbar inline wrap" aria-label="Probe toolbar role">
+        <button type="button">Token one</button>
+        <button type="button">Token two</button>
+      </div>
+      <probe-fg-axis-group id="probe-fg-axis-group" focusgroup="toolbar inline wrap" aria-label="Probe group role">
+        <button type="button">Group one</button>
+        <button type="button">Group two</button>
+      </probe-fg-axis-group>
+    `,
+    async verify({ container, check }) {
+      check(
+        Object.hasOwn(HTMLElement.prototype, 'focusGroup'),
+        'HTMLElement.focusGroup is missing: the focusgroup attribute is not implemented',
+      );
+
+      const inlineFirst = query<HTMLButtonElement>(container, '#probe-fg-axis-inline-1');
+      const inlineThird = query<HTMLButtonElement>(container, '#probe-fg-axis-inline-3');
+      inlineFirst.focus();
+      await userEvent.keyboard('{ArrowRight}');
+      check(
+        document.activeElement === inlineThird,
+        `ArrowRight on the inline group moved focus to ${document.activeElement?.id || document.activeElement?.tagName} ` +
+          `instead of skipping the disabled item to #${inlineThird.id}`,
+      );
+      await userEvent.keyboard('{ArrowRight}');
+      check(document.activeElement === inlineFirst, 'ArrowRight on the last inline item did not wrap to the first');
+      await userEvent.keyboard('{ArrowLeft}');
+      check(document.activeElement === inlineThird, 'ArrowLeft on the first inline item did not wrap to the last');
+      await userEvent.keyboard('{ArrowDown}');
+      check(document.activeElement === inlineThird, 'ArrowDown moved focus inside the inline axis group');
+
+      const blockFirst = query<HTMLButtonElement>(container, '#probe-fg-axis-block-1');
+      const blockThird = query<HTMLButtonElement>(container, '#probe-fg-axis-block-3');
+      blockFirst.focus();
+      await userEvent.keyboard('{ArrowDown}');
+      check(
+        document.activeElement === blockThird,
+        `ArrowDown on the block group moved focus to ${document.activeElement?.id || document.activeElement?.tagName} ` +
+          `instead of skipping the disabled item to #${blockThird.id}`,
+      );
+      await userEvent.keyboard('{ArrowDown}');
+      check(document.activeElement === blockFirst, 'ArrowDown on the last block item did not wrap to the first');
+      await userEvent.keyboard('{ArrowUp}');
+      check(document.activeElement === blockThird, 'ArrowUp on the first block item did not wrap to the last');
+      await userEvent.keyboard('{ArrowRight}');
+      check(document.activeElement === blockThird, 'ArrowRight moved focus inside the block axis group');
+
+      const nowrapFirst = query<HTMLButtonElement>(container, '#probe-fg-axis-nowrap-1');
+      const nowrapSecond = query<HTMLButtonElement>(container, '#probe-fg-axis-nowrap-2');
+      nowrapFirst.focus();
+      await userEvent.keyboard('{ArrowRight}');
+      check(document.activeElement === nowrapSecond, 'ArrowRight did not move inside the non-wrapping group');
+      await userEvent.keyboard('{ArrowRight}');
+      check(
+        document.activeElement === nowrapSecond,
+        'ArrowRight wrapped inside a group without the wrap token',
+      );
+      await userEvent.keyboard('{ArrowLeft}');
+      await userEvent.keyboard('{ArrowLeft}');
+      check(
+        document.activeElement === nowrapFirst,
+        'ArrowLeft wrapped inside a group without the wrap token',
+      );
+
+      const tokenNode = await getAxNodeByName('Probe toolbar role');
+      check(
+        tokenNode?.role?.value === 'toolbar',
+        `focusgroup="toolbar inline wrap" exposed role "${tokenNode?.role?.value}" instead of "toolbar": ` +
+          'the behavior token does not map to its role',
+      );
+
+      const internalsApi =
+        typeof (HTMLElement.prototype as { attachInternals?: unknown }).attachInternals === 'function';
+      check(internalsApi, 'attachInternals() is missing: ElementInternals.role cannot expose the toggle group role');
+      if (internalsApi) {
+        defineProbeElement('probe-fg-axis-group', (internals) => {
+          internals.role = 'group';
+        });
+        const groupNode = await getAxNodeByName('Probe group role');
+        check(
+          groupNode?.role?.value === 'group',
+          `ElementInternals.role="group" with focusgroup="toolbar inline wrap" exposed role ` +
+            `"${groupNode?.role?.value}" instead of "group"`,
+        );
+      }
+    },
+  },
+  {
+    id: 'user-validity',
+    feature: 'user validity (:user-valid and :user-invalid only after interaction or submission)',
+    primitives: ['Field recipe', 'Input recipe', 'Form recipe'],
+    requiredFlags: [],
+    fixture: `
+      <form id="probe-validity-valid-form">
+        <label for="probe-validity-email">Email</label>
+        <input id="probe-validity-email" name="email" type="email" required>
+      </form>
+      <form id="probe-validity-blur-form">
+        <label for="probe-validity-name">Secondary email</label>
+        <input id="probe-validity-name" name="secondary-email" type="email" required>
+      </form>
+      <form id="probe-validity-submit-form">
+        <label for="probe-validity-code">Code</label>
+        <input id="probe-validity-code" name="code" type="text" required>
+        <button type="submit" id="probe-validity-submit">Submit</button>
+      </form>
+      <button type="button" id="probe-validity-neutral">Neutral</button>
+    `,
+    async verify({ container, check }) {
+      const validForm = query<HTMLFormElement>(container, '#probe-validity-valid-form');
+      const blurForm = query<HTMLFormElement>(container, '#probe-validity-blur-form');
+      const submitForm = query<HTMLFormElement>(container, '#probe-validity-submit-form');
+      const email = query<HTMLInputElement>(container, '#probe-validity-email');
+      const name = query<HTMLInputElement>(container, '#probe-validity-name');
+      const code = query<HTMLInputElement>(container, '#probe-validity-code');
+      const submitButton = query<HTMLButtonElement>(container, '#probe-validity-submit');
+      const neutral = query<HTMLButtonElement>(container, '#probe-validity-neutral');
+      const submitted: string[] = [];
+      for (const form of [validForm, blurForm, submitForm]) {
+        form.addEventListener('submit', (event) => {
+          event.preventDefault();
+          submitted.push(form.id);
+        });
+      }
+
+      check(email.matches(':invalid'), 'a required empty email did not match :invalid on initial load');
+      for (const input of [email, name, code]) {
+        check(!input.matches(':user-invalid'), `${input.id} matched :user-invalid on initial load`);
+        check(!input.matches(':user-valid'), `${input.id} matched :user-valid on initial load`);
+      }
+
+      await userEvent.click(email);
+      await userEvent.keyboard('person@example.com');
+      await userEvent.click(neutral);
+      check(email.matches(':user-valid'), 'a valid email did not match :user-valid after leaving the field');
+      check(!email.matches(':user-invalid'), 'a valid email matched :user-invalid after leaving the field');
+
+      await userEvent.click(name);
+      await userEvent.keyboard('not-an-email');
+      await userEvent.click(neutral);
+      check(name.matches(':user-invalid'), 'an invalid email did not match :user-invalid after leaving the field');
+      check(!name.matches(':user-valid'), 'an invalid email matched :user-valid after leaving the field');
+
+      check(!code.matches(':user-invalid'), 'the submit form input was already :user-invalid before submission');
+      await userEvent.click(submitButton);
+      check(
+        !submitted.includes(submitForm.id),
+        'the empty required form submitted instead of being blocked by native constraint validation',
+      );
+      check(code.matches(':user-invalid'), 'submitting the form did not mark the empty required input :user-invalid');
+      check(!code.matches(':user-valid'), 'the empty required input matched :user-valid after submitting the form');
     },
   },
 ];
