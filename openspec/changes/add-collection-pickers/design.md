@@ -116,7 +116,7 @@ Alternatives considered:
 
 ### 7. Positioning, registration, coverage and probes
 
-- **Positioning.** `positioning.css` adds `:where(ngui-combobox, ngui-autocomplete) > [popover="manual" i]` with `position-area: block-end span-inline-end`, `min-inline-size: anchor-size(inline)`, `position-try-fallbacks: flip-block`, `inset: auto` and `margin: 0`, inside the existing `@supports` block.
+- **Positioning.** `positioning.css` adds `:where(ngui-combobox, ngui-autocomplete) > [popover="manual" i]` with `position-area: block-end span-inline-end`, `inline-size: anchor-size(inline)` with `overflow-wrap: anywhere` (so long labels wrap rather than widen the surface), `position-try-fallbacks: flip-block`, `inset: auto` and `margin: 0`, inside the existing `@supports` block.
 - **Registration.** `ELEMENT_DEFINITIONS` gains `ngui-listbox`, `ngui-combobox` and `ngui-autocomplete` after the existing fifteen.
 - **README coverage.** The four rows become `element` or `recipe`, and coverage reaches 27 of 39.
 - **New probes:**

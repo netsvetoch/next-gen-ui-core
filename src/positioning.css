@@ -27,7 +27,9 @@
     position-try-fallbacks: flip-block;
     /* Includes the surface's own padding and border in the input's width. */
     box-sizing: border-box;
-    min-inline-size: anchor-size(inline);
+    inline-size: anchor-size(inline);
+    /* Long option labels wrap instead of widening the surface past the input. */
+    overflow-wrap: anywhere;
     inset: auto;
     margin: 0;
   }

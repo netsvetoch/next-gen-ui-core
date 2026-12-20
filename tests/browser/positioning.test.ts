@@ -541,6 +541,7 @@ test('places picker popups below their inputs at the input width and flips them 
             <div id="${id}-popup" popover="manual">
               <div role="listbox" aria-label="${id} options">
                 <div role="option" data-value="ca">Canada</div>
+                <div role="option" data-value="long">The United Kingdom of Great Britain and Northern Ireland, including every overseas territory</div>
               </div>
             </div>
           </${tag}>`,
