@@ -82,8 +82,8 @@ export class NguiTooltipElement extends HTMLElement {
   /** @type {HTMLButtonElement | HTMLAnchorElement | null} */
   #trigger = null
 
-  /** @type {WeakMap<HTMLElement, string>} */
-  #ownedDescriptionToken = new WeakMap()
+  /** @type {WeakMap<HTMLElement, { mode: 'attribute', token: string } | { mode: 'elements', surface: HTMLElement, authored: Element[] }>} */
+  #ownedDescription = new WeakMap()
 
   #attributes = createAttributeTracker()
 
@@ -171,15 +171,76 @@ export class NguiTooltipElement extends HTMLElement {
     }
   }
 
+  /**
+   * @param {HTMLElement} element
+   * @returns {Element[]}
+   */
+  #descriptionElements(element) {
+    const elements = /** @type {Element[] | null | undefined} */ (
+      element.ariaDescribedByElements
+    )
+    return elements ? Array.from(elements) : []
+  }
+
+  /**
+   * Checks whether the trigger's accessible description relies on explicit
+   * element references that cannot be represented by their `aria-describedby`
+   * tokens alone (for example, referenced elements without IDs).
+   * @param {HTMLElement} trigger
+   * @returns {boolean}
+   */
+  #usesElementReferences(trigger) {
+    const elements = this.#descriptionElements(trigger)
+    if (elements.length === 0) return false
+    const tokens = splitTokens(trigger.getAttribute('aria-describedby'))
+    return elements.some((element) => !element.id || !tokens.includes(element.id))
+  }
+
+  /**
+   * @param {HTMLElement} trigger
+   * @param {Element[]} elements
+   * @param {{ force?: boolean }} [options]
+   */
+  #setDescriptionElements(trigger, elements, { force = false } = {}) {
+    const current = this.#descriptionElements(trigger)
+    if (
+      !force &&
+      current.length === elements.length &&
+      current.every((element, index) => element === elements[index])
+    ) {
+      return
+    }
+    trigger.ariaDescribedByElements = elements
+  }
+
   /** @param {HTMLElement | null} previousTrigger */
   #releaseDescription(previousTrigger) {
     if (!previousTrigger) return
-    const ownedToken = this.#ownedDescriptionToken.get(previousTrigger)
-    if (!ownedToken) return
-    this.#ownedDescriptionToken.delete(previousTrigger)
+    const owned = this.#ownedDescription.get(previousTrigger)
+    if (!owned) return
+    this.#ownedDescription.delete(previousTrigger)
+
+    if (owned.mode === 'elements') {
+      const elements = this.#descriptionElements(previousTrigger)
+      const remaining = previousTrigger.isConnected
+        ? elements.filter((element) => element !== owned.surface)
+        : [...owned.authored]
+      for (const element of elements) {
+        if (element !== owned.surface && !remaining.includes(element)) {
+          remaining.push(element)
+        }
+      }
+      if (remaining.length > 0) {
+        this.#setDescriptionElements(previousTrigger, remaining, { force: true })
+      } else if (previousTrigger.hasAttribute('aria-describedby')) {
+        previousTrigger.removeAttribute('aria-describedby')
+      }
+      return
+    }
+
     const remaining = splitTokens(
       previousTrigger.getAttribute('aria-describedby')
-    ).filter((token) => token !== ownedToken)
+    ).filter((token) => token !== owned.token)
     if (remaining.length > 0) {
       setAttributeIfChanged(
         previousTrigger,
@@ -196,20 +257,55 @@ export class NguiTooltipElement extends HTMLElement {
    * @param {HTMLElement | null} surface
    */
   #syncDescription(trigger, surface) {
-    const nextToken = surface && surface.id ? surface.id : ''
-    const ownedToken = this.#ownedDescriptionToken.get(trigger) ?? null
-
-    if (ownedToken && ownedToken !== nextToken) {
+    const usesElementReferences = this.#usesElementReferences(trigger)
+    const owned = this.#ownedDescription.get(trigger)
+    if (owned && owned.mode !== (usesElementReferences ? 'elements' : 'attribute')) {
+      // The author switched description mechanism; leave the authored state intact.
+      this.#ownedDescription.delete(trigger)
+    } else if (owned?.mode === 'elements' && owned.surface !== surface) {
+      this.#releaseDescription(trigger)
+    } else if (
+      owned?.mode === 'attribute' &&
+      owned.token !== (surface && surface.id ? surface.id : '')
+    ) {
       this.#releaseDescription(trigger)
     }
 
+    if (usesElementReferences) {
+      if (!surface) return
+      const elements = this.#descriptionElements(trigger)
+      const firstHintIndex = elements.indexOf(surface)
+      if (firstHintIndex === -1) {
+        this.#ownedDescription.set(trigger, {
+          mode: 'elements',
+          surface,
+          authored: [...elements],
+        })
+        this.#setDescriptionElements(trigger, [...elements, surface])
+      } else {
+        if (owned?.mode === 'elements') {
+          owned.authored = elements.filter((element) => element !== surface)
+        }
+        if (elements.lastIndexOf(surface) !== firstHintIndex) {
+          this.#setDescriptionElements(
+            trigger,
+            elements.filter(
+              (element, index) => element !== surface || index === firstHintIndex
+            )
+          )
+        }
+      }
+      return
+    }
+
+    const nextToken = surface && surface.id ? surface.id : ''
     if (!nextToken) return
 
     const tokens = splitTokens(trigger.getAttribute('aria-describedby'))
     const firstHintIndex = tokens.indexOf(nextToken)
     if (firstHintIndex === -1) {
       tokens.push(nextToken)
-      this.#ownedDescriptionToken.set(trigger, nextToken)
+      this.#ownedDescription.set(trigger, { mode: 'attribute', token: nextToken })
       setAttributeIfChanged(trigger, 'aria-describedby', tokens.join(' '))
     } else if (tokens.lastIndexOf(nextToken) !== firstHintIndex) {
       const deduplicated = tokens.filter(

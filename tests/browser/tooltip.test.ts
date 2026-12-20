@@ -194,6 +194,81 @@ test('merges hint description once before interaction while preserving existing 
   expect(preAuthored.surface.getAttribute('role')).toBe('tooltip');
 });
 
+test('preserves property-based accessible description references when merging and releasing the hint', async () => {
+  mountStateStyles();
+  const helpWithId = mount<HTMLParagraphElement>(
+    `<p id="${nextId('property-help')}" data-help>Existing identified help</p>`,
+  );
+  const helpWithoutId = mount<HTMLParagraphElement>(
+    '<p data-help-no-id>Existing anonymous help</p>',
+  );
+  const hintId = nextId('property-hint');
+
+  const host = document.createElement('ngui-tooltip') as NguiTooltipElement;
+  const trigger = document.createElement('button');
+  trigger.type = 'button';
+  trigger.setAttribute('interestfor', hintId);
+  trigger.textContent = 'Info';
+  trigger.ariaDescribedByElements = [helpWithId, helpWithoutId];
+
+  const surface = document.createElement('div');
+  surface.id = hintId;
+  surface.setAttribute('popover', 'hint');
+  surface.textContent = 'Supplemental description';
+  host.append(trigger, surface);
+  document.body.appendChild(host);
+  mounted.push(host);
+
+  // Both authored references survive enhancement alongside the hint reference.
+  expect(trigger.ariaDescribedByElements).toEqual([helpWithId, helpWithoutId, surface]);
+  expect(trigger.getAttribute('aria-describedby')?.split(/\s+/).filter(Boolean) ?? []).not.toContain(
+    helpWithoutId.id,
+  );
+
+  // Moving the hint away releases only the library-owned reference.
+  const parking = mount<HTMLDivElement>('<div></div>');
+  parking.appendChild(surface);
+  await nextMicrotask();
+  expect(trigger.ariaDescribedByElements).toEqual([helpWithId, helpWithoutId]);
+
+  // Reconnecting the hint merges once again, and reconnecting the host restores authored refs.
+  host.appendChild(surface);
+  await nextMicrotask();
+  expect(trigger.ariaDescribedByElements).toEqual([helpWithId, helpWithoutId, surface]);
+  host.remove();
+  document.body.appendChild(host);
+  await nextMicrotask();
+  expect(trigger.ariaDescribedByElements).toEqual([helpWithId, helpWithoutId, surface]);
+  expect(surface.getAttribute('role')).toBe('tooltip');
+});
+
+test('keeps pre-authored property-based hint references after enhancement and release', async () => {
+  mountStateStyles();
+  const help = mount<HTMLParagraphElement>('<p data-help>Existing help</p>');
+  const hintId = nextId('property-pre-authored-hint');
+  const host = document.createElement('ngui-tooltip') as NguiTooltipElement;
+  const trigger = document.createElement('button');
+  trigger.type = 'button';
+  trigger.setAttribute('interestfor', hintId);
+  trigger.textContent = 'Info';
+
+  const surface = document.createElement('div');
+  surface.id = hintId;
+  surface.setAttribute('popover', 'hint');
+  surface.textContent = 'Authored hint';
+  trigger.ariaDescribedByElements = [help, surface];
+  host.append(trigger, surface);
+  document.body.appendChild(host);
+  mounted.push(host);
+
+  expect(trigger.ariaDescribedByElements).toEqual([help, surface]);
+
+  host.remove();
+  document.body.appendChild(host);
+  await nextMicrotask();
+  expect(trigger.ariaDescribedByElements).toEqual([help, surface]);
+});
+
 test('supports a link trigger without adding tab stops or blocking normal navigation', async () => {
   mountStateStyles();
   const destinationId = nextId('docs-destination');
