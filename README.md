@@ -87,13 +87,15 @@ The primitive verification suite targets an explicit Chrome Canary executable (n
 
 | Feature | Probe ID | Required Flags | Affected Primitives |
 | --- | --- | --- | --- |
-| Custom states (`:state()` and `ElementInternals.states`) | `custom-states` | None (default) | `ngui-toggle`, `ngui-dialog`, `ngui-popover`, `ngui-tabs`, `ngui-accordion`, `ngui-tooltip` |
+| Custom states (`:state()` and `ElementInternals.states`) | `custom-states` | None (default) | `ngui-toggle`, `ngui-dialog`, `ngui-popover`, `ngui-accordion`, `ngui-tooltip` |
 | Invoker commands (`commandfor` and `command`) | `invoker-commands` | None (default) | `ngui-dialog`, `ngui-popover` |
 | Focus group navigation (`focusgroup` and `focusgroupstart`) | `focus-group` | None (default) | `ngui-tabs` |
 | Search reveal (`hidden="until-found"` and `beforematch`) | `search-reveal` | None (default) | `ngui-tabs` |
 | Grouped disclosures (`details name`) | `grouped-disclosures` | None (default) | `ngui-accordion` |
 | Hint interest (`interestfor` and `popover="hint"`) | `hint-interest` | None (default) | `ngui-tooltip` |
 | Anchor flipping (`position-area` and `position-try-fallbacks`) | `anchor-flipping` | None (default) | `ngui-popover`, `ngui-tooltip` |
+
+`ngui-tabs` is not listed for custom states: it exposes selection through `aria-selected` on the tab buttons and its read-only `selectedId` property without using `ElementInternals.states` or `:state()`.
 
 ### Environment Overrides
 

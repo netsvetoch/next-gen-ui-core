@@ -30,7 +30,7 @@ export const capabilityProbes: CapabilityProbe[] = [
   {
     id: 'custom-states',
     feature: 'custom states (:state() and ElementInternals.states)',
-    primitives: ['ngui-toggle', 'ngui-dialog', 'ngui-popover', 'ngui-tabs', 'ngui-accordion', 'ngui-tooltip'],
+    primitives: ['ngui-toggle', 'ngui-dialog', 'ngui-popover', 'ngui-accordion', 'ngui-tooltip'],
     requiredFlags: [],
     fixture: `
       <style>
