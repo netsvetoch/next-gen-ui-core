@@ -253,7 +253,7 @@ export default {
           '',
           '**Markup contract:**',
           '- Wrap the checkboxes belonging to one value in `<ngui-checkbox-group>`. Give the group an accessible name with a surrounding `<fieldset>` and `<legend>`, or with `role="group"` and `aria-label` / `aria-labelledby`.',
-          '- Add the boolean `parent` attribute to one `<ngui-checkbox>` in the group to make it a parent checkbox. It is checked when all enabled members are checked, unchecked when none are, and mixed otherwise; activating it toggles every enabled member and leaves disabled members unchanged.',
+          '- Add the boolean `parent` attribute to one `<ngui-checkbox>` in the group to make it a parent checkbox. It is checked when all enabled, non-read-only members are checked, unchecked when none are, and mixed otherwise; activating it toggles every such member and leaves disabled and read-only members unchanged.',
           '- Nest another `<ngui-checkbox-group>` for a separate value and parent checkbox. Each group ignores checkboxes that belong to a nested group.',
           '- Set `value` from script to an array of member input values to check exactly those members without dispatching events. Read `value` to get the checked member values in document order.',
           '- Add the boolean `disabled` attribute to the group to disable its parent and members while restoring each input’s authored disabled state when removed.',

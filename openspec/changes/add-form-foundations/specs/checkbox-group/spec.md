@@ -18,19 +18,23 @@ Give a set of checkboxes one scriptable value and an optional parent checkbox th
 - **THEN** only the named member is checked, the unknown value is ignored, the getter returns the named member's value and no `change` event fires
 
 ### Requirement: Parent checkbox
-A descendant `ngui-checkbox` with `parent` SHALL be checked when all enabled members are checked, unchecked when none is, and mixed otherwise. Activating it SHALL uncheck every enabled member when all are checked, and check every enabled member otherwise. Disabled members SHALL keep their state. Writing a checkbox host's `checked` property from script SHALL recalculate the parent without dispatching events.
+A descendant `ngui-checkbox` with `parent` SHALL reflect and control the writable members: those that are enabled and not read-only. It SHALL be checked when all writable members are checked, unchecked when none is or there is no writable member, and mixed otherwise. Activating it SHALL uncheck every writable member when all are checked, and check every writable member otherwise. Disabled and read-only members SHALL keep their state. Adding or removing a member's `readonly` SHALL recalculate the parent. Setting the group's `value` is a script write and SHALL still reach read-only members. Writing a checkbox host's `checked` property from script SHALL recalculate the parent without dispatching events.
 
 #### Scenario: Check members from script
-- **WHEN** script checks some and then all enabled members through their host `checked` property
-- **THEN** the parent becomes mixed and then checked, no `change` event fires, and activating the parent unchecks every enabled member
+- **WHEN** script checks some and then all writable members through their host `checked` property
+- **THEN** the parent becomes mixed and then checked, no `change` event fires, and activating the parent unchecks every writable member
 
 #### Scenario: Reflect partial selection
-- **WHEN** a user checks one of three enabled members
+- **WHEN** a user checks one of three writable members
 - **THEN** the parent checkbox reports a mixed state and its host matches `:state(indeterminate)`
 
 #### Scenario: Toggle all from the parent
 - **WHEN** a user activates a mixed parent checkbox and then activates it again
-- **THEN** the first activation checks every enabled member and the parent, the second unchecks them, each activation produces exactly one `change` event (from the parent's input), and a disabled member keeps its original state throughout
+- **THEN** the first activation checks every writable member and the parent, the second unchecks them, each activation produces exactly one `change` event (from the parent's input), and a disabled member keeps its original state throughout
+
+#### Scenario: Toggle all around read-only and disabled members
+- **WHEN** a group mixes unchecked writable members with checked and unchecked read-only and disabled members, and a user activates the parent twice
+- **THEN** the first activation checks only the writable members and leaves the parent checked and not mixed, the second unchecks only the writable members and leaves the parent unchecked, and every read-only and disabled member keeps its original state
 
 ### Requirement: Group disabling
 The boolean `disabled` property and attribute SHALL disable every member and parent input while present, match `:state(disabled)`, and restore each input's own disabled state when removed. Members added while the group is disabled SHALL become disabled.

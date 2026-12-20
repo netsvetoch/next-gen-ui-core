@@ -29,11 +29,15 @@ A user activation SHALL toggle the input natively, clear any mixed state and rem
 - **THEN** submission includes the input's value only while it is checked, and reset restores the input's default checked state with the host states following it
 
 ### Requirement: Read-only checkbox
-The boolean `readonly` property and attribute SHALL block user changes to the checked and mixed state while the checkbox stays focusable, submittable and reported as read-only to assistive technology. `:state(readonly)` SHALL match while it applies.
+The boolean `readonly` property and attribute SHALL block user changes to the checked and mixed state while the checkbox stays focusable, submittable and reported as read-only to assistive technology. `:state(readonly)` SHALL match while it applies. User changes include bulk changes made by activating a group's parent checkbox. Script writes SHALL still apply.
 
 #### Scenario: Attempt to change a read-only checkbox
 - **WHEN** a user clicks or presses Space on a read-only checkbox
 - **THEN** its checked and mixed state stay the same, no `change` event fires and focus stays on the input
+
+#### Scenario: Activate a parent over a read-only member
+- **WHEN** a user activates the parent checkbox of a group that contains a read-only checkbox
+- **THEN** the read-only checkbox keeps its checked and mixed state
 
 #### Scenario: Leave read-only mode
 - **WHEN** script removes `readonly` from the host

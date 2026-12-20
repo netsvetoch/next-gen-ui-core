@@ -546,3 +546,56 @@ test('keeps the parent in step with member host checked writes, without events',
   expect(parentState()).toEqual([false, false]);
   expect(changeCount).toBe(1);
 });
+
+test('leaves read-only members alone and derives the parent from writable members', async () => {
+  const group = mount<NguiCheckboxGroupElement>(`
+    <ngui-checkbox-group>
+      <ngui-checkbox parent><input type="checkbox" aria-label="Mixed all"></ngui-checkbox>
+      <ngui-checkbox><input type="checkbox" value="a" aria-label="Writable A"></ngui-checkbox>
+      <ngui-checkbox><input type="checkbox" value="b" aria-label="Writable B"></ngui-checkbox>
+      <ngui-checkbox readonly><input type="checkbox" value="locked-off" aria-label="Locked off"></ngui-checkbox>
+      <ngui-checkbox readonly><input type="checkbox" value="locked-on" aria-label="Locked on" checked></ngui-checkbox>
+      <ngui-checkbox><input type="checkbox" value="off" aria-label="Disabled off" disabled></ngui-checkbox>
+      <ngui-checkbox><input type="checkbox" value="on" aria-label="Disabled on" checked disabled></ngui-checkbox>
+    </ngui-checkbox-group>
+  `);
+  const parent = getCheckbox(group, '[parent]');
+  const parentState = () => [parent.checked, parent.indeterminate];
+
+  expect(parentState()).toEqual([false, false]);
+
+  await userEvent.click(getInput(parent));
+  expect(group.value).toEqual(['a', 'b', 'locked-on', 'on']);
+  expect(parentState()).toEqual([true, false]);
+
+  await userEvent.click(getInput(parent));
+  expect(group.value).toEqual(['locked-on', 'on']);
+  expect(parentState()).toEqual([false, false]);
+
+  // Script writes are not user changes, so they still reach read-only members.
+  group.value = ['a', 'locked-off'];
+  expect(group.value).toEqual(['a', 'locked-off']);
+  expect(parentState()).toEqual([false, true]);
+});
+
+test('recalculates the parent when a member gains or loses read-only', async () => {
+  const group = mount<NguiCheckboxGroupElement>(`
+    <ngui-checkbox-group>
+      <ngui-checkbox parent><input type="checkbox" aria-label="Toggle all"></ngui-checkbox>
+      <ngui-checkbox><input type="checkbox" value="a" aria-label="Checked A" checked></ngui-checkbox>
+      <ngui-checkbox class="beta"><input type="checkbox" value="b" aria-label="Unchecked B"></ngui-checkbox>
+    </ngui-checkbox-group>
+  `);
+  const parent = getCheckbox(group, '[parent]');
+  const beta = getCheckbox(group, '.beta');
+
+  expect(parent.indeterminate).toBe(true);
+
+  beta.readonly = true;
+  await nextMicrotask();
+  expect([parent.checked, parent.indeterminate]).toEqual([true, false]);
+
+  beta.readonly = false;
+  await nextMicrotask();
+  expect([parent.checked, parent.indeterminate]).toEqual([false, true]);
+});

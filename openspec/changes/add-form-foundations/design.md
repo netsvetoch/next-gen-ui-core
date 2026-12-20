@@ -50,12 +50,12 @@ Writing `input.checked` directly bypasses the host and cannot be observed. The d
 
 ### 3. Groups read their value from members on every access
 
-`ngui-checkbox-group` and `ngui-toggle-group` compute `value` from members each time it is read, with no cached state. Membership for descendant groups is "nearest group of my kind is this host" (`closest(tag) === this`), so nested groups stay isolated. A subtree `MutationObserver` limited to `childList` and the relevant attributes (`parent`, `value`, `disabled`, `type`, `name`) reconciles disabled propagation, parent state and owned names.
+`ngui-checkbox-group` and `ngui-toggle-group` compute `value` from members each time it is read, with no cached state. Membership for descendant groups is "nearest group of my kind is this host" (`closest(tag) === this`), so nested groups stay isolated. A subtree `MutationObserver` limited to `childList` and the relevant attributes (`parent`, `value`, `disabled`, `readonly`, `type`, `name`) reconciles disabled propagation, parent state and owned names.
 
 Group reactions to user changes run in a **capture-phase** `change` listener on the host:
 
-- **Checkbox group, parent toggled.** Every enabled member is set to the parent's new checked state. Native toggling of the parent always gives the right target: from mixed or unchecked it becomes checked, and from checked it becomes unchecked.
-- **Checkbox group, member toggled.** The parent's `checked` and `indeterminate` state is recomputed from enabled members.
+- **Checkbox group, parent toggled.** Every writable member (enabled and not read-only) is set to the parent's new checked state. A parent click is a user change, so it must not get around a member's read-only protection. Native toggling of the parent always gives the right target: from mixed or unchecked it becomes checked, and from checked it becomes unchecked.
+- **Checkbox group, member toggled.** The parent's `checked` and `indeterminate` state is recomputed from writable members.
 - **Toggle group, single mode.** Other items are unpressed through their silent `pressed` setter. When a script presses an item directly, the mutation observer identifies the most recent `pressed` addition and keeps that item; markup upgrades and removing `multiple` keep the first pressed item in document order.
 
 Because capture runs before target and bubble listeners, listeners on the group or the item read settled state. Only author capture listeners on outer ancestors run before the reconciliation. This is documented.

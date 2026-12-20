@@ -11,6 +11,7 @@ const OBSERVED_SUBTREE_ATTRIBUTE_FILTER = [
   'parent',
   'value',
   'disabled',
+  'readonly',
   'type',
   'name',
   'form',
@@ -260,20 +261,30 @@ export class NguiCheckboxGroupElement extends HTMLElement {
   }
 
   /**
+   * Whether the parent reflects and controls a member. Read-only members are
+   * left out because a parent activation is a user change.
+   * @param {CheckboxEntry} member
+   * @returns {boolean}
+   */
+  #isMemberWritable({ checkbox, input }) {
+    return !checkbox.hasAttribute('readonly') && this.#isMemberEnabled(input)
+  }
+
+  /**
    * @param {CheckboxEntry[]} members
    * @param {CheckboxEntry[]} parents
    */
   #syncParents(members, parents) {
-    let enabledCount = 0
+    let writableCount = 0
     let checkedCount = 0
-    for (const { input } of members) {
-      if (!this.#isMemberEnabled(input)) continue
-      enabledCount += 1
-      if (input.checked) checkedCount += 1
+    for (const member of members) {
+      if (!this.#isMemberWritable(member)) continue
+      writableCount += 1
+      if (member.input.checked) checkedCount += 1
     }
 
-    const allChecked = enabledCount > 0 && checkedCount === enabledCount
-    const mixed = checkedCount > 0 && checkedCount < enabledCount
+    const allChecked = writableCount > 0 && checkedCount === writableCount
+    const mixed = checkedCount > 0 && checkedCount < writableCount
 
     for (const { checkbox } of parents) {
       this.#setChecked(checkbox, allChecked)
@@ -345,7 +356,7 @@ export class NguiCheckboxGroupElement extends HTMLElement {
     if (parent) {
       const nextChecked = target.checked
       for (const member of entries.members) {
-        if (!this.#isMemberEnabled(member.input)) continue
+        if (!this.#isMemberWritable(member)) continue
         this.#setChecked(member.checkbox, nextChecked)
       }
       this.#syncParents(entries.members, entries.parents)
