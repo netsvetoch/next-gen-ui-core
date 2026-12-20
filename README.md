@@ -25,9 +25,13 @@ Build the browser ES module, serve the repository root over HTTP, and open [exam
 </ngui-dialog>
 ```
 
-Importing `dist/index.mjs` does **not** modify `customElements`. Call `defineAll()` explicitly to register all eleven elements (`ngui-dialog`, `ngui-popover`, `ngui-tabs`, `ngui-accordion`, `ngui-toggle`, `ngui-tooltip`, `ngui-checkbox`, `ngui-checkbox-group`, `ngui-radio-group`, `ngui-switch`, and `ngui-toggle-group`). Calling `defineAll()` again with the same definitions is safe; if a different constructor already owns any of the eleven tag names, it throws before registering any additional tags.
+Importing `dist/index.mjs` does **not** modify `customElements`. Call `defineAll()` explicitly to register all fifteen elements (`ngui-dialog`, `ngui-popover`, `ngui-tabs`, `ngui-accordion`, `ngui-toggle`, `ngui-tooltip`, `ngui-checkbox`, `ngui-checkbox-group`, `ngui-radio-group`, `ngui-switch`, `ngui-toggle-group`, `ngui-slider`, `ngui-number-field`, `ngui-password-field`, and `ngui-otp-field`). Calling `defineAll()` again with the same definitions is safe; if a different constructor already owns any of the fifteen tag names, it throws before registering any additional tags.
 
 For `<ngui-tabs>`, use direct, block-level panels such as `<div role="tabpanel" aria-labelledby="tab-id">`. Keep panel containers block-level in your CSS. With inline panels (such as an unstyled `<span>`) or `display: contents`, `hidden="until-found"` can leave inactive content visible and keyboard-focusable.
+
+## Form Participation
+
+`ngui-checkbox`, `ngui-checkbox-group`, `ngui-radio-group`, `ngui-switch`, `ngui-slider`, `ngui-number-field`, `ngui-password-field`, and `ngui-otp-field` keep their native inputs as the form controls. The inputs submit, reset, validate, take `label` elements and respond to `fieldset[disabled]`; the hosts add no submitted values and are not form-associated elements.
 
 ## Component Coverage
 
@@ -54,19 +58,19 @@ All 39 components in Base UI's component index, and how each is covered: a regis
 | Listbox | planned: `add-collection-pickers` | — |
 | Menu | planned: `add-menus-and-navigation` | — |
 | Menubar | planned: `add-menus-and-navigation` | — |
-| Meter | planned: `add-value-inputs` | — |
+| Meter | recipe | [Recipes example](examples/recipes.html) |
 | Navigation Menu | planned: `add-menus-and-navigation` | — |
-| Number Field | planned: `add-value-inputs` | — |
-| OTP Field | planned: `add-value-inputs` | — |
-| Password Field | planned: `add-value-inputs` | — |
+| Number Field | element (`ngui-number-field`) | [Plain HTML example](examples/index.html) |
+| OTP Field | element (`ngui-otp-field`) | [Plain HTML example](examples/index.html) |
+| Password Field | element (`ngui-password-field`) | [Plain HTML example](examples/index.html) |
 | Popover | element (`ngui-popover`) | [Plain HTML example](examples/index.html) |
 | Preview Card | planned: `add-overlays-and-feedback` | — |
-| Progress | planned: `add-value-inputs` | — |
+| Progress | recipe | [Recipes example](examples/recipes.html) |
 | Radio Group | element (`ngui-radio-group`) | [Plain HTML example](examples/index.html) |
 | Scroll Area | planned: `add-overlays-and-feedback` | — |
 | Select | planned: `add-collection-pickers` | — |
 | Separator | recipe | [Recipes example](examples/recipes.html) |
-| Slider | planned: `add-value-inputs` | — |
+| Slider | element (`ngui-slider`) | [Plain HTML example](examples/index.html) |
 | Switch | element (`ngui-switch`) | [Plain HTML example](examples/index.html) |
 | Tabs | element (`ngui-tabs`) | [Plain HTML example](examples/index.html) |
 | Toast | planned: `add-overlays-and-feedback` | — |
@@ -80,7 +84,7 @@ All 39 components in Base UI's component index, and how each is covered: a regis
 **Breaking change:** The starter `fn()` export has been removed.
 
 - Remove any imports or calls to `fn()` from `./dist/index.mjs`.
-- Replace them with an explicit import of `defineAll` (and optionally the exported element classes: `NguiDialogElement`, `NguiPopoverElement`, `NguiTabsElement`, `NguiAccordionElement`, `NguiToggleElement`, `NguiTooltipElement`, `NguiCheckboxElement`, `NguiCheckboxGroupElement`, `NguiRadioGroupElement`, `NguiSwitchElement`, and `NguiToggleGroupElement`).
+- Replace them with an explicit import of `defineAll` (and optionally the exported element classes: `NguiDialogElement`, `NguiPopoverElement`, `NguiTabsElement`, `NguiAccordionElement`, `NguiToggleElement`, `NguiTooltipElement`, `NguiCheckboxElement`, `NguiCheckboxGroupElement`, `NguiRadioGroupElement`, `NguiSwitchElement`, `NguiToggleGroupElement`, `NguiSliderElement`, `NguiNumberFieldElement`, `NguiPasswordFieldElement`, and `NguiOtpFieldElement`).
 - Call `defineAll()` in a browser ES module before relying on custom element upgrades.
 - Author the required light DOM markup directly in HTML (see [examples/index.html](examples/index.html)); no bundler, transpilation step, or stylesheet is required to upgrade the elements.
 - To roll back, restore the previous package version, remove the module reference, and reload the page (registered custom elements cannot be unregistered in place).
@@ -135,7 +139,7 @@ Only a run of the whole suite writes that file. A run that leaves out a test fil
 
 | Feature | Probe ID | Required Flags | Affected Primitives and Recipes |
 | --- | --- | --- | --- |
-| Custom states (`:state()` and `ElementInternals.states`) | `custom-states` | None (default) | `ngui-toggle`, `ngui-dialog`, `ngui-popover`, `ngui-accordion`, `ngui-tooltip`, `ngui-checkbox`, `ngui-checkbox-group`, `ngui-radio-group`, `ngui-switch` |
+| Custom states (`:state()` and `ElementInternals.states`) | `custom-states` | None (default) | `ngui-toggle`, `ngui-dialog`, `ngui-popover`, `ngui-accordion`, `ngui-tooltip`, `ngui-checkbox`, `ngui-checkbox-group`, `ngui-radio-group`, `ngui-switch`, `ngui-slider`, `ngui-number-field`, `ngui-password-field`, `ngui-otp-field` |
 | Invoker commands (`commandfor` and `command`) | `invoker-commands` | None (default) | `ngui-dialog`, `ngui-popover` |
 | Focus group navigation (`focusgroup` and `focusgroupstart`) | `focus-group` | None (default) | `ngui-tabs` |
 | Focus group axes, wrapping and role tokens (`focusgroup` axes and behavior tokens) | `focus-group-axis` | None (default) | `ngui-toggle-group` |

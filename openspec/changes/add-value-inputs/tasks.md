@@ -7,7 +7,7 @@
 ## 2. Registration, coverage and shared rules
 
 - [x] 2.1 Add placeholder exports for `NguiSliderElement`, `NguiNumberFieldElement`, `NguiPasswordFieldElement` and `NguiOtpFieldElement`, plus four entries in `ELEMENT_DEFINITIONS` in `src/index.js`. Extend `tests/browser/registration.test.ts` for fifteen tags and the `ngui-otp-field` collision. Verify that the registration file passes and `pnpm run typecheck` succeeds.
-- [ ] 2.2 Update the README coverage table (four element rows and two recipe rows) and the registration, export, custom-state and form-participation text. Extend `tests/browser/readme-coverage.test.ts` if needed, and add a cross-element test that checks for no library inline style other than host `--ngui-*` properties and no library text outside designated parts. Verify that both tests pass once elements land, and that the table check passes now.
+- [x] 2.2 Update the README coverage table (four element rows and two recipe rows) and the registration, export, custom-state and form-participation text. Extend `tests/browser/readme-coverage.test.ts` if needed, and add a cross-element test that checks for no library inline style other than host `--ngui-*` properties and no library text outside designated parts. Verify that both tests pass once elements land, and that the table check passes now.
 
 ## 3. Meter and Progress recipes
 
