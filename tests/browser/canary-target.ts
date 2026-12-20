@@ -27,8 +27,14 @@ export const CANARY_EXPERIMENT_ARGS: string[] = [];
 /** Whether the Canary suite launches headless; shared with `test.browser.headless`. */
 export const CANARY_HEADLESS = true;
 
+/** Test files that make up the whole suite, relative to the project root. */
+export const CANARY_TEST_INCLUDE = 'tests/browser/**/*.test.ts';
+
 /** Report path relative to the project root. */
 export const CANARY_REPORT_PATH = 'reports/canary-environment.json';
+
+/** Where a partial run reports instead, so it never replaces the full report. */
+export const CANARY_FILTERED_REPORT_PATH = 'reports/canary-environment.filtered.json';
 
 export interface CanaryTarget {
   /** Exact Canary executable passed to the Playwright launch options. */

@@ -7,7 +7,7 @@ import { storybookTest } from '@storybook/addon-vitest/vitest-plugin';
 import { playwright } from '@vitest/browser-playwright';
 
 import { createCanaryReporting, resolveCanaryTarget } from './tests/browser/canary-harness.ts';
-import { CANARY_HEADLESS, type CanaryTarget } from './tests/browser/canary-target.ts';
+import { CANARY_HEADLESS, CANARY_TEST_INCLUDE, type CanaryTarget } from './tests/browser/canary-target.ts';
 
 declare module 'vitest' {
   interface ProvidedContext {
@@ -89,7 +89,7 @@ export default defineConfig({
         optimizeDeps: { include: ['storybook/test'] },
         test: {
           name: canaryProjectName,
-          include: ['tests/browser/**/*.test.ts'],
+          include: [CANARY_TEST_INCLUDE],
           browser: {
             enabled: true,
             headless: CANARY_HEADLESS,

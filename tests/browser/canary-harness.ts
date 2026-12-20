@@ -1,5 +1,5 @@
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { existsSync, globSync, mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 
 import type { BrowserCommand, Reporter } from 'vitest/node';
 
@@ -7,9 +7,11 @@ import {
   CANARY_BASELINE_ARGS,
   CANARY_EXPERIMENT_ARGS,
   CANARY_EXECUTABLE_ENV,
+  CANARY_FILTERED_REPORT_PATH,
   CANARY_FLAGS_ENV,
   CANARY_HEADLESS,
   CANARY_REPORT_PATH,
+  CANARY_TEST_INCLUDE,
   type CanaryTarget,
 } from './canary-target.ts';
 
@@ -69,6 +71,7 @@ export function createCanaryReporting(
   let browser: { version: string; platform: string; userAgent: string } | null = null;
   let launchOptions: (CanaryTarget & { provider: string; engine: string }) | null = null;
   let root: string | undefined;
+  let allFilesRequested = false;
 
   // The browser command collects metadata; the reporter writes it once the results are final.
   const recordCanaryEnvironment: RecordCanaryEnvironment = ({ project }, version, platform, userAgent) => {
@@ -94,7 +97,13 @@ export function createCanaryReporting(
 
   const reporter: Reporter = {
     onTestRunStart(specifications) {
-      root = specifications.find(({ project }) => project.name === projectName)?.project.config.root;
+      const own = specifications.filter(({ project }) => project.name === projectName);
+      root = own[0]?.project.config.root;
+      // Compare with the disk, not the resolved config, which CLI options such as --exclude narrow.
+      const requested = new Set(own.map(({ moduleId }) => resolve(moduleId)));
+      const cwd = root;
+      allFilesRequested =
+        cwd !== undefined && globSync(CANARY_TEST_INCLUDE, { cwd }).every((file) => requested.has(resolve(cwd, file)));
       browser = null;
       launchOptions = null;
     },
@@ -127,7 +136,9 @@ export function createCanaryReporting(
         launchOptions,
         results: { status, files: suites.length, tests: totals, suites },
       };
-      const reportPath = join(root, CANARY_REPORT_PATH);
+      // Name, line and `.only` filters run every file but leave tests skipped.
+      const complete = allFilesRequested && reason !== 'interrupted' && totals.skipped === 0 && totals.pending === 0;
+      const reportPath = join(root, complete ? CANARY_REPORT_PATH : CANARY_FILTERED_REPORT_PATH);
       mkdirSync(dirname(reportPath), { recursive: true });
       writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`);
     },

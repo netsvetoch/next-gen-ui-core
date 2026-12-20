@@ -115,19 +115,21 @@ pnpm run test:canary
 
 The primitive verification suite targets an explicit Chrome Canary executable (no other browser is substituted and no polyfills are used). Every run launches Canary via Playwright's `browserType.launch()`, which starts from a fresh temporary profile rather than your personal browser profile. At the end of the run, [reports/canary-environment.json](reports/canary-environment.json) records the detected build, platform, user agent, and launch options alongside the overall result and per-file pass, fail, skip, and pending counts. Each primitive has its own test file; shared checks such as registration and positioning are listed separately. If the environment test doesn't collect metadata (for example, Canary fails to launch), `browser` and `launchOptions` are `null`.
 
+Only a run of the whole suite writes that file. A run that leaves out a test file, skips or leaves pending any test (including through `-t`, a line filter or `.only`), or is interrupted writes the untracked `reports/canary-environment.filtered.json` instead.
+
 ### Verified Environment
 
 | Field | Value |
 | --- | --- |
-| Verified date (UTC) | `2026-12-20` (`2026-12-20T05:49:22.652Z`) |
-| Browser | Chrome Canary `162.0.8227.0` |
+| Verified date (UTC) | `2026-12-20` (`2026-12-20T11:56:57.726Z`) |
+| Browser | Chrome Canary `162.0.8228.0` (automated suite; the manual checks below ran on `162.0.8227.0`) |
 | Platform | `Windows` (`win32`, `x64`) |
 | Executable | `%LOCALAPPDATA%\Google\Chrome SxS\Application\chrome.exe` |
 | Required experimental flags | **None** — all probed features pass with browser defaults (`CANARY_EXPERIMENT_ARGS` is `[]`) |
 | Baseline launch args | `--no-first-run --no-default-browser-check` |
 | Headless | `true` |
 | Test command | `pnpm run test:canary` |
-| Latest result | 17 test files passed, 210 tests passed (`tests/browser/**/*.test.ts`) |
+| Latest result | 17 test files passed, 243 tests passed (`tests/browser/**/*.test.ts`) |
 
 ### Probed Capabilities
 
@@ -145,7 +147,7 @@ The primitive verification suite targets an explicit Chrome Canary executable (n
 | `ElementInternals` ARIA (`role` and `ariaReadOnly`) | `internals-aria` | None (default) | `ngui-radio-group`, `ngui-toggle-group` |
 | User validity (`:user-valid` and `:user-invalid` after an edited blur or submission) | `user-validity` | None (default) | Field recipe, Input recipe, Form recipe |
 
-`ngui-tabs` and `ngui-toggle-group` are not listed for custom states: `ngui-tabs` exposes selection through `aria-selected` on the tab buttons and its read-only `selectedId` property, and `ngui-toggle-group` exposes pressed state through `aria-pressed` on its `ngui-toggle` items and its managed `focusgroup` attribute, without using `ElementInternals.states` or `:state()`. The Button, Separator and Fieldset recipes rely on baseline native HTML behavior (native `button`, `hr` / `role="separator"`, and `fieldset[disabled]`) and need no Canary-specific probe; their checks run in `tests/browser/recipes.test.ts` on the same documented build.
+`ngui-tabs` and `ngui-toggle-group` are not listed for custom states: `ngui-tabs` exposes selection through `aria-selected` on the tab buttons and its read-only `selectedId` property, and `ngui-toggle-group` exposes pressed state through `aria-pressed` on its `ngui-toggle` items and its managed `focusgroup` attribute, without using `ElementInternals.states` or `:state()`. The Button, Separator and Fieldset recipes rely on baseline native HTML behavior (native `button`, `hr` / `role="separator"`, and `fieldset[disabled]`) and need no Canary-specific probe; their checks run in `tests/browser/recipes.test.ts` as part of the same suite.
 
 ### Environment Overrides
 
@@ -242,4 +244,4 @@ Verified [examples/index.html](examples/index.html) (loading `dist/index.mjs` ov
     - Separator: NVDA browse-mode separator navigation announced `"Separator, region, separator"` and `"separator"` for the two recipe separators.
     - Fieldset: `"Billing details, grouping. Company name, edit, blank"`, `"Email receipts, check box, not checked"`, `"Send invoice copies, check box, not checked"` (library-wrapped native input), `"Disable billing details, check box, not checked"`; after disabling, `Tab` skipped every fieldset control to the Form recipe email and `Shift+Tab` returned to `"Disable billing details, check box, checked"`, then `Space` re-enabled the fieldset.
     - Form: server error via `reportValidity()` focused the email and announced `"Work email, edit, required, invalid entry, We only use this address for receipts. This email is already registered."`; after clearing, the email was announced as `"Work email, edit, required, We only use this address for receipts., selected person at example dot com"` without the server error.
-- **Issue caught and resolved during earlier NVDA testing**: Before the fix, pressing `Escape` while focus was inside an open `ngui-popover` caused Chrome to fire `beforetoggle` (`open->closed`), restore focus to the invoker while `:popover-open` was already `false`, and only later fire `toggle` — so NVDA announced stale `"Open popover with tooltip, button, expanded"`. Fixed in [src/popover.js](src/popover.js) by handling `beforetoggle` (`event.newState === 'closed'`) to clear `:state(open)` and `aria-expanded="false"` before native focus restoration runs (with `toggle` still reconciling final state). Added a regression check in [tests/browser/popover.test.ts](tests/browser/popover.test.ts); the current verification run (`17` files / `210` tests passed) and NVDA re-check confirm `Escape` announces `"Open popover with tooltip, button, collapsed"`.
+- **Issue caught and resolved during earlier NVDA testing**: Before the fix, pressing `Escape` while focus was inside an open `ngui-popover` caused Chrome to fire `beforetoggle` (`open->closed`), restore focus to the invoker while `:popover-open` was already `false`, and only later fire `toggle` — so NVDA announced stale `"Open popover with tooltip, button, expanded"`. Fixed in [src/popover.js](src/popover.js) by handling `beforetoggle` (`event.newState === 'closed'`) to clear `:state(open)` and `aria-expanded="false"` before native focus restoration runs (with `toggle` still reconciling final state). Added a regression check in [tests/browser/popover.test.ts](tests/browser/popover.test.ts); the automated suite (`17` files / `243` tests passed) and the NVDA re-check on `162.0.8227.0` confirm `Escape` announces `"Open popover with tooltip, button, collapsed"`.

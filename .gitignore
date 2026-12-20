@@ -13,3 +13,4 @@ dist
 *storybook.log
 .vitest/
 storybook-static
+reports/canary-environment.filtered.json
