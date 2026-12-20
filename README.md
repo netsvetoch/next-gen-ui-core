@@ -121,7 +121,7 @@ Only a run of the whole suite writes that file. A run that leaves out a test fil
 
 | Field | Value |
 | --- | --- |
-| Verified date (UTC) | `2026-12-20` (`2026-12-20T11:59:47.417Z`) |
+| Verified date (UTC) | `2026-12-20` (`2026-12-20T12:27:54.392Z`) |
 | Browser | Chrome Canary `162.0.8228.0` (automated suite; the manual checks below ran on `162.0.8227.0`) |
 | Platform | `Windows` (`win32`, `x64`) |
 | Executable | `%LOCALAPPDATA%\Google\Chrome SxS\Application\chrome.exe` |
@@ -129,7 +129,7 @@ Only a run of the whole suite writes that file. A run that leaves out a test fil
 | Baseline launch args | `--no-first-run --no-default-browser-check` |
 | Headless | `true` |
 | Test command | `pnpm run test:canary` |
-| Latest result | 17 test files passed, 252 tests passed (`tests/browser/**/*.test.ts`) |
+| Latest result | 17 test files passed, 265 tests passed (`tests/browser/**/*.test.ts`) |
 
 ### Probed Capabilities
 
