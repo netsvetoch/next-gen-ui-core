@@ -2,8 +2,12 @@ import { NguiAccordionElement } from './accordion.js'
 import { NguiCheckboxElement } from './checkbox.js'
 import { NguiCheckboxGroupElement } from './checkbox-group.js'
 import { NguiDialogElement } from './dialog.js'
+import { NguiNumberFieldElement } from './number-field.js'
+import { NguiOtpFieldElement } from './otp-field.js'
+import { NguiPasswordFieldElement } from './password-field.js'
 import { NguiPopoverElement } from './popover.js'
 import { NguiRadioGroupElement } from './radio-group.js'
+import { NguiSliderElement } from './slider.js'
 import { NguiSwitchElement } from './switch.js'
 import { NguiTabsElement } from './tabs.js'
 import { NguiToggleElement } from './toggle.js'
@@ -21,6 +25,10 @@ export { NguiAccordionElement }
 export { NguiToggleElement }
 export { NguiToggleGroupElement }
 export { NguiTooltipElement }
+export { NguiSliderElement }
+export { NguiNumberFieldElement }
+export { NguiPasswordFieldElement }
+export { NguiOtpFieldElement }
 
 /** @type {ReadonlyArray<[string, CustomElementConstructor]>} */
 const ELEMENT_DEFINITIONS = [
@@ -35,6 +43,10 @@ const ELEMENT_DEFINITIONS = [
   ['ngui-radio-group', NguiRadioGroupElement],
   ['ngui-switch', NguiSwitchElement],
   ['ngui-toggle-group', NguiToggleGroupElement],
+  ['ngui-slider', NguiSliderElement],
+  ['ngui-number-field', NguiNumberFieldElement],
+  ['ngui-password-field', NguiPasswordFieldElement],
+  ['ngui-otp-field', NguiOtpFieldElement],
 ]
 
 export function defineAll() {
