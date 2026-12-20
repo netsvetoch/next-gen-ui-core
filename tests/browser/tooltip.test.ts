@@ -744,3 +744,92 @@ test('releases owned aria-describedby while keeping author-owned interestfor act
   );
   expect(trigger.getAttribute('aria-describedby')).toBe(helpId);
 });
+
+test('reconciles owned descriptions and roles and rebinds listeners when replaced while disconnected', async () => {
+  mountStateStyles();
+  const { host, trigger, surface, hintId, helpId } = createTooltipFixture({
+    includeHelpText: true,
+    hintText: 'Disconnected replacement hint',
+  });
+  expect(trigger.getAttribute('aria-describedby')?.split(/\s+/)).toEqual([helpId, hintId]);
+  expect(surface.getAttribute('role')).toBe('tooltip');
+
+  // Disconnect, replace the trigger, and reuse the former button outside the host.
+  host.remove();
+  const replacementTrigger = document.createElement('button');
+  replacementTrigger.type = 'button';
+  replacementTrigger.setAttribute('interestfor', hintId);
+  replacementTrigger.textContent = 'Replacement tooltip trigger';
+  trigger.replaceWith(replacementTrigger);
+
+  const reusedContainer = mount<HTMLDivElement>('<div></div>');
+  reusedContainer.appendChild(trigger);
+
+  document.body.appendChild(host);
+  await nextMicrotask();
+
+  expect(trigger.getAttribute('aria-describedby')).toBe(helpId);
+  expect(replacementTrigger.getAttribute('aria-describedby')).toBe(hintId);
+  expect(surface.getAttribute('role')).toBe('tooltip');
+
+  // Reconnecting with the retained surface must reattach toggle listeners.
+  await userEvent.hover(replacementTrigger);
+  await waitForCondition(
+    () => surface.matches(':popover-open') && host.open && host.matches(':state(open)'),
+    'retained tooltip surface should sync state after reconnect and trigger replacement',
+  );
+  surface.hidePopover();
+  await waitForCondition(
+    () => !surface.matches(':popover-open') && !host.open && !host.matches(':state(open)'),
+    'hiding tooltip should clear host open state',
+  );
+
+  // Replacing a library-owned surface while disconnected releases its role on reconnect.
+  host.remove();
+  const replacementSurfaceId = nextId('disconnected-replacement-hint');
+  const replacementSurface = document.createElement('div');
+  replacementSurface.id = replacementSurfaceId;
+  replacementSurface.setAttribute('popover', 'hint');
+  replacementSurface.textContent = 'Replacement surface';
+  replacementTrigger.setAttribute('interestfor', replacementSurfaceId);
+  surface.replaceWith(replacementSurface);
+
+  document.body.appendChild(host);
+  await nextMicrotask();
+
+  expect(surface.hasAttribute('role')).toBe(false);
+  expect(replacementSurface.getAttribute('role')).toBe('tooltip');
+  expect(replacementTrigger.getAttribute('aria-describedby')).toBe(replacementSurfaceId);
+
+  // Author-provided matching description token and role must survive disconnect replacement.
+  const authoredHintId = nextId('disconnected-authored-hint');
+  const authoredHelpId = nextId('disconnected-authored-help');
+  const authored = createTooltipFixture({
+    hintId: authoredHintId,
+    ariaDescribedBy: `${authoredHelpId} ${authoredHintId}`,
+    hintRole: 'tooltip',
+  });
+  authored.host.remove();
+  const authoredNextSurfaceId = nextId('disconnected-authored-next-hint');
+  const authoredNextSurface = document.createElement('div');
+  authoredNextSurface.id = authoredNextSurfaceId;
+  authoredNextSurface.setAttribute('popover', 'hint');
+  authoredNextSurface.textContent = 'Next authored surface';
+  const authoredNextTrigger = document.createElement('button');
+  authoredNextTrigger.type = 'button';
+  authoredNextTrigger.setAttribute('interestfor', authoredNextSurfaceId);
+  authoredNextTrigger.textContent = 'Next authored trigger';
+  authored.trigger.replaceWith(authoredNextTrigger);
+  authored.surface.replaceWith(authoredNextSurface);
+
+  document.body.appendChild(authored.host);
+  await nextMicrotask();
+
+  expect(authored.trigger.getAttribute('aria-describedby')?.split(/\s+/)).toEqual([
+    authoredHelpId,
+    authoredHintId,
+  ]);
+  expect(authored.surface.getAttribute('role')).toBe('tooltip');
+  expect(authoredNextTrigger.getAttribute('aria-describedby')).toBe(authoredNextSurfaceId);
+  expect(authoredNextSurface.getAttribute('role')).toBe('tooltip');
+});

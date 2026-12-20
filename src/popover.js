@@ -71,6 +71,8 @@ export class NguiPopoverElement extends HTMLElement {
   /** @type {MutationObserver | null} */
   #attributeObserver = null
 
+  #listenersBound = false
+
   constructor() {
     super()
     this.#internals = this.attachInternals()
@@ -87,6 +89,7 @@ export class NguiPopoverElement extends HTMLElement {
 
   connectedCallback() {
     this.#lifecycle.connect()
+    this.#listenersBound = false
     this.#attributeObserver = new MutationObserver(() => {
       this.#reconcile()
     })
@@ -104,8 +107,7 @@ export class NguiPopoverElement extends HTMLElement {
 
   disconnectedCallback() {
     this.#lifecycle.disconnect()
-    this.#surface = null
-    this.#trigger = null
+    this.#listenersBound = false
     syncCustomState(this.#internals, 'open', false)
   }
 
@@ -168,9 +170,10 @@ export class NguiPopoverElement extends HTMLElement {
       }
     }
 
-    if (nextSurface !== this.#surface) {
+    if (nextSurface !== this.#surface || (nextSurface && !this.#listenersBound)) {
       const signal = this.#lifecycle.rebind()
       this.#surface = nextSurface
+      this.#listenersBound = false
       if (nextSurface && signal) {
         nextSurface.addEventListener(
           'beforetoggle',
@@ -182,6 +185,7 @@ export class NguiPopoverElement extends HTMLElement {
           () => this.#syncFrom(nextSurface),
           { signal }
         )
+        this.#listenersBound = true
       }
     }
 

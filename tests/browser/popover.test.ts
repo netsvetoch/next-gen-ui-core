@@ -740,3 +740,63 @@ test('releases aria-expanded while keeping author-owned commandfor active on sam
   );
   expect(trigger.hasAttribute('aria-expanded')).toBe(false);
 });
+
+test('reconciles aria-expanded and rebinds listeners when a trigger is replaced while disconnected', async () => {
+  mountStateStyles();
+  const { host, trigger, surface } = createPopoverFixture();
+  const popoverId = surface.id;
+
+  // Open the popover so the library-owned trigger carries aria-expanded="true".
+  await userEvent.click(trigger);
+  await waitForCondition(
+    () => host.open && host.matches(':state(open)') && trigger.getAttribute('aria-expanded') === 'true',
+    'popover should open before disconnect',
+  );
+
+  // Disconnect, replace the trigger, and reuse the former button elsewhere in the DOM.
+  host.remove();
+  const replacement = document.createElement('button');
+  replacement.type = 'button';
+  replacement.setAttribute('commandfor', popoverId);
+  replacement.setAttribute('command', 'toggle-popover');
+  replacement.textContent = 'Replacement after disconnect';
+  trigger.replaceWith(replacement);
+
+  const reusedContainer = mount<HTMLDivElement>('<div></div>');
+  reusedContainer.appendChild(trigger);
+
+  document.body.appendChild(host);
+  await nextMicrotask();
+
+  expect(trigger.hasAttribute('aria-expanded')).toBe(false);
+  expect(replacement.getAttribute('aria-expanded')).toBe('false');
+
+  // Reconnecting with the retained surface must reattach toggle listeners.
+  await userEvent.click(replacement);
+  await waitForCondition(
+    () =>
+      surface.matches(':popover-open') &&
+      host.open &&
+      host.matches(':state(open)') &&
+      replacement.getAttribute('aria-expanded') === 'true',
+    'retained surface should stay synchronized after reconnect and trigger replacement',
+  );
+  expect(trigger.hasAttribute('aria-expanded')).toBe(false);
+
+  // Author-provided aria-expanded on a former trigger must remain intact across disconnect replacement.
+  const authored = createPopoverFixture({ triggerAriaExpanded: 'true' });
+  const authoredId = authored.surface.id;
+  authored.host.remove();
+  const authoredReplacement = document.createElement('button');
+  authoredReplacement.type = 'button';
+  authoredReplacement.setAttribute('commandfor', authoredId);
+  authoredReplacement.setAttribute('command', 'toggle-popover');
+  authoredReplacement.textContent = 'Authored replacement';
+  authored.trigger.replaceWith(authoredReplacement);
+
+  document.body.appendChild(authored.host);
+  await nextMicrotask();
+
+  expect(authored.trigger.hasAttribute('aria-expanded')).toBe(true);
+  expect(authoredReplacement.getAttribute('aria-expanded')).toBe('false');
+});

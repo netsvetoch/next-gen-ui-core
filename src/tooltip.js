@@ -90,6 +90,8 @@ export class NguiTooltipElement extends HTMLElement {
   /** @type {MutationObserver | null} */
   #attributeObserver = null
 
+  #listenersBound = false
+
   constructor() {
     super()
     this.#internals = this.attachInternals()
@@ -106,6 +108,7 @@ export class NguiTooltipElement extends HTMLElement {
 
   connectedCallback() {
     this.#lifecycle.connect()
+    this.#listenersBound = false
     this.#attributeObserver = new MutationObserver(() => {
       this.#reconcile()
     })
@@ -123,8 +126,7 @@ export class NguiTooltipElement extends HTMLElement {
 
   disconnectedCallback() {
     this.#lifecycle.disconnect()
-    this.#surface = null
-    this.#trigger = null
+    this.#listenersBound = false
     syncCustomState(this.#internals, 'open', false)
   }
 
@@ -236,16 +238,20 @@ export class NguiTooltipElement extends HTMLElement {
       this.#trigger = nextTrigger
     }
 
-    if (nextSurface !== this.#surface) {
-      this.#releaseRole(this.#surface)
+    if (nextSurface !== this.#surface || (nextSurface && !this.#listenersBound)) {
+      if (nextSurface !== this.#surface) {
+        this.#releaseRole(this.#surface)
+      }
       const signal = this.#lifecycle.rebind()
       this.#surface = nextSurface
+      this.#listenersBound = false
       if (nextSurface && signal) {
         nextSurface.addEventListener(
           'toggle',
           () => this.#syncFrom(nextSurface),
           { signal }
         )
+        this.#listenersBound = true
       }
     }
 
