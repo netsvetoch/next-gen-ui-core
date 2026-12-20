@@ -478,6 +478,32 @@ test('falls back when the selected tab is disabled or removed, and clears select
   expect(panels[1]!.getAttribute('hidden')).toBe('');
 });
 
+test('selects the first remaining enabled pair when the selected panel is removed while disconnected', () => {
+  const firstId = nextId('reconnect-a');
+  const secondId = nextId('reconnect-b');
+  const thirdId = nextId('reconnect-c');
+  const { host, tabs, panels } = createTabsFixture([
+    { id: firstId, label: 'First' },
+    { id: secondId, label: 'Second', selected: true },
+    { id: thirdId, label: 'Third' },
+  ]);
+
+  expect(host.selectedId).toBe(secondId);
+  tabs[2].click();
+  expect(host.selectedId).toBe(thirdId);
+
+  host.remove();
+  panels[2]!.remove();
+  document.body.append(host);
+
+  expect(host.selectedId).toBe(firstId);
+  expect(tabs[0].getAttribute('aria-selected')).toBe('true');
+  expect(tabs[0].hasAttribute('focusgroupstart')).toBe(true);
+  expect(tabs[1].getAttribute('aria-selected')).toBe('false');
+  expect(panels[0]!.hasAttribute('hidden')).toBe(false);
+  expect(panels[1]!.getAttribute('hidden')).toBe('until-found');
+});
+
 test('skips an unpaired tab during keyboard navigation and restores it when its panel returns', async () => {
   const firstId = nextId('orphan-a');
   const secondId = nextId('orphan-b');

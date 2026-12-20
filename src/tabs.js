@@ -436,8 +436,9 @@ export class NguiTabsElement extends HTMLElement {
     this.#observeHostChildAttributes()
 
     const nextTablist = this.#findTablist()
-    if (nextTablist !== this.#tablist || (nextTablist && !this.#listenersBound)) {
-      if (nextTablist !== this.#tablist && this.#tablist) {
+    const tablistChanged = nextTablist !== this.#tablist
+    if (tablistChanged || (nextTablist && !this.#listenersBound)) {
+      if (tablistChanged && this.#tablist) {
         this.#attributes.release(this.#tablist)
       }
       const signal = this.#lifecycle.rebind()
@@ -462,15 +463,22 @@ export class NguiTabsElement extends HTMLElement {
     const pairs = this.#buildPairs(tabs, panels)
     const enabledPairs = this.#syncTabAvailability(tabs, pairs)
 
-    const currentValid = enabledPairs.some((pair) => pair.tab === this.#selectedTab)
-    if (!currentValid) {
-      // Unpaired tabs are rendered unselected before their panels arrive.
-      const marked = enabledPairs.find(({ tab }) =>
-        this.#attributes.getBeforeBinding(tab, 'aria-selected', {
-          ignoreOwnChanges: this.#selectedTab === null,
-        }) === 'true'
-      )
-      this.#selectedTab = marked?.tab ?? enabledPairs[0]?.tab ?? null
+    const selectedPair = enabledPairs.find(({ tab }) =>
+      tab === this.#selectedTab || (tablistChanged && tab.id === this.#selectedTab?.id)
+    )
+    if (selectedPair) {
+      this.#selectedTab = selectedPair.tab
+    } else {
+      // Read authored selection only when there is no existing selection to recover.
+      // Unpaired tabs may already have been rendered unselected before their panels arrived.
+      const authoredPair = this.#selectedTab === null
+        ? enabledPairs.find(({ tab }) =>
+            this.#attributes.getBeforeBinding(tab, 'aria-selected', {
+              ignoreOwnChanges: true,
+            }) === 'true'
+          )
+        : undefined
+      this.#selectedTab = authoredPair?.tab ?? enabledPairs[0]?.tab ?? null
     }
 
     this.#sync(tabs, panels, pairs, enabledPairs)
