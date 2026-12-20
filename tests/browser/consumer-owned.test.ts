@@ -174,7 +174,7 @@ afterEach(() => {
   }
 });
 
-test('writes no inline style or text outside what specs allow, at rest and in use', async () => {
+test('without author CSS, every control is operable and nothing disallowed is written', async () => {
   const { root, findViolations } = mount(MARKUP);
 
   for (const tag of ELEMENT_TAGS) {
@@ -183,35 +183,63 @@ test('writes no inline style or text outside what specs allow, at rest and in us
   expect(findViolations()).toEqual([]);
 
   const click = (selector: string) => () => userEvent.click(find(root, selector));
-  const interactions: Array<[string, () => Promise<void>]> = [
-    ['toggle', click('ngui-toggle > button')],
-    ['dialog open', click('[command="show-modal"]')],
-    ['dialog close', click('[command="close"]')],
-    ['popover open', click('[command="toggle-popover"]')],
-    ['popover close', click('[command="toggle-popover"]')],
-    ['tooltip', async () => find(root, '#owned-tooltip').showPopover()],
-    ['tooltip close', async () => find(root, '#owned-tooltip').hidePopover()],
-    ['tabs', click('#owned-tab-two')],
-    ['accordion', click('summary')],
-    ['checkbox group', click('ngui-checkbox[parent] input')],
-    ['radio group', click('input[value="express"]')],
-    ['switch', click('ngui-switch input')],
-    ['toggle group', click('ngui-toggle-group button')],
+  const input = (selector: string) => find<HTMLInputElement>(root, selector);
+  const attribute = (selector: string, name: string) => () => find(root, selector).getAttribute(name);
+  const open = (selector: string) => () => find(root, selector).matches(':popover-open');
+
+  // Each step: what the user does, what shows the control responded, and the expected result.
+  const interactions: Array<[string, () => Promise<void>, () => unknown, unknown]> = [
+    ['toggle', click('ngui-toggle > button'), attribute('ngui-toggle > button', 'aria-pressed'), 'true'],
+    ['dialog open', click('[command="show-modal"]'), () => find<HTMLDialogElement>(root, 'dialog').open, true],
+    ['dialog close', click('[command="close"]'), () => find<HTMLDialogElement>(root, 'dialog').open, false],
+    ['popover open', click('[command="toggle-popover"]'), open('#owned-popover'), true],
+    ['popover close', click('[command="toggle-popover"]'), open('#owned-popover'), false],
+    ['tooltip', () => userEvent.hover(find(root, '[interestfor]')), open('#owned-tooltip'), true],
+    ['tooltip close', () => userEvent.keyboard('{Escape}'), open('#owned-tooltip'), false],
+    ['tabs', click('#owned-tab-two'), attribute('#owned-tab-two', 'aria-selected'), 'true'],
+    ['accordion', click('summary'), () => find<HTMLDetailsElement>(root, 'details').open, true],
+    [
+      'checkbox group',
+      click('ngui-checkbox[parent] input'),
+      () => input('input[value="email"]').checked,
+      true,
+    ],
+    ['radio group', click('input[value="express"]'), () => input('input[value="express"]').checked, true],
+    ['switch', click('ngui-switch input'), () => input('ngui-switch input').checked, true],
+    [
+      'toggle group',
+      click('ngui-toggle-group button'),
+      attribute('ngui-toggle-group button', 'aria-pressed'),
+      'true',
+    ],
     [
       'slider',
       async () => {
-        find<HTMLInputElement>(root, '#owned-low').focus();
+        input('#owned-low').focus();
         await userEvent.keyboard('{ArrowRight}');
       },
+      () => find(root, 'output').textContent,
+      '21\u201380',
     ],
-    ['number field', click('[command="--step-up"]')],
-    ['password field', click('[command="--toggle-reveal"]')],
-    ['otp field', () => userEvent.type(find(root, 'ngui-otp-field > input'), '1234')],
-    ['form reset', async () => find<HTMLFormElement>(root, 'form').reset()],
+    ['number field', click('[command="--step-up"]'), () => input('#owned-quantity').value, '2'],
+    ['password field', click('[command="--toggle-reveal"]'), () => input('#owned-password').type, 'text'],
+    [
+      'otp field',
+      () => userEvent.type(find(root, 'ngui-otp-field > input'), '1234'),
+      () => find(root, '[data-otp-slots]').textContent,
+      '1234',
+    ],
+    [
+      'form reset',
+      async () => find<HTMLFormElement>(root, 'form').reset(),
+      () => find(root, 'output').textContent,
+      '20\u201380',
+    ],
   ];
 
-  for (const [name, interact] of interactions) {
+  for (const [name, interact, read, expected] of interactions) {
     await interact();
+    await expect.poll(read, { message: `${name} should be operable` }).toBe(expected);
     // Let microtask and toggle-event resynchronization finish.
     await new Promise((resolve) => requestAnimationFrame(resolve));
     expect(findViolations(), `after ${name}`).toEqual([]);

@@ -11,7 +11,7 @@
       <h1>Plain HTML Example</h1>
       <p>
         Loads the built browser ES module directly by URL with no global CSS, theme, or consumer build step,
-        and registers all eleven autonomous custom elements via <code>defineAll()</code>.
+        and registers all fifteen autonomous custom elements via <code>defineAll()</code>.
       </p>
 
       <section aria-labelledby="registration-heading">
@@ -200,8 +200,71 @@
                 Product updates
               </label>
             </fieldset>
+            <fieldset>
+              <legend>Value inputs</legend>
+              <fieldset>
+                <legend>Price range</legend>
+                <ngui-slider id="example-price" min="0" max="500" step="5" large-step="50" min-steps-between="2">
+                  <input type="range" id="example-price-min" name="price-min" value="100" aria-label="Minimum price" />
+                  <input type="range" id="example-price-max" name="price-max" value="400" aria-label="Maximum price" />
+                  <output for="example-price-min example-price-max"></output>
+                </ngui-slider>
+              </fieldset>
+              <p>
+                <label for="example-quantity">Quantity</label>
+                <ngui-number-field large-step="10">
+                  <button type="button" commandfor="example-quantity" command="--step-down" aria-label="Decrease quantity">
+                    -
+                  </button>
+                  <input type="number" id="example-quantity" name="quantity" min="0" max="99" value="1" />
+                  <button type="button" commandfor="example-quantity" command="--step-up" aria-label="Increase quantity">
+                    +
+                  </button>
+                </ngui-number-field>
+              </p>
+              <p>
+                <label for="example-username">Username</label>
+                <input type="text" id="example-username" name="username" autocomplete="username" />
+              </p>
+              <p>
+                <label for="example-password">New password</label>
+                <ngui-password-field>
+                  <input type="password" id="example-password" name="password" autocomplete="new-password" />
+                  <button type="button" commandfor="example-password" command="--toggle-reveal">Show password</button>
+                </ngui-password-field>
+              </p>
+              <p>
+                <label for="example-code">Six-digit code</label>
+                <ngui-otp-field length="6">
+                  <input type="text" id="example-code" name="code" />
+                  <span data-otp-slots aria-hidden="true">
+                    [<span></span>] [<span></span>] [<span></span>] [<span></span>] [<span></span>] [<span></span>]
+                  </span>
+                </ngui-otp-field>
+              </p>
+              <ngui-dialog>
+                <button type="button" commandfor="example-seats-dialog" command="show-modal">
+                  Open dialog with number field
+                </button>
+                <dialog id="example-seats-dialog" aria-labelledby="example-seats-title">
+                  <h3 id="example-seats-title">Seats</h3>
+                  <label for="example-seats">Number of seats</label>
+                  <ngui-number-field>
+                    <button type="button" commandfor="example-seats" command="--step-down" aria-label="Decrease seats">
+                      -
+                    </button>
+                    <input type="number" id="example-seats" name="seats" min="1" max="10" value="2" />
+                    <button type="button" commandfor="example-seats" command="--step-up" aria-label="Increase seats">
+                      +
+                    </button>
+                  </ngui-number-field>
+                  <button type="button" commandfor="example-seats-dialog" command="close">Done</button>
+                </dialog>
+              </ngui-dialog>
+            </fieldset>
           </fieldset>
           <button type="submit">Submit</button>
+          <button type="reset">Reset</button>
         </form>
       </section>
 
@@ -318,6 +381,8 @@
 
       defineAll()
 
+      document.getElementById('example-price').formatOptions = { style: 'currency', currency: 'USD' }
+
       const tags = [
         'ngui-dialog',
         'ngui-popover',
@@ -330,6 +395,10 @@
         'ngui-radio-group',
         'ngui-switch',
         'ngui-toggle-group',
+        'ngui-slider',
+        'ngui-number-field',
+        'ngui-password-field',
+        'ngui-otp-field',
       ]
 
       const statusList = document.getElementById('registration-status')
