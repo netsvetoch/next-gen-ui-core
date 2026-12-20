@@ -132,6 +132,9 @@ export class NguiTabsElement extends HTMLElement {
   #tabAttributeObserver = null
 
   /** @type {MutationObserver | null} */
+  #fieldsetObserver = null
+
+  /** @type {MutationObserver | null} */
   #panelContentObserver = null
 
   /** @type {HTMLElement | null} */
@@ -149,7 +152,7 @@ export class NguiTabsElement extends HTMLElement {
     if (
       this.#tablist.parentElement !== this ||
       this.#selectedTab.parentElement !== this.#tablist ||
-      this.#selectedTab.disabled ||
+      this.#selectedTab.matches(':disabled') ||
       !this.#selectedTab.id
     ) {
       return null
@@ -178,6 +181,19 @@ export class NguiTabsElement extends HTMLElement {
     this.#tabAttributeObserver = new MutationObserver(() => {
       this.#reconcile()
     })
+    this.#fieldsetObserver = new MutationObserver(() => {
+      this.#reconcile()
+    })
+    for (let ancestor = this.parentElement; ancestor; ancestor = ancestor.parentElement) {
+      if (ancestor instanceof HTMLFieldSetElement) {
+        this.#fieldsetObserver.observe(ancestor, {
+          attributes: true,
+          attributeFilter: ['disabled'],
+          // Changing the first legend can change which descendants are disabled.
+          childList: true,
+        })
+      }
+    }
     this.#panelContentObserver = new MutationObserver((records) => {
       const panel = this.#observedPanel
       if (panel?.parentElement !== this) return
@@ -202,6 +218,8 @@ export class NguiTabsElement extends HTMLElement {
       this.#hostAttributeObserver = null
       this.#tabAttributeObserver?.disconnect()
       this.#tabAttributeObserver = null
+      this.#fieldsetObserver?.disconnect()
+      this.#fieldsetObserver = null
       this.#panelContentObserver?.disconnect()
       this.#panelContentObserver = null
       this.#observedPanel = null
@@ -306,7 +324,7 @@ export class NguiTabsElement extends HTMLElement {
         defaultOnly: true,
       })
     }
-    return pairs.filter(({ tab }) => !tab.disabled)
+    return pairs.filter(({ tab }) => !tab.matches(':disabled'))
   }
 
   #observeHostChildAttributes() {
@@ -327,7 +345,10 @@ export class NguiTabsElement extends HTMLElement {
     if (this.#tablistObserver) {
       this.#tablistObserver.disconnect()
       if (tablist) {
-        this.#tablistObserver.observe(tablist, { childList: true })
+        this.#tablistObserver.observe(tablist, tablist instanceof HTMLFieldSetElement
+          ? { childList: true, attributes: true, attributeFilter: ['disabled'] }
+          : { childList: true }
+        )
       }
     }
     if (this.#tabAttributeObserver) {
@@ -387,7 +408,7 @@ export class NguiTabsElement extends HTMLElement {
     if (!(tab instanceof HTMLButtonElement) || tab.parentElement !== tablist) {
       return
     }
-    if (tab.disabled || !isTabButton(tab)) {
+    if (tab.matches(':disabled') || !isTabButton(tab)) {
       return
     }
     this.#select(tab)

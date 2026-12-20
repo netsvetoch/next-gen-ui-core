@@ -478,6 +478,56 @@ test('falls back when the selected tab is disabled or removed, and clears select
   expect(panels[1]!.getAttribute('hidden')).toBe('');
 });
 
+test.each([true, false])('clears selection in an enclosing fieldset (initially disabled: %s)', async (initiallyDisabled) => {
+  const firstId = nextId('fieldset-a');
+  const secondId = nextId('fieldset-b');
+  const fieldset = mount<HTMLFieldSetElement>(`
+    <fieldset${initiallyDisabled ? ' disabled' : ''}>
+      <legend>Settings</legend>
+      <div>
+        <ngui-tabs>
+          <div role="tablist" aria-label="Settings sections">
+            <button type="button" role="tab" id="${firstId}">First</button>
+            <button type="button" role="tab" id="${secondId}" aria-selected="true">Second</button>
+          </div>
+          <div role="tabpanel" aria-labelledby="${firstId}">First panel</div>
+          <div role="tabpanel" aria-labelledby="${secondId}">Second panel</div>
+        </ngui-tabs>
+      </div>
+    </fieldset>
+  `);
+  const host = fieldset.querySelector<NguiTabsElement>('ngui-tabs')!;
+  const tabs = host.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+  const panels = host.querySelectorAll<HTMLElement>('[role="tabpanel"]');
+
+  if (!initiallyDisabled) {
+    expect(host.selectedId).toBe(secondId);
+    expect(panels[1].hasAttribute('hidden')).toBe(false);
+    fieldset.disabled = true;
+    expect(host.selectedId).toBeNull();
+    await nextMicrotask();
+  }
+
+  expect(host.selectedId).toBeNull();
+  for (const tab of tabs) {
+    expect(tab.disabled).toBe(false);
+    expect(tab.matches(':disabled')).toBe(true);
+    expect(tab.getAttribute('aria-selected')).toBe('false');
+    expect(tab.hasAttribute('focusgroupstart')).toBe(false);
+  }
+  for (const panel of panels) {
+    expect(panel.getAttribute('hidden')).toBe('');
+    expect(panel.hasAttribute('tabindex')).toBe(false);
+  }
+
+  fieldset.disabled = false;
+  await nextMicrotask();
+  expect(host.selectedId).toBe(secondId);
+  expect(tabs[1].getAttribute('aria-selected')).toBe('true');
+  expect(panels[0].getAttribute('hidden')).toBe('until-found');
+  expect(panels[1].hasAttribute('hidden')).toBe(false);
+});
+
 test('selects the first remaining enabled pair when the selected panel is removed while disconnected', () => {
   const firstId = nextId('reconnect-a');
   const secondId = nextId('reconnect-b');
