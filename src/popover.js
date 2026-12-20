@@ -108,6 +108,9 @@ export class NguiPopoverElement extends HTMLElement {
   disconnectedCallback() {
     this.#lifecycle.disconnect()
     this.#listenersBound = false
+    this.#releaseTrigger(this.#trigger)
+    this.#trigger = null
+    this.#surface = null
     syncCustomState(this.#internals, 'open', false)
   }
 

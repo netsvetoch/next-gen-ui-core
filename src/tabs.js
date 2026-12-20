@@ -200,6 +200,17 @@ export class NguiTabsElement extends HTMLElement {
   disconnectedCallback() {
     this.#lifecycle.disconnect()
     this.#listenersBound = false
+
+    // Keep the selection for reconnection, but release the attributes now.
+    this.#releaseTablist(this.#tablist)
+    for (const tab of this.#boundTabs) {
+      this.#attributes.release(tab)
+    }
+    for (const panel of this.#boundPanels) {
+      this.#releasePanel(panel)
+    }
+    this.#boundTabs.clear()
+    this.#boundPanels.clear()
   }
 
   /** @returns {HTMLElement | null} */

@@ -244,8 +244,9 @@ export function registerLifecycleTests<
 
       // First disconnect -> click while detached must not affect host state.
       host.remove();
+      const firstDetachedState = harness.readState(host);
       control.click();
-      expect(harness.readState(host)).toEqual(initialState);
+      expect(harness.readState(host)).toEqual(firstDetachedState);
       if (harness.actionEvent) {
         expect(events.count()).toBe(0);
       }
@@ -256,8 +257,9 @@ export function registerLifecycleTests<
 
       // Second disconnect -> click while detached must still not affect host state.
       host.remove();
+      const secondDetachedState = harness.readState(host);
       control.click();
-      expect(harness.readState(host)).toEqual(initialState);
+      expect(harness.readState(host)).toEqual(secondDetachedState);
       if (harness.actionEvent) {
         expect(events.count()).toBe(0);
       }

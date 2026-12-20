@@ -800,3 +800,27 @@ test('reconciles aria-expanded and rebinds listeners when a trigger is replaced 
   expect(authored.trigger.hasAttribute('aria-expanded')).toBe(true);
   expect(authoredReplacement.getAttribute('aria-expanded')).toBe('false');
 });
+
+test('keeps a transferred popover working when its former host reconnects', async () => {
+  const { host, trigger, surface } = createPopoverFixture();
+  const receiver = mount<NguiPopoverElement>('<ngui-popover></ngui-popover>');
+
+  host.remove();
+  receiver.append(trigger, surface);
+  await nextMicrotask();
+  expect(trigger.getAttribute('aria-expanded')).toBe('false');
+
+  document.body.appendChild(host);
+  expect(host.open).toBe(false);
+  expect(trigger.getAttribute('aria-expanded')).toBe('false');
+
+  await userEvent.click(trigger);
+  await waitForCondition(
+    () => receiver.open && trigger.getAttribute('aria-expanded') === 'true',
+    'transferred trigger should open the popover and report its state',
+  );
+  expect(host.matches(':state(open)')).toBe(false);
+
+  receiver.remove();
+  expect(trigger.hasAttribute('aria-expanded')).toBe(false);
+});

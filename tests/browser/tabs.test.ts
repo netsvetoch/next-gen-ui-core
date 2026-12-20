@@ -631,18 +631,21 @@ test('survives repeated disconnection and reconnection while preserving selectio
   host.remove();
   tabs[1].click();
   expect(host.selectedId).toBe(firstId);
-  expect(tabs[1].getAttribute('aria-selected')).toBe('false');
+  expect(tabs[1].hasAttribute('aria-selected')).toBe(false);
 
   document.body.appendChild(host);
   await nextMicrotask();
 
-  // Disconnect #2 -> still isolated while detached.
-  host.remove();
+  // Disconnect #2 -> preserve a non-default selection and ignore detached clicks.
   tabs[1].click();
-  expect(host.selectedId).toBe(firstId);
+  expect(host.selectedId).toBe(secondId);
+  host.remove();
+  tabs[0].click();
+  expect(host.selectedId).toBe(secondId);
 
   document.body.appendChild(host);
   await nextMicrotask();
+  expect(tabs[1].getAttribute('aria-selected')).toBe('true');
 
   // Author style and node identity remain intact.
   expect(host.contains(tabs[1])).toBe(true);
@@ -650,6 +653,7 @@ test('survives repeated disconnection and reconnection while preserving selectio
   expect(getComputedStyle(tabs[1]).borderTopColor).toBe('rgb(10, 90, 140)');
 
   // Single activation after reconnect selects tab B and invokes author listener once.
+  tabs[0].click();
   const clicksBefore = authorClicks;
   await userEvent.click(tabs[1]);
   expect(host.selectedId).toBe(secondId);
@@ -662,6 +666,41 @@ test('survives repeated disconnection and reconnection while preserving selectio
   expect(document.activeElement).toBe(tabs[1]);
   expect(tabs[1].matches(':focus-visible')).toBe(true);
   expect(getComputedStyle(tabs[1]).outlineColor).toBe('rgb(200, 30, 80)');
+});
+
+test('keeps transferred tabs working when their former host reconnects', async () => {
+  const firstId = nextId('transfer-a');
+  const secondId = nextId('transfer-b');
+  const { host, tablist, tabs, panels } = createTabsFixture([
+    { id: firstId, label: 'First' },
+    { id: secondId, label: 'Second' },
+  ]);
+  const receiver = mount<NguiTabsElement>('<ngui-tabs></ngui-tabs>');
+
+  host.remove();
+  receiver.append(tablist, panels[0]!, panels[1]!);
+  await nextMicrotask();
+  expect(receiver.selectedId).toBe(firstId);
+
+  document.body.appendChild(host);
+  expect(host.selectedId).toBeNull();
+  expect(tablist.getAttribute('focusgroup')).toBe('tablist nomemory wrap');
+  expect(tabs[0].getAttribute('aria-selected')).toBe('true');
+  expect(tabs[0].hasAttribute('focusgroupstart')).toBe(true);
+  expect(panels[0]!.getAttribute('tabindex')).toBe('0');
+  expect(panels[1]!.getAttribute('hidden')).toBe('until-found');
+
+  tabs[0].focus();
+  await userEvent.keyboard('{ArrowRight}');
+  expect(document.activeElement).toBe(tabs[1]);
+  expect(receiver.selectedId).toBe(secondId);
+  expect(panels[1]!.getAttribute('tabindex')).toBe('0');
+  expect(panels[1]!.hasAttribute('hidden')).toBe(false);
+
+  receiver.remove();
+  expect(tablist.hasAttribute('focusgroup')).toBe(false);
+  expect(tabs[1].hasAttribute('focusgroupstart')).toBe(false);
+  expect(panels[1]!.hasAttribute('tabindex')).toBe(false);
 });
 
 test('upgrades in place with preserved tab node, author styles, listeners, and focusgroup navigation', async () => {
