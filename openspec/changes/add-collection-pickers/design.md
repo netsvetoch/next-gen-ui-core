@@ -65,7 +65,7 @@ A `customizable-select` probe guards the recipe.
 - **Focus.** The host gets `focusgroup="listbox"`, plus `inline` for horizontal and `wrap` with `loop`, through the tracker with `defaultOnly`. Every option gets `tabindex="0"`, because the probe showed `focusgroup` skips `tabindex="-1"` items. While `disabled` is set, every option gets `tabindex="-1"`, which takes the whole listbox out of sequential focus.
 - **Selection.**
   - Selection uses `click` and `keydown` listeners (Space and Enter) on the host, plus typeahead keys.
-  - Shift+Arrow is handled by the library: it calls `preventDefault`, focuses the neighboring option and extends the range. Task 1 checks whether `focusgroup` moves focus on Shift+Arrow by itself, and the code adapts.
+  - Shift+Arrow is handled by the library: it calls `preventDefault`, focuses the neighboring option and extends the range. The `focus-group-listbox` probe showed that `focusgroup` does not move focus on Shift+Arrow by itself, so this movement is required.
   - The anchor is the last option selected without Shift.
   - `activate-on-focus` selects on `focusin` caused by navigation keys, not by Tab or a pointer press.
 - **State and events.** The selection is stored as values. `aria-selected` is written through the tracker, so authored values are restored on release. `change` is a plain bubbling `Event` dispatched after `aria-selected` is in sync. Script writes are silent.
@@ -142,5 +142,4 @@ The change is additive. `defineAll()` defines three more tags, and existing coll
 
 ## Open Questions
 
-- Does `focusgroup` move focus on Shift+Arrow, or swallow it? Task 1.1 records the behavior, and the listbox moves focus itself if needed.
 - Does the customizable select's accessibility node report `expanded=true` while its picker is open? The recipe test records it, and the recipe documents the result.

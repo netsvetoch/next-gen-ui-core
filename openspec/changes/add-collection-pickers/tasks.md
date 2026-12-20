@@ -2,7 +2,7 @@
 
 ## 1. Probe the new platform dependencies
 
-- [ ] 1.1 Add the `customizable-select`, `focus-group-listbox`, `aria-element-reflection`, `form-associated` and `popover-source-anchor` probes to `tests/browser/capability-probes.ts`, each naming its dependent primitives or recipe.
+- [x] 1.1 Add the `customizable-select`, `focus-group-listbox`, `aria-element-reflection`, `form-associated` and `popover-source-anchor` probes to `tests/browser/capability-probes.ts`, each naming its dependent primitives or recipe.
   - Add the three new tags to the `custom-states` primitive list, `ngui-listbox` to `internals-aria`, and `ngui-combobox` and `ngui-autocomplete` to `custom-commands`.
   - Record whether `focusgroup="listbox"` moves focus on Shift+Arrow, and resolve that design Open Question.
   - Verify with `pnpm run test:canary` that each probe passes on the documented build, or fails with the feature and primitive named.

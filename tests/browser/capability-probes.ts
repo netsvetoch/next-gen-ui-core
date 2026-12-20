@@ -21,8 +21,9 @@ type InvokerButton = HTMLButtonElement & { commandForElement: Element | null; co
 type InterestInvoker = HTMLButtonElement & { interestForElement: Element | null };
 type CommandEventLike = Event & { command: string; source: EventTarget | null };
 type InterestEventLike = Event & { source: EventTarget | null };
-type AXPropertyLike = { name: string; value?: { value?: unknown } };
+type AXPropertyLike = { name: string; value?: { value?: unknown; relatedNodes?: Array<{ backendDOMNodeId?: number }> } };
 type AXNodeLike = {
+  backendDOMNodeId?: number;
   role?: { value?: string };
   name?: { value?: string };
   properties?: AXPropertyLike[];
@@ -63,6 +64,22 @@ export async function getAxNodeByName(name: string): Promise<AXNodeLike | undefi
   return undefined;
 }
 
+/** Names of the nodes a relation property of the named node points to. */
+async function getAxRelatedNames(name: string, relation: string): Promise<string[]> {
+  const node = await getAxNodeByName(name);
+  const related = node?.properties?.find((property) => property.name === relation)?.value?.relatedNodes ?? [];
+  if (related.length === 0) return [];
+  const session = cdp() as unknown as CDPSessionLike;
+  const frameId = await getTestFrameId(session);
+  const { nodes = [] } = (await session.send('Accessibility.getFullAXTree', frameId ? { frameId } : {})) as {
+    nodes?: AXNodeLike[];
+  };
+  return related.map(
+    ({ backendDOMNodeId }) =>
+      nodes.find((candidate) => candidate.backendDOMNodeId === backendDOMNodeId)?.name?.value ?? '',
+  );
+}
+
 export function axProperty(node: AXNodeLike | undefined, name: string): unknown {
   return node?.properties?.find((property) => property.name === name)?.value?.value;
 }
@@ -100,6 +117,9 @@ export const capabilityProbes: CapabilityProbe[] = [
       'ngui-number-field',
       'ngui-password-field',
       'ngui-otp-field',
+      'ngui-listbox',
+      'ngui-combobox',
+      'ngui-autocomplete',
     ],
     requiredFlags: [],
     fixture: `
@@ -510,7 +530,7 @@ export const capabilityProbes: CapabilityProbe[] = [
   {
     id: 'internals-aria',
     feature: 'ElementInternals ARIA (role and ariaReadOnly reach the accessibility tree)',
-    primitives: ['ngui-radio-group', 'ngui-toggle-group'],
+    primitives: ['ngui-radio-group', 'ngui-toggle-group', 'ngui-listbox'],
     requiredFlags: [],
     fixture: `
       <probe-internals-radio id="probe-internals-radio" aria-label="Probe internals radiogroup"></probe-internals-radio>
@@ -746,7 +766,7 @@ export const capabilityProbes: CapabilityProbe[] = [
   {
     id: 'custom-commands',
     feature: 'custom invoker commands (--prefixed command events on an input target)',
-    primitives: ['ngui-number-field', 'ngui-password-field'],
+    primitives: ['ngui-number-field', 'ngui-password-field', 'ngui-combobox', 'ngui-autocomplete'],
     requiredFlags: [],
     fixture: `
       <input type="number" id="probe-command-input" aria-label="Probe command target">
@@ -842,6 +862,343 @@ export const capabilityProbes: CapabilityProbe[] = [
       await expectSelection('Shift+ArrowLeft', '1-2');
       input.setSelectionRange(0, 0);
       await expectSelection('setSelectionRange()', '0-0');
+    },
+  },
+  {
+    id: 'customizable-select',
+    feature: 'customizable select (appearance: base-select, ::picker(select) and selectedcontent)',
+    primitives: ['Select recipe'],
+    requiredFlags: [],
+    fixture: `
+      <style>
+        #probe-select, #probe-select::picker(select) { appearance: base-select; }
+      </style>
+      <form>
+        <label for="probe-select">Probe fruit</label>
+        <select id="probe-select" name="fruit">
+          <button><selectedcontent></selectedcontent></button>
+          <optgroup label="Citrus">
+            <option value="lemon" selected><span aria-hidden="true">*</span> Lemon</option>
+            <option value="lime"><span aria-hidden="true">+</span> Lime</option>
+          </optgroup>
+          <hr>
+          <option value="fig">Fig</option>
+        </select>
+      </form>
+    `,
+    async verify({ container, check, waitFor }) {
+      for (const condition of [
+        'appearance: base-select',
+        'selector(::picker(select))',
+        'selector(option::checkmark)',
+        'selector(select::picker-icon)',
+        'selector(select:open)',
+      ]) {
+        check(CSS.supports(condition), `${condition} is not supported`);
+      }
+      const select = query<HTMLSelectElement>(container, '#probe-select');
+      const mirror = query<HTMLElement>(select, 'selectedcontent');
+      const [lemon, lime] = [...select.options];
+      const events: string[] = [];
+      for (const type of ['input', 'change']) select.addEventListener(type, () => events.push(type));
+      const mirrored = () => mirror.textContent?.trim();
+
+      check(getComputedStyle(select).appearance === 'base-select', 'the select did not take appearance: base-select');
+      await waitFor(() => mirrored() === '* Lemon', 'selectedcontent did not mirror the selected option');
+      select.focus();
+      await userEvent.keyboard('{Enter}');
+      await waitFor(() => select.matches(':open'), 'Enter did not open the picker');
+      await waitFor(() => document.activeElement === lemon, 'the picker did not focus the selected option');
+      await userEvent.keyboard('{ArrowDown}');
+      check(document.activeElement === lime, 'ArrowDown did not move focus to the next option');
+      await userEvent.keyboard('{Enter}');
+      await waitFor(() => !select.matches(':open'), 'Enter did not close the picker');
+      check(select.value === 'lime', `Enter left the value at "${select.value}" instead of "lime"`);
+      check(document.activeElement === select, 'choosing an option did not return focus to the select');
+      check(
+        events.join() === 'input,change',
+        `choosing an option fired ${JSON.stringify(events)} instead of one input and one change`,
+      );
+      await waitFor(() => mirrored() === '+ Lime', 'selectedcontent did not follow the new selection');
+    },
+  },
+  {
+    id: 'focus-group-listbox',
+    feature: 'focus group listbox behavior (focusgroup="listbox" keys, single tab stop, wrap and inline)',
+    primitives: ['ngui-listbox'],
+    requiredFlags: [],
+    fixture: `
+      <button type="button" id="probe-fgl-before">Before</button>
+      <div id="probe-fgl-list" role="listbox" focusgroup="listbox" aria-label="Probe listbox">
+        <div role="option" tabindex="0" id="probe-fgl-1">One</div>
+        <div role="option" tabindex="0" id="probe-fgl-2">Two</div>
+        <div role="option" tabindex="0" id="probe-fgl-3">Three</div>
+      </div>
+      <button type="button" id="probe-fgl-after">After</button>
+      <div role="listbox" focusgroup="listbox inline wrap" aria-label="Probe horizontal listbox">
+        <div role="option" tabindex="0" id="probe-fgl-wrap-1">Left</div>
+        <div role="option" tabindex="0" id="probe-fgl-wrap-2">Right</div>
+      </div>
+      <button type="button" id="probe-fgl-disabled-before">Before disabled</button>
+      <div role="listbox" focusgroup="listbox" aria-label="Probe disabled listbox">
+        <div role="option" tabindex="-1">Skipped one</div>
+        <div role="option" tabindex="-1">Skipped two</div>
+      </div>
+      <button type="button" id="probe-fgl-disabled-after">After disabled</button>
+    `,
+    async verify({ container, check, note }) {
+      check(
+        Object.hasOwn(HTMLElement.prototype, 'focusGroup'),
+        'HTMLElement.focusGroup is missing: the focusgroup attribute is not implemented',
+      );
+      const element = (suffix: string) => query<HTMLElement>(container, `#probe-fgl-${suffix}`);
+      const expectFocus = async (keys: string, suffix: string, detail: string) => {
+        await userEvent.keyboard(keys);
+        check(
+          document.activeElement === element(suffix),
+          `${detail} (focus is on ${document.activeElement?.id || document.activeElement?.tagName})`,
+        );
+      };
+
+      element('before').focus();
+      await expectFocus('{Tab}', '1', 'Tab did not enter the listbox on the first option');
+      await expectFocus('{ArrowDown}', '2', 'ArrowDown did not move to the next option');
+      await expectFocus('{ArrowRight}', '2', 'ArrowRight moved focus in a vertical listbox');
+      await expectFocus('{End}', '3', 'End did not move to the last option');
+      await expectFocus('{ArrowDown}', '3', 'ArrowDown wrapped without the wrap token');
+      await expectFocus('{Home}', '1', 'Home did not move to the first option');
+      await expectFocus('{ArrowUp}', '1', 'ArrowUp wrapped without the wrap token');
+      await expectFocus('{ArrowDown}', '2', 'ArrowDown did not move to the second option');
+      await expectFocus('{Tab}', 'after', 'the listbox is more than one tab stop');
+      await expectFocus('{Shift>}{Tab}{/Shift}', '2', 'Shift+Tab did not return to the last focused option');
+
+      element('wrap-1').focus();
+      await expectFocus('{ArrowDown}', 'wrap-1', 'ArrowDown moved focus in an inline listbox');
+      await expectFocus('{ArrowRight}', 'wrap-2', 'ArrowRight did not move inside an inline listbox');
+      await expectFocus('{ArrowRight}', 'wrap-1', 'ArrowRight did not wrap with the wrap token');
+      await expectFocus('{ArrowLeft}', 'wrap-2', 'ArrowLeft did not wrap with the wrap token');
+
+      element('disabled-before').focus();
+      await expectFocus('{Tab}', 'disabled-after', 'options with tabindex="-1" stayed in sequential focus');
+
+      // The listbox primitive extends ranges itself, so either native behavior
+      // is usable as long as preventDefault() suppresses any movement.
+      element('1').focus();
+      await userEvent.keyboard('{Shift>}{ArrowDown}{/Shift}');
+      note(`Shift+ArrowDown ${document.activeElement === element('1') ? 'did not move' : 'moved'} focus natively`);
+      element('1').focus();
+      query<HTMLElement>(container, '#probe-fgl-list').addEventListener('keydown', (event) => event.preventDefault());
+      await expectFocus('{Shift>}{ArrowDown}{/Shift}', '1', 'preventDefault() did not stop Shift+ArrowDown');
+    },
+  },
+  {
+    id: 'aria-element-reflection',
+    feature: 'ARIA element reflection (ariaActiveDescendantElement and ariaControlsElements)',
+    primitives: ['ngui-combobox', 'ngui-autocomplete'],
+    requiredFlags: [],
+    fixture: `
+      <input type="text" role="combobox" aria-expanded="true" aria-label="Probe reflection input">
+      <div role="listbox" aria-label="Probe reflection list">
+        <div role="option">Probe first option</div>
+        <div role="option">Probe second option</div>
+      </div>
+    `,
+    async verify({ container, check, waitFor }) {
+      check(
+        'ariaActiveDescendantElement' in Element.prototype && 'ariaControlsElements' in Element.prototype,
+        'ARIA element reflection is missing: references would need generated IDs',
+      );
+      type Reflecting = HTMLInputElement & {
+        ariaActiveDescendantElement: Element | null;
+        ariaControlsElements: readonly Element[] | null;
+      };
+      const input = query<Reflecting>(container, 'input');
+      const list = query<HTMLElement>(container, '[role="listbox"]');
+      const second = query<HTMLElement>(container, '[role="option"]:last-child');
+      const related = (relation: string) => getAxRelatedNames('Probe reflection input', relation);
+
+      input.ariaControlsElements = [list];
+      input.ariaActiveDescendantElement = second;
+      check(input.ariaActiveDescendantElement === second, 'ariaActiveDescendantElement did not hold the option');
+      check(input.ariaControlsElements?.[0] === list, 'ariaControlsElements did not hold the list');
+      const active = await related('activedescendant');
+      check(
+        active.join() === 'Probe second option',
+        `the active descendant did not reach the accessibility tree (got ${JSON.stringify(active)})`,
+      );
+      const controls = await related('controls');
+      check(
+        controls.join() === 'Probe reflection list',
+        `the controlled list did not reach the accessibility tree (got ${JSON.stringify(controls)})`,
+      );
+
+      input.ariaControlsElements = null;
+      input.ariaActiveDescendantElement = null;
+      let cleared = false;
+      for (let attempt = 0; attempt < 20 && !cleared; attempt += 1) {
+        cleared = (await related('activedescendant')).length === 0 && (await related('controls')).length === 0;
+        if (!cleared) await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      await waitFor(() => cleared, 'setting the references to null did not remove them from the accessibility tree');
+    },
+  },
+  {
+    id: 'form-associated',
+    feature: 'form-associated custom elements (form value, validity anchor and form callbacks)',
+    primitives: ['ngui-combobox'],
+    requiredFlags: [],
+    fixture: `
+      <form>
+        <fieldset>
+          <probe-form-associated name="probe-multi"><input aria-label="Probe anchor"></probe-form-associated>
+        </fieldset>
+        <button type="submit">Submit</button>
+      </form>
+    `,
+    async verify({ container, check, waitFor, note }) {
+      type FormInternals = {
+        setFormValue(value: string | FormData | null, state?: string): void;
+        setValidity(flags: ValidityStateFlags, message?: string, anchor?: HTMLElement): void;
+        validationMessage: string;
+      };
+      if (!customElements.get('probe-form-associated')) {
+        customElements.define(
+          'probe-form-associated',
+          class extends HTMLElement {
+            static formAssociated = true;
+            internals = (this as HTMLElement & { attachInternals: () => FormInternals }).attachInternals();
+            calls: string[] = [];
+            formResetCallback() {
+              this.calls.push('reset');
+            }
+            formDisabledCallback(disabled: boolean) {
+              this.calls.push(`disabled:${disabled}`);
+            }
+          },
+        );
+      }
+      const form = query<HTMLFormElement>(container, 'form');
+      const host = query<HTMLElement & { internals: FormInternals; calls: string[] }>(
+        container,
+        'probe-form-associated',
+      );
+      const input = query<HTMLInputElement>(host, 'input');
+      const submitted = () => new FormData(form).getAll('probe-multi').join();
+      let submissions = 0;
+      form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        submissions += 1;
+      });
+
+      const values = new FormData();
+      values.append('probe-multi', 'a');
+      values.append('probe-multi', 'b');
+      host.internals.setFormValue(values);
+      check(submitted() === 'a,b', `a FormData value submitted "${submitted()}" instead of two entries`);
+      host.internals.setFormValue('c');
+      check(submitted() === 'c', `a string value submitted "${submitted()}" instead of "c"`);
+      host.internals.setFormValue(null);
+      check(!new FormData(form).has('probe-multi'), 'a null value still submitted an entry');
+
+      host.internals.setValidity({ valueMissing: true }, 'Probe missing', input);
+      check(host.matches(':invalid'), 'setValidity() did not make the host match :invalid');
+      check(host.internals.validationMessage === 'Probe missing', 'the validation message was not kept');
+      await userEvent.click(query<HTMLButtonElement>(container, 'button'));
+      check(submissions === 0, 'an invalid form-associated element did not block submission');
+      check(document.activeElement === input, 'the blocked submission did not focus the validity anchor');
+      note(`the invalid host ${host.matches(':user-invalid') ? 'matches' : 'does not match'} :user-invalid`);
+      host.internals.setValidity({});
+      check(host.matches(':valid'), 'clearing validity did not make the host match :valid');
+
+      form.reset();
+      await waitFor(() => host.calls.includes('reset'), 'formResetCallback did not run on form reset');
+      const fieldset = query<HTMLFieldSetElement>(container, 'fieldset');
+      fieldset.disabled = true;
+      await waitFor(() => host.calls.includes('disabled:true'), 'a disabled fieldset did not call formDisabledCallback');
+      fieldset.disabled = false;
+      await waitFor(() => host.calls.includes('disabled:false'), 're-enabling did not call formDisabledCallback');
+
+      // State restoration needs a real history traversal. It runs in a popup,
+      // whose history is its own, so going back can never leave the test page.
+      const page = (body: string) =>
+        URL.createObjectURL(new Blob([`<!doctype html>${body}`], { type: 'text/html' }));
+      const formPage = page(`
+        <script>
+          customElements.define('probe-restore', class extends HTMLElement {
+            static formAssociated = true;
+            internals = this.attachInternals();
+            formStateRestoreCallback(state, mode) { this.dataset.restored = mode + ':' + state; }
+          });
+        </script>
+        <form><probe-restore name="probe-restore"></probe-restore></form>
+      `);
+      const otherPage = page('<p>elsewhere</p>');
+      const popup = window.open(formPage);
+      try {
+        check(popup, 'the restore check could not open a popup');
+        if (!popup) return;
+        const find = <T extends Element>(selector: string) =>
+          popup.document.readyState === 'complete' ? popup.document.querySelector<T>(selector) : null;
+        const restoreHost = () => find<HTMLElement & { internals?: FormInternals }>('probe-restore');
+        // A navigation started during load replaces the history entry, so
+        // let each load finish before moving on.
+        const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+        await waitFor(() => restoreHost()?.internals, 'the restore page did not load');
+        await settle();
+        restoreHost()?.internals?.setFormValue('submitted', 'saved-state');
+        popup.location.assign(otherPage);
+        await waitFor(() => find('p'), 'the popup did not navigate away');
+        await settle();
+        popup.history.back();
+        await waitFor(
+          () => restoreHost()?.dataset.restored === 'restore:saved-state',
+          'history traversal did not call formStateRestoreCallback with the saved state',
+        );
+      } finally {
+        popup?.close();
+        URL.revokeObjectURL(formPage);
+        URL.revokeObjectURL(otherPage);
+      }
+    },
+  },
+  {
+    id: 'popover-source-anchor',
+    feature: 'popover source anchoring (showPopover({ source }) anchors position-area)',
+    primitives: ['ngui-combobox', 'ngui-autocomplete'],
+    requiredFlags: [],
+    fixture: `
+      <style>
+        #probe-source-top { position: fixed; top: 4px; left: 40px; width: 240px; }
+        #probe-source-bottom { position: fixed; bottom: 4px; left: 40px; width: 240px; }
+        [data-probe-source-popup] {
+          position-area: block-end span-inline-end;
+          position-try-fallbacks: flip-block;
+          min-inline-size: anchor-size(inline);
+          min-block-size: 120px;
+          inset: auto;
+          margin: 0;
+        }
+      </style>
+      <input id="probe-source-top" aria-label="Probe top source">
+      <input id="probe-source-bottom" aria-label="Probe bottom source">
+      <div popover="manual" data-probe-source-popup>x</div>
+    `,
+    verify({ container, check }) {
+      const popup = query<HTMLElement & { showPopover(options: { source: Element }): void }>(container, '[popover]');
+      for (const side of ['top', 'bottom']) {
+        const input = query<HTMLInputElement>(container, `#probe-source-${side}`);
+        popup.showPopover({ source: input });
+        const anchor = input.getBoundingClientRect();
+        const rect = popup.getBoundingClientRect();
+        check(
+          side === 'top' ? Math.abs(rect.top - anchor.bottom) <= 1 : Math.abs(rect.bottom - anchor.top) <= 1,
+          `the popup of the ${side} input is not ${side === 'top' ? 'below' : 'flipped above'} it ` +
+            `(popup ${rect.top}-${rect.bottom}, input ${anchor.top}-${anchor.bottom})`,
+        );
+        check(Math.abs(rect.left - anchor.left) <= 1, `the popup of the ${side} input is not aligned with it`);
+        check(rect.width >= anchor.width - 1, `the popup is narrower than its ${side} input (${rect.width}px)`);
+        popup.hidePopover();
+      }
     },
   },
 ];
