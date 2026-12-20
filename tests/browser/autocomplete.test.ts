@@ -358,6 +358,37 @@ test('keeps free text and native Enter without a highlight', async () => {
   expect(submissions).toEqual([[['q', 'mex']]]);
 });
 
+test('moves the automatic highlight to the option completed inline', async () => {
+  const { host, input, submissions } = page({
+    attributes: 'mode="both" auto-highlight submit-on-select',
+    entries: ['Cameroon', 'Mexico'],
+  });
+
+  await userEvent.type(input, 'me');
+  expect(visible(host)).toEqual(['Cameroon', 'Mexico']);
+  expect(input.value).toBe('Mexico');
+  expect(highlighted(host)).toBe('Mexico');
+
+  await userEvent.keyboard('{Enter}');
+  expect(input.value).toBe('Mexico');
+  expect(submissions).toEqual([[['q', 'Mexico']]]);
+});
+
+test('does not complete inline from an option the author hid', async () => {
+  const { host, input } = page({ attributes: 'mode="inline"', entries: ['Canada', 'Cameroon'] });
+  getOption(host, 'Canada').hidden = true;
+
+  await userEvent.type(input, 'ca');
+  expect(input.value).toBe('Cameroon');
+  expect(selection(input)).toBe('meroon');
+
+  getOption(host, 'Cameroon').hidden = true;
+  await userEvent.keyboard('{Backspace}m');
+  expect(input.value).toBe('cam');
+  expect(input.selectionStart).toBe(3);
+  expect(input.selectionEnd).toBe(3);
+});
+
 test('highlights the first visible option after each text change', async () => {
   const { host, input, after } = page({ attributes: 'auto-highlight' });
 

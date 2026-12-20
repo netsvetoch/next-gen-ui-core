@@ -257,7 +257,14 @@ export class NguiAutocompleteElement extends HTMLElement {
     if (inputType.startsWith('insert') && !isComposing) this.#complete()
   }
 
-  /** Adds the rest of the first suggestion that starts with the typed text, selected. */
+  /**
+   * Adds the rest of the first suggestion that starts with the typed text, selected.
+   * Only suggestions the user can see and choose are eligible: an option that is
+   * disabled, hidden by the filter or hidden by the author is never completed.
+   * The completed text is what the user sees, so it takes precedence over the
+   * automatic highlight, which moves to the completed option so that Enter
+   * chooses what the input shows. A highlight the user moved is left alone.
+   */
   #complete() {
     const input = this.#input
     const mode = this.#mode()
@@ -273,6 +280,7 @@ export class NguiAutocompleteElement extends HTMLElement {
     const option = (list ? getOptions(list) : []).find(
       (candidate) =>
         candidate.getAttribute('aria-disabled') !== 'true' &&
+        !candidate.closest('[hidden]') &&
         startsWith(completionOf(candidate), typed)
     )
     if (!option) return
@@ -280,6 +288,14 @@ export class NguiAutocompleteElement extends HTMLElement {
     input.value = completed
     input.setSelectionRange(typed.normalize().length, completed.length)
     this.#completion = { typed, completed }
+
+    if (this.hasAttribute('auto-highlight') && this.#popup.open) {
+      const current = this.#popup.highlighted
+      if (!current || current === this.#autoHighlighted) {
+        this.#popup.highlight(option)
+        this.#autoHighlighted = option
+      }
+    }
   }
 
   /**
