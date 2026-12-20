@@ -706,6 +706,25 @@ test('disables direct items while disabled, restores authored state, and disable
   expect(addedItem.disabled).toBe(true);
   group.disabled = false;
   expect(addedItem.disabled).toBe(true);
+
+  // Re-enabling an item cannot override a disabled group, but is restored afterwards.
+  // Item `a` is authored enabled; item `b` is authored disabled.
+  group.disabled = true;
+  await nextMicrotask();
+  items[0]!.disabled = false;
+  items[1]!.disabled = false;
+  await nextMicrotask();
+  expect(items.every((item) => item.disabled)).toBe(true);
+  expect(buttons.every((button) => button.disabled)).toBe(true);
+
+  buttons[0]!.click();
+  await userEvent.click(buttons[1]!, { force: true });
+  expect(group.value).toEqual([]);
+  expect(changeCount).toBe(0);
+
+  group.disabled = false;
+  expect(items.map((item) => item.disabled)).toEqual([false, false, false]);
+  expect(buttons.map((button) => button.disabled)).toEqual([false, false, false]);
 });
 
 test('isolates nested toggle groups for values, single selection, and disabling', async () => {

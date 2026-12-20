@@ -154,7 +154,7 @@ export class NguiToggleGroupElement extends HTMLElement {
       childList: true,
       subtree: true,
       attributeOldValue: true,
-      attributeFilter: ['value', 'pressed'],
+      attributeFilter: ['value', 'pressed', 'disabled'],
     })
     this.#lifecycle.onDisconnect(() => {
       this.#observer = null
