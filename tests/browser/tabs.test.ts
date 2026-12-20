@@ -326,6 +326,16 @@ test('Tab enters active panel when descendants do not participate in sequential 
           '<button type="button" data-seq-btn>Reachable</button>',
         ].join(''),
       },
+      {
+        id: nextId('tab-closed-dialog'),
+        label: 'Closed dialog',
+        panelHtml: '<p>Visible text</p><dialog><button type="button">Inside dialog</button></dialog>',
+      },
+      {
+        id: nextId('tab-hidden-control'),
+        label: 'CSS-hidden button',
+        panelHtml: '<p>Visible text</p><button type="button" style="display: none">Hidden</button>',
+      },
     ],
     { withTrailing: true },
   );
@@ -364,6 +374,43 @@ test('Tab enters active panel when descendants do not participate in sequential 
   tabs[2].focus();
   await userEvent.keyboard('{Tab}');
   expect(document.activeElement).toBe(reachableButton);
+
+  // Arrow navigation activates each panel; its non-rendered button must not replace the panel's tab stop.
+  for (const index of [3, 4]) {
+    tabs[index - 1].focus();
+    await userEvent.keyboard('{ArrowRight}');
+    expect(document.activeElement).toBe(tabs[index]);
+    expect(host.selectedId).toBe(tabs[index].id);
+
+    await userEvent.keyboard('{Tab}');
+    expect(document.activeElement).toBe(panels[index]);
+    expect(panels[index]!.getAttribute('tabindex')).toBe('0');
+
+    await userEvent.keyboard('{Tab}');
+    expect(document.activeElement).toBe(trailing);
+
+    await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
+    expect(document.activeElement).toBe(panels[index]);
+  }
+});
+
+test('Tab enters a rendered image map without adding a panel tab stop', async () => {
+  const { tabs, panels } = createTabsFixture([
+    {
+      id: nextId('tab-image-map'),
+      label: 'Image map',
+      panelHtml: [
+        '<img alt="Map" width="32" height="32" usemap="#tabs-map"',
+        ' src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">',
+        '<map name="tabs-map"><area shape="rect" coords="0,0,31,31" href="#target" alt="Target"></map>',
+      ].join(''),
+    },
+  ]);
+
+  tabs[0].focus();
+  await userEvent.keyboard('{Tab}');
+  expect(document.activeElement).toBe(panels[0]!.querySelector('area'));
+  expect(panels[0]!.hasAttribute('tabindex')).toBe(false);
 });
 
 test('falls back when the selected tab is disabled or removed, and clears selection when none remains', async () => {

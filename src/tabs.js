@@ -61,6 +61,25 @@ function isTabpanel(element) {
 }
 
 /**
+ * @param {HTMLElement} candidate
+ * @returns {boolean}
+ */
+function isRenderedFocusCandidate(candidate) {
+  if (candidate instanceof HTMLAreaElement) {
+    // Image map areas can receive focus through their image without a box of their own.
+    const mapName = candidate.closest('map')?.getAttribute('name')
+    const root = candidate.getRootNode()
+    return Boolean(
+      mapName &&
+      (root instanceof Document || root instanceof ShadowRoot) &&
+      root.querySelector(`img[usemap="#${CSS.escape(mapName)}"]`)
+        ?.checkVisibility({ visibilityProperty: true })
+    )
+  }
+  return candidate.checkVisibility({ visibilityProperty: true })
+}
+
+/**
  * Returns whether the given visible panel contains any descendant that
  * participates in sequential keyboard navigation.
  * @param {HTMLElement} panel
@@ -76,7 +95,7 @@ function hasFocusableContent(panel) {
       continue
     }
     const hiddenAncestor = candidate.closest('[hidden], [inert]')
-    if (!hiddenAncestor || !panel.contains(hiddenAncestor)) {
+    if ((!hiddenAncestor || !panel.contains(hiddenAncestor)) && isRenderedFocusCandidate(candidate)) {
       return true
     }
   }
