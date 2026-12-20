@@ -519,3 +519,54 @@ test('keeps ngui-tooltip working with positioning.css omitted', async () => {
   );
   expect(doc.activeElement).toBe(trigger);
 });
+
+test('places picker popups below their inputs at the input width and flips them at the bottom edge', async () => {
+  const pickers = (['ngui-combobox', 'ngui-autocomplete'] as const).flatMap((tag, column) =>
+    (['top', 'bottom'] as const).map((edge) => ({ tag, edge, id: `${tag}-${edge}`, column })),
+  );
+  const { doc, win } = await mountIframePage({
+    includePositioningCss: true,
+    extraStyles: `
+      .picker { position: fixed; }
+      .top { top: 8px; }
+      .bottom { bottom: 8px; }
+      input { inline-size: 240px; }
+      [popover] { min-block-size: 120px; }
+    `,
+    bodyHtml: pickers
+      .map(
+        ({ tag, edge, id, column }) => `
+          <${tag} class="picker ${edge}" style="left: ${8 + column * 300}px">
+            <input type="text" id="${id}" aria-label="${id}">
+            <div id="${id}-popup" popover="manual">
+              <div role="listbox" aria-label="${id} options">
+                <div role="option" data-value="ca">Canada</div>
+              </div>
+            </div>
+          </${tag}>`,
+      )
+      .join(''),
+  });
+
+  for (const { edge, id } of pickers) {
+    const input = doc.getElementById(id)!;
+    const popup = doc.getElementById(`${id}-popup`)!;
+    input.focus();
+    await userEvent.keyboard('{ArrowDown}');
+    await waitForCondition(() => popup.matches(':popover-open'), `${id} popup should open`);
+
+    const inputRect = input.getBoundingClientRect();
+    const popupRect = popup.getBoundingClientRect();
+    if (edge === 'top') {
+      expect(Math.abs(popupRect.top - inputRect.bottom), `${id} sits below`).toBeLessThanOrEqual(2);
+    } else {
+      expect(Math.abs(popupRect.bottom - inputRect.top), `${id} flips above`).toBeLessThanOrEqual(2);
+    }
+    expect(Math.abs(popupRect.left - inputRect.left), `${id} aligns`).toBeLessThanOrEqual(2);
+    expect(Math.abs(popupRect.width - inputRect.width), `${id} width`).toBeLessThanOrEqual(1);
+    expect(popupRect.bottom).toBeLessThanOrEqual(win.innerHeight + 1);
+
+    await userEvent.keyboard('{Escape}');
+    await waitForCondition(() => !popup.matches(':popover-open'), `${id} popup should close`);
+  }
+});

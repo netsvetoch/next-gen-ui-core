@@ -11,7 +11,7 @@
       <h1>Plain HTML Example</h1>
       <p>
         Loads the built browser ES module directly by URL with no global CSS, theme, or consumer build step,
-        and registers all fifteen autonomous custom elements via <code>defineAll()</code>.
+        and registers all eighteen autonomous custom elements via <code>defineAll()</code>.
       </p>
 
       <section aria-labelledby="registration-heading">
@@ -263,6 +263,57 @@
                 </dialog>
               </ngui-dialog>
             </fieldset>
+            <fieldset>
+              <legend>Collection pickers</legend>
+              <div>
+                <span id="example-toppings-label">Toppings</span>
+                <ngui-listbox multiple aria-labelledby="example-toppings-label">
+                  <div role="option" data-value="basil" aria-selected="true">Basil</div>
+                  <div role="option" data-value="mushroom">Mushroom</div>
+                  <div role="option" data-value="olive">Olive</div>
+                  <div role="option" data-value="pineapple" aria-disabled="true">Pineapple (sold out)</div>
+                </ngui-listbox>
+              </div>
+              <div>
+                <label for="example-search">Search seas</label>
+                <ngui-autocomplete mode="both" open-on-click>
+                  <input type="search" id="example-search" name="sea" autocomplete="off" />
+                  <button type="button" commandfor="example-search" command="--clear">Clear search</button>
+                  <div popover="manual">
+                    <div role="listbox" aria-label="Seas">
+                      <div role="option">Baltic Sea</div>
+                      <div role="option">Black Sea</div>
+                      <div role="option">Red Sea</div>
+                    </div>
+                    <div data-empty hidden>No seas found.</div>
+                  </div>
+                </ngui-autocomplete>
+              </div>
+              <ngui-dialog>
+                <button type="button" commandfor="example-country-dialog" command="show-modal">
+                  Open dialog with combobox
+                </button>
+                <dialog id="example-country-dialog" aria-labelledby="example-country-title">
+                  <h3 id="example-country-title">Shipping</h3>
+                  <label for="example-country">Country</label>
+                  <ngui-combobox name="country">
+                    <input type="text" id="example-country" autocomplete="off" />
+                    <button type="button" commandfor="example-countries" command="toggle-popover">Show countries</button>
+                    <button type="button" commandfor="example-country" command="--clear">Clear country</button>
+                    <div id="example-countries" popover="manual">
+                      <div role="listbox" aria-label="Countries">
+                        <div role="option" data-value="ca">Canada</div>
+                        <div role="option" data-value="cm">Cameroon</div>
+                        <div role="option" data-value="mx">Mexico</div>
+                        <div role="option" data-value="pe">Peru</div>
+                      </div>
+                      <div data-empty hidden>No countries found.</div>
+                    </div>
+                  </ngui-combobox>
+                  <button type="button" commandfor="example-country-dialog" command="close">Done</button>
+                </dialog>
+              </ngui-dialog>
+            </fieldset>
           </fieldset>
           <button type="submit">Submit</button>
           <button type="reset">Reset</button>
@@ -403,6 +454,9 @@
         'ngui-number-field',
         'ngui-password-field',
         'ngui-otp-field',
+        'ngui-listbox',
+        'ngui-combobox',
+        'ngui-autocomplete',
       ]
 
       const statusList = document.getElementById('registration-status')

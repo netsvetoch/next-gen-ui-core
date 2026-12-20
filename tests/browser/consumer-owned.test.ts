@@ -87,6 +87,32 @@ const MARKUP = `
       <input type="text" name="code" aria-label="One-time code">
       <div data-otp-slots aria-hidden="true"><span></span><span></span><span></span><span></span></div>
     </ngui-otp-field>
+
+    <ngui-listbox aria-label="Fruit">
+      <div role="option" data-value="apple">Apple</div>
+      <div role="option" data-value="banana">Banana</div>
+    </ngui-listbox>
+
+    <ngui-combobox name="country">
+      <input type="text" aria-label="Country">
+      <button type="button" commandfor="owned-countries" command="toggle-popover">Show countries</button>
+      <div id="owned-countries" popover="manual">
+        <div role="listbox" aria-label="Countries">
+          <div role="option" data-value="ca">Canada</div>
+          <div role="option" data-value="mx">Mexico</div>
+        </div>
+        <div data-empty hidden>No countries found.</div>
+      </div>
+    </ngui-combobox>
+
+    <ngui-autocomplete>
+      <input type="text" name="query" aria-label="Query">
+      <div id="owned-suggestions" popover="manual">
+        <div role="listbox" aria-label="Suggestions">
+          <div role="option">Red Sea</div>
+        </div>
+      </div>
+    </ngui-autocomplete>
   </form>
 `;
 
@@ -106,6 +132,9 @@ const ELEMENT_TAGS = [
   'ngui-number-field',
   'ngui-password-field',
   'ngui-otp-field',
+  'ngui-listbox',
+  'ngui-combobox',
+  'ngui-autocomplete',
 ];
 
 const mounted: Element[] = [];
@@ -228,6 +257,33 @@ test('without author CSS, every control is operable and nothing disallowed is wr
       () => userEvent.type(find(root, 'ngui-otp-field > input'), '1234'),
       () => find(root, '[data-otp-slots]').textContent,
       '1234',
+    ],
+    [
+      'listbox',
+      click('ngui-listbox [data-value="banana"]'),
+      attribute('ngui-listbox [data-value="banana"]', 'aria-selected'),
+      'true',
+    ],
+    ['combobox open', click('[commandfor="owned-countries"]'), open('#owned-countries'), true],
+    ['combobox choose', click('[data-value="mx"]'), () => input('ngui-combobox > input').value, 'Mexico'],
+    [
+      'combobox filter',
+      () => userEvent.fill(input('ngui-combobox > input'), 'zz'),
+      () => find(root, '[data-empty]').hidden,
+      false,
+    ],
+    ['combobox close', () => userEvent.keyboard('{Escape}'), open('#owned-countries'), false],
+    [
+      'autocomplete open',
+      () => userEvent.type(input('ngui-autocomplete > input'), 're'),
+      open('#owned-suggestions'),
+      true,
+    ],
+    [
+      'autocomplete choose',
+      click('#owned-suggestions [role="option"]'),
+      () => input('ngui-autocomplete > input').value,
+      'Red Sea',
     ],
     [
       'form reset',
