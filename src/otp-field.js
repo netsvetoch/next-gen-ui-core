@@ -39,7 +39,7 @@ const SEPARATORS = /[\s\p{Pd}]/u
  * The element children of a direct `[data-otp-slots][aria-hidden="true"]`
  * child mirror the value: each gets its character ("•" for a password input),
  * `data-filled`, and `data-active` when it is at the caret of the focused
- * input.
+ * input. The container is also made `inert`, so no slot can take focus.
  */
 export class NguiOtpFieldElement extends HTMLElement {
   static observedAttributes = ['length', 'validation']
@@ -56,6 +56,12 @@ export class NguiOtpFieldElement extends HTMLElement {
    * @type {Map<Element, string>}
    */
   #slots = new Map()
+
+  /**
+   * The slot container, held inert while it mirrors.
+   * @type {Element | null}
+   */
+  #container = null
 
   /** The value before the current edit. */
   #last = ''
@@ -137,7 +143,7 @@ export class NguiOtpFieldElement extends HTMLElement {
           // A slot container, or a child about to become one.
           observer.observe(child, {
             childList: true,
-            attributeFilter: ['data-otp-slots', 'aria-hidden'],
+            attributeFilter: ['data-otp-slots', 'aria-hidden', 'inert'],
           })
         }
       }
@@ -228,14 +234,22 @@ export class NguiOtpFieldElement extends HTMLElement {
   }
 
   /**
-   * Writes the value into the slots, and releases slots that no longer mirror
-   * it because they, their container or the input are gone.
+   * Writes the value into the slots of an inert container, and releases slots
+   * and containers that no longer mirror it because they or the input are gone.
    */
   #mirror() {
     const input = this.#ownedInput()
-    const container =
-      input && this.querySelector(':scope > [data-otp-slots][aria-hidden="true"]')
+    const container = input
+      ? this.querySelector(':scope > [data-otp-slots][aria-hidden="true"]')
+      : null
     const slots = Array.from(container?.children ?? [])
+
+    if (this.#container && this.#container !== container) {
+      this.#attributes.release(this.#container)
+    }
+    this.#container = container
+    // `aria-hidden` alone leaves focusable slots and descendants reachable.
+    if (container) this.#attributes.set(container, 'inert', '', { defaultOnly: true })
 
     for (const [slot, text] of this.#slots) {
       if (slots.includes(slot)) continue

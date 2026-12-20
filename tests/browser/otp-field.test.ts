@@ -433,6 +433,62 @@ test('mirrors typing into slots and exposes only the input', async () => {
   expect(exposed.filter((node) => ['1', '2'].includes(node.name?.value ?? ''))).toEqual([]);
 });
 
+const FOCUSABLE_SLOTS = `<div data-otp-slots aria-hidden="true">
+  <span tabindex="0"></span><button type="button"></button><span><a href="#nested"></a></span>
+</div>`;
+
+test('keeps focusable slots and their descendants out of the focus order', async () => {
+  const { host, input } = mount('length="3"', '', `${FOCUSABLE_SLOTS}<button>After</button>`);
+  const container = host.querySelector('[data-otp-slots]') as HTMLElement;
+  const after = host.querySelector(':scope > button') as HTMLButtonElement;
+
+  input.focus();
+  await userEvent.tab();
+  expect(document.activeElement).toBe(after);
+
+  for (const element of container.querySelectorAll<HTMLElement>('span, button, a')) {
+    element.focus();
+    expect(document.activeElement).toBe(after);
+  }
+
+  container.removeAttribute('inert');
+  await nextTask();
+  expect(container.inert).toBe(true);
+});
+
+test('restores the authored inert state when the slot container is released', async () => {
+  const { form, host, input, container } = mountSlots();
+  expect(container.getAttribute('inert')).toBe('');
+
+  container.removeAttribute('aria-hidden');
+  await nextTask();
+  expect(container.hasAttribute('inert')).toBe(false);
+  container.setAttribute('aria-hidden', 'true');
+  await nextTask();
+  expect(container.inert).toBe(true);
+
+  input.remove();
+  await nextTask();
+  expect(container.hasAttribute('inert')).toBe(false);
+  host.prepend(input);
+  await nextTask();
+  expect(container.inert).toBe(true);
+
+  container.remove();
+  await nextTask();
+  expect(container.hasAttribute('inert')).toBe(false);
+  host.append(container);
+  await nextTask();
+
+  host.remove();
+  expect(container.hasAttribute('inert')).toBe(false);
+
+  container.setAttribute('inert', 'author');
+  form.append(host);
+  host.remove();
+  expect(container.getAttribute('inert')).toBe('author');
+});
+
 test('follows the caret while the input is focused', async () => {
   const { input, slots } = mountSlots('value="123"');
   expect(mirrored(slots)).toEqual(['1f', '2f', '3f', '', '', '']);

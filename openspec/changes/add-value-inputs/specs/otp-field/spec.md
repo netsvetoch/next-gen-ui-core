@@ -44,7 +44,11 @@ The `validation` attribute SHALL accept `numeric` (default), `alpha`, `alphanume
 - **THEN** `:state(complete)` clears and then matches again, and a second `complete` event fires
 
 ### Requirement: Decorative slot mirroring
-A direct child with `aria-hidden="true"` and the `data-otp-slots` attribute SHALL act as the slot container. The host SHALL write the character at each position into the container's matching element child, or "•" when the input's `type` is `password`, and mark each slot with `data-filled` and the slot at the caret with `data-active` while the input is focused. Slots SHALL never be focusable or exposed.
+A direct child with `aria-hidden="true"` and the `data-otp-slots` attribute SHALL act as the slot container. The host SHALL write the character at each position into the container's matching element child, or "•" when the input's `type` is `password`, and mark each slot with `data-filled` and the slot at the caret with `data-active` while the input is focused. Slots SHALL never be focusable or exposed: the host SHALL keep the container `inert` while it mirrors, and SHALL restore the authored `inert` state on release.
+
+#### Scenario: Focusable slot content
+- **WHEN** a slot or its descendant is focusable and a user presses Tab from the input
+- **THEN** focus skips the slot container
 
 #### Scenario: Mirror typing into slots
 - **WHEN** a user focuses a six-slot field and types "12"

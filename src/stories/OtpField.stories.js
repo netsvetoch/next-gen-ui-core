@@ -221,7 +221,7 @@ export default {
           '- Place one `<input>` of type `text`, `password`, `tel`, `search` or `url` as a **direct child** of `<ngui-otp-field length="6">`, and label it with a `<label for="…">`.',
           '- `validation` is `numeric` (default), `alpha`, `alphanumeric` or `none`. Disallowed characters, spaces and hyphens are dropped from typed, pasted and autofilled text.',
           '- The host defaults `autocomplete="one-time-code"`, `inputmode` and `pattern`; author values are kept. `maxlength` and `minlength` follow `length`.',
-          '- Optionally add a direct `<div data-otp-slots aria-hidden="true">` child. Each of its element children shows one character, or "•" for a password input.',
+          '- Optionally add a direct `<div data-otp-slots aria-hidden="true">` child. Each of its element children shows one character, or "•" for a password input. The host makes the container `inert`, so nothing in it can be focused or clicked.',
           '- Every element child of that container is a slot, so write a separator as plain text or draw it with CSS.',
           '- A full code matches `:state(complete)`, and user input that completes it dispatches `complete`. With `auto-submit`, the owning form is then submitted through its normal validation.',
           '',
