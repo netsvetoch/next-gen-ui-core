@@ -6,7 +6,7 @@ import { storybookTest } from '@storybook/addon-vitest/vitest-plugin';
 
 import { playwright } from '@vitest/browser-playwright';
 
-import { createCanaryReportCommand, resolveCanaryTarget } from './tests/browser/canary-harness.ts';
+import { createCanaryReporting, resolveCanaryTarget } from './tests/browser/canary-harness.ts';
 import { CANARY_HEADLESS, type CanaryTarget } from './tests/browser/canary-target.ts';
 
 declare module 'vitest' {
@@ -57,10 +57,14 @@ function createCanaryProvider(getTarget: () => CanaryTarget): ReturnType<typeof 
 }
 
 const getCanaryTarget = createCanaryTargetGetter();
+const canaryProjectName = 'canary';
+const canaryInstanceName = `${canaryProjectName} (chromium)`;
+const canaryReporting = createCanaryReporting(canaryInstanceName, getCanaryTarget);
 
 // More info at: https://storybook.js.org/docs/next/writing-tests/integrations/vitest-addon
 export default defineConfig({
   test: {
+    reporters: ['default', canaryReporting.reporter],
     projects: [
       {
         extends: true,
@@ -82,15 +86,15 @@ export default defineConfig({
       {
         extends: true,
         test: {
-          name: 'canary',
+          name: canaryProjectName,
           include: ['tests/browser/**/*.test.ts'],
           browser: {
             enabled: true,
             headless: CANARY_HEADLESS,
             provider: createCanaryProvider(getCanaryTarget),
-            instances: [{ browser: 'chromium' }],
+            instances: [{ browser: 'chromium', name: canaryInstanceName }],
             commands: {
-              recordCanaryEnvironment: createCanaryReportCommand(getCanaryTarget),
+              recordCanaryEnvironment: canaryReporting.recordCanaryEnvironment,
             },
           },
         },

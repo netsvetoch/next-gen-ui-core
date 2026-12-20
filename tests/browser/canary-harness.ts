@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-import type { BrowserCommand } from 'vitest/node';
+import type { BrowserCommand, Reporter } from 'vitest/node';
 
 import {
   CANARY_BASELINE_ARGS,
@@ -57,14 +57,21 @@ export function resolveCanaryTarget(
   };
 }
 
-/**
- * Node-side command that stores what the browser reports about itself next to
- * the launch options the suite actually used.
- */
-export function createCanaryReportCommand(
+type RecordCanaryEnvironment = BrowserCommand<[version: string, platform: string, userAgent: string], string>;
+
+export function createCanaryReporting(
+  projectName: string,
   getTarget: () => CanaryTarget,
-): BrowserCommand<[version: string, platform: string, userAgent: string], string> {
-  return ({ project }, version, platform, userAgent) => {
+): {
+  recordCanaryEnvironment: RecordCanaryEnvironment;
+  reporter: Reporter;
+} {
+  let browser: { version: string; platform: string; userAgent: string } | null = null;
+  let launchOptions: (CanaryTarget & { provider: string; engine: string }) | null = null;
+  let root: string | undefined;
+
+  // The browser command collects metadata; the reporter writes it once the results are final.
+  const recordCanaryEnvironment: RecordCanaryEnvironment = ({ project }, version, platform, userAgent) => {
     const target = getTarget();
     for (const [name, value] of [
       ['version', version],
@@ -75,20 +82,56 @@ export function createCanaryReportCommand(
         throw new Error(`Canary environment report: the browser reported no ${name}.`);
       }
     }
-    const report = {
-      generatedAt: new Date().toISOString(),
-      browser: { version, platform, userAgent },
-      launchOptions: {
-        provider: 'playwright',
-        engine: 'chromium',
-        executablePath: target.executablePath,
-        args: target.args,
-        headless: project.config.browser.headless ?? target.headless,
-      },
+    browser = { version, platform, userAgent };
+    launchOptions = {
+      provider: 'playwright',
+      engine: 'chromium',
+      ...target,
+      headless: project.config.browser.headless ?? target.headless,
     };
-    const reportPath = join(project.config.root, CANARY_REPORT_PATH);
-    mkdirSync(dirname(reportPath), { recursive: true });
-    writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`);
     return CANARY_REPORT_PATH;
   };
+
+  const reporter: Reporter = {
+    onTestRunStart(specifications) {
+      root = specifications.find(({ project }) => project.name === projectName)?.project.config.root;
+      browser = null;
+      launchOptions = null;
+    },
+    onTestRunEnd(modules, unhandledErrors, reason) {
+      if (!root) return;
+
+      const totals = { passed: 0, failed: 0, skipped: 0, pending: 0 };
+      const suites = modules
+        .filter(({ project }) => project.name === projectName)
+        .map((module) => {
+          const tests = { passed: 0, failed: 0, skipped: 0, pending: 0 };
+          for (const test of module.children.allTests()) {
+            const { state } = test.result();
+            tests[state]++;
+            totals[state]++;
+          }
+          return { file: module.relativeModuleId, status: module.state(), tests };
+        })
+        .sort((a, b) => a.file.localeCompare(b.file));
+
+      let status = reason;
+      if (reason !== 'interrupted') {
+        const failed = unhandledErrors.length > 0 || suites.some((suite) => suite.status === 'failed');
+        status = failed ? 'failed' : 'passed';
+      }
+
+      const report = {
+        generatedAt: new Date().toISOString(),
+        browser,
+        launchOptions,
+        results: { status, files: suites.length, tests: totals, suites },
+      };
+      const reportPath = join(root, CANARY_REPORT_PATH);
+      mkdirSync(dirname(reportPath), { recursive: true });
+      writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`);
+    },
+  };
+
+  return { recordCanaryEnvironment, reporter };
 }

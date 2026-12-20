@@ -65,13 +65,13 @@ pnpm run test:canary
 
 ## Chrome Canary Compatibility
 
-The primitive verification suite targets an explicit Chrome Canary executable (no other browser is substituted and no polyfills are used). Every run launches Canary via Playwright's `browserType.launch()`, which starts from a fresh temporary profile rather than your personal browser profile, and writes the detected build, platform, user agent, and launch options to [reports/canary-environment.json](reports/canary-environment.json).
+The primitive verification suite targets an explicit Chrome Canary executable (no other browser is substituted and no polyfills are used). Every run launches Canary via Playwright's `browserType.launch()`, which starts from a fresh temporary profile rather than your personal browser profile. At the end of the run, [reports/canary-environment.json](reports/canary-environment.json) records the detected build, platform, user agent, and launch options alongside the overall result and per-file pass, fail, skip, and pending counts. Each primitive has its own test file; shared checks such as registration and positioning are listed separately. If the environment test doesn't collect metadata (for example, Canary fails to launch), `browser` and `launchOptions` are `null`.
 
 ### Verified Environment
 
 | Field | Value |
 | --- | --- |
-| Verified date (UTC) | `2026-12-19` (`2026-12-19T21:28:29.865Z`) |
+| Verified date (UTC) | `2026-12-20` (`2026-12-20T01:47:12.985Z`) |
 | Browser | Chrome Canary `162.0.8227.0` |
 | Platform | `Windows` (`win32`, `x64`) |
 | Executable | `%LOCALAPPDATA%\Google\Chrome SxS\Application\chrome.exe` |
@@ -79,7 +79,7 @@ The primitive verification suite targets an explicit Chrome Canary executable (n
 | Baseline launch args | `--no-first-run --no-default-browser-check` |
 | Headless | `true` |
 | Test command | `pnpm run test:canary` |
-| Latest result | 10 test files passed, 100 tests passed (`tests/browser/**/*.test.ts`) |
+| Latest result | 10 test files passed, 116 tests passed (`tests/browser/**/*.test.ts`) |
 
 ### Probed Capabilities
 
@@ -106,7 +106,7 @@ The primitive verification suite targets an explicit Chrome Canary executable (n
    pnpm run test:canary
    ```
 
-2. Inspect `reports/canary-environment.json` and confirm the reported `browser.version`, `browser.platform`, and `launchOptions.args` match the expected build and flags.
+2. Inspect `reports/canary-environment.json`. Confirm `browser.version`, `browser.platform`, and `launchOptions.args` match the expected build and flags, and check `results.suites` for the outcome of each test file.
 3. For manual checks in a clean visible window (with no saved `chrome://flags` or extensions), launch Canary with a fresh temporary profile directory:
 
    ```powershell
@@ -120,7 +120,7 @@ Automated probes do not cover browser UI chrome or assistive-technology announce
 
 - **Find in Page (`Ctrl+F` / `Cmd+F`)**: Confirm searching for text inside an inactive `hidden="until-found"` tab panel reveals the matching panel and fires `beforematch` (the automated `search-reveal` probe uses fragment navigation to exercise the reveal path).
   - Verified manually on `2026-12-20` in Chrome Canary `162.0.8227.0` (`Windows`, `win32`, `x64`, default flags, clean profile) using **Primitives / Tabs / Searchable Hidden Content** (`src/stories/Tabs.stories.js`): **passed** — searching with `Ctrl+F` revealed only the matching inactive panel, hid the previous panel, updated `Selected tab:`, moved subsequent `Tab` entry from **Before tabs** to the newly selected tab, and did not reveal the disabled panel.
-  - Automated `tests/browser/tabs.test.ts` (12/12 passed) covers fragment-navigation `beforematch` reveal, `focusgroupstart` and real CDP `Tab` entry retargeting, ignored disabled/orphaned/detached panels, and nested `<ngui-tabs>` isolation. (`window.find()` returned `true` without firing `beforematch`, and Playwright synthetic `Ctrl+F` does not drive Chrome's native Find bar.)
+  - Automated `tests/browser/tabs.test.ts` (19/19 passed) covers fragment-navigation `beforematch` reveal, `focusgroupstart` and real CDP `Tab` entry retargeting, ignored disabled/orphaned/detached panels, and nested `<ngui-tabs>` isolation. (`window.find()` returned `true` without firing `beforematch`, and Playwright synthetic `Ctrl+F` does not drive Chrome's native Find bar.)
 - **Screen reader & accessibility tooling**: Check accessible names, roles, descriptions, and state announcements across `ngui-dialog`, `ngui-popover`, `ngui-tabs`, `ngui-accordion`, `ngui-toggle`, and `ngui-tooltip` (including merged `aria-describedby` descriptions on tooltip triggers).
   - Verified with automated **NVDA `2026.3.2`** via **Guidepup `0.41.0`** alongside `axe-core 4.14.1` and CDP AXTree checks (see [Combined Page Verification](#combined-page-verification) below).
 - **Real keyboard & pointer flows**: Verify focus order, `Escape` dismissal and focus return, hover transfer onto `popover="hint"` tooltips, and coexistence of nested controls (such as a tooltip inside an open auto popover).
