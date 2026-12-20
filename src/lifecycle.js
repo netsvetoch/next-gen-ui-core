@@ -222,9 +222,9 @@ export function createAttributeTracker() {
  */
 export function normalizeGroupValue(value) {
   if (value === null || value === undefined) return []
-  if (typeof value === 'string') return [value]
-  if (Array.isArray(value) || value instanceof Set) {
-    return Array.from(value, (entry) => String(entry))
+  if (typeof value === 'string' || value instanceof String) return [String(value)]
+  if (typeof value === 'object' && Symbol.iterator in value) {
+    return Array.from(/** @type {Iterable<unknown>} */ (value), (entry) => String(entry))
   }
   return [String(value)]
 }

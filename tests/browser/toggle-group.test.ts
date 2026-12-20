@@ -899,3 +899,20 @@ registerLifecycleTests<NguiToggleGroupElement, HTMLButtonElement>({
     };
   },
 });
+
+test('selects from a one-shot iterator assigned from script', () => {
+  const group = mount<NguiToggleGroupElement>(`
+    <ngui-toggle-group multiple aria-label="Iterator">
+      <ngui-toggle value="a"><button type="button">A</button></ngui-toggle>
+      <ngui-toggle value="b"><button type="button">B</button></ngui-toggle>
+      <ngui-toggle value="c"><button type="button">C</button></ngui-toggle>
+    </ngui-toggle-group>
+  `);
+
+  group.value = ['a', 'b'].values();
+  expect(group.value).toEqual(['a', 'b']);
+
+  group.multiple = false;
+  group.value = ['c'].values();
+  expect(group.value).toEqual(['c']);
+});

@@ -715,3 +715,16 @@ test('recalculates the parent after `checked` attribute changes on pristine and 
   expect(b.matches(':state(checked)')).toBe(false);
   expect(parent.indeterminate).toBe(true);
 });
+
+test('selects every value from a one-shot iterator assigned from script', () => {
+  const group = mount<NguiCheckboxGroupElement>(`
+    <ngui-checkbox-group>
+      <ngui-checkbox><input type="checkbox" value="a" aria-label="A"></ngui-checkbox>
+      <ngui-checkbox><input type="checkbox" value="b" aria-label="B"></ngui-checkbox>
+      <ngui-checkbox><input type="checkbox" value="c" aria-label="C"></ngui-checkbox>
+    </ngui-checkbox-group>
+  `);
+
+  group.value = ['a', 'b'].values();
+  expect(group.value).toEqual(['a', 'b']);
+});
