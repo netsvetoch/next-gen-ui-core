@@ -40,7 +40,7 @@
 ## 8. Integration and release checks
 
 - [x] 8.1 Add all four elements to `examples/index.html` inside a form (including a fieldset nesting, a reset button and a number field in an `ngui-dialog`). Cover the "Reset value inputs" and "Render without author CSS" scenarios in tests. Run `pnpm build`, `pnpm typecheck`, `pnpm build-storybook` and `pnpm run test:canary`, and inspect `pnpm pack` for the new modules with no runtime dependencies.
-- [ ] 8.2 On the documented Canary build, check both example pages with keyboard, pointer, axe-core, a screen reader and Chrome's password manager (reveal, submit and save prompt). Regenerate `reports/canary-environment.json` and update the README Verified Environment, Probed Capabilities, Manual Checks and Combined Page Verification sections for fifteen elements and eight recipes. Resolve any failed capability before claiming support.
+- [x] 8.2 On the documented Canary build, check both example pages with keyboard, pointer, axe-core, a screen reader and Chrome's password manager (reveal, submit and save prompt). Regenerate `reports/canary-environment.json` and update the README Verified Environment, Probed Capabilities, Manual Checks and Combined Page Verification sections for fifteen elements and eight recipes. Resolve any failed capability before claiming support.
 
 ## Workflow follow-up
 
