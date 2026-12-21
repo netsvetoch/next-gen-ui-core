@@ -1,17 +1,17 @@
 {
-  "name": "tsdown-starter",
+  "name": "next-gen-ui-core",
   "type": "module",
   "version": "0.0.0",
   "description": "Headless autonomous custom elements for accessible UI behavior in plain HTML.",
-  "author": "Author Name <author.name@mail.com>",
+  "author": "Artem Netsvetaev",
   "license": "MIT",
-  "homepage": "https://github.com/author/library#readme",
+  "homepage": "https://github.com/netsvetoch/next-gen-ui-core#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/author/library.git"
+    "url": "git+https://github.com/netsvetoch/next-gen-ui-core.git"
   },
   "bugs": {
-    "url": "https://github.com/author/library/issues"
+    "url": "https://github.com/netsvetoch/next-gen-ui-core/issues"
   },
   "exports": {
     ".": "./dist/index.mjs",
