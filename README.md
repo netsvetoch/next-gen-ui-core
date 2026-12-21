@@ -4,7 +4,7 @@ Headless autonomous custom elements for accessible UI behavior in plain HTML, bu
 
 ## Plain HTML Usage
 
-Build the browser ES module, serve the repository root over HTTP, and open [examples/index.html](examples/index.html) (no global CSS, theme, or consumer build step is required):
+Build the browser ES module, serve the repository root over HTTP (see [Running the Examples](#running-the-examples)), and open [examples/index.html](examples/index.html) (no global CSS, theme, or consumer build step is required):
 
 ```html
 <script type="module">
@@ -83,41 +83,52 @@ All 39 components in Base UI's component index, and how each is covered: a regis
 | Toolbar | planned: `add-menus-and-navigation` | — |
 | Tooltip | element (`ngui-tooltip`) | [Plain HTML example](examples/index.html) |
 
-## Migration from `fn()`
-
-**Breaking change:** The starter `fn()` export has been removed.
-
-- Remove any imports or calls to `fn()` from `./dist/index.mjs`.
-- Replace them with an explicit import of `defineAll` (and optionally the exported element classes: `NguiDialogElement`, `NguiPopoverElement`, `NguiTabsElement`, `NguiAccordionElement`, `NguiToggleElement`, `NguiTooltipElement`, `NguiCheckboxElement`, `NguiCheckboxGroupElement`, `NguiRadioGroupElement`, `NguiSwitchElement`, `NguiToggleGroupElement`, `NguiSliderElement`, `NguiNumberFieldElement`, `NguiPasswordFieldElement`, `NguiOtpFieldElement`, `NguiListboxElement`, `NguiComboboxElement`, and `NguiAutocompleteElement`).
-- Call `defineAll()` in a browser ES module before relying on custom element upgrades.
-- Author the required light DOM markup directly in HTML (see [examples/index.html](examples/index.html)); no bundler, transpilation step, or stylesheet is required to upgrade the elements.
-- To roll back, restore the previous package version, remove the module reference, and reload the page (registered custom elements cannot be unregistered in place).
-
 ## Development
 
-- Install dependencies:
+### Prerequisites
+
+- **pnpm 10.14 or later.** The project pins its toolchain in `package.json`: pnpm switches itself to the pinned version (`packageManager`, `12.30.1`) and downloads the pinned Node.js (`devEngines.runtime`, `24.24.0`) when needed, so you don't install Node.js separately for this project. npm is refused (`EBADDEVENGINES`); use pnpm for every command.
+- **Chrome Canary** for the verification suite in `tests/browser/`. It's looked for in the standard install location for each platform:
+  - Windows: `%LOCALAPPDATA%\Google\Chrome SxS\Application\chrome.exe` or `C:\Program Files\Google\Chrome SxS\Application\chrome.exe`
+  - macOS: `/Applications/Google Chrome Canary.app`
+  - Linux: `/usr/bin/google-chrome-canary` or `/opt/google/chrome-canary/chrome`
+
+  Set `NGUI_CANARY_PATH` for any other location (see [Environment Overrides](#environment-overrides)). The suite fails instead of falling back to another browser.
+- **Playwright's bundled Chromium** for the Storybook story tests, installed in the setup steps below.
+
+Canary updates itself daily and older builds can't be installed, so a run reproduces the [Verified Environment](#verified-environment) only while that build is current. Each full run records the build it used in [reports/canary-environment.json](reports/canary-environment.json).
+
+### Setup
 
 ```bash
-pnpm install
+pnpm install --frozen-lockfile
+pnpm exec playwright install chromium
 ```
 
-- Run the unit tests:
+`--frozen-lockfile` installs exactly the versions in `pnpm-lock.yaml` and fails instead of updating it.
 
-```bash
-pnpm run test
-```
+### Commands
 
-- Build the library:
+| Command | What it does |
+| --- | --- |
+| `pnpm run build` | Builds `dist/index.mjs`, its type declarations and `dist/positioning.css` |
+| `pnpm run typecheck` | Type-checks the project with `tsc --noEmit` |
+| `pnpm run test:canary` | Builds `dist/`, then runs the Chrome Canary verification suite (`tests/browser/**/*.test.ts`) once and writes [reports/canary-environment.json](reports/canary-environment.json) |
+| `pnpm exec vitest run` | Runs both test projects once: the Canary suite and the Storybook story tests (bundled Chromium). Run `pnpm run build` first, because the registration checks load `dist/index.mjs` |
+| `pnpm run test` | Same as above in watch mode |
+| `pnpm run storybook` | Starts Storybook at `http://localhost:6006` |
+| `pnpm run build-storybook` | Builds a static Storybook into `storybook-static/` |
+
+### Running the Examples
+
+The examples load `dist/index.mjs` as an ES module, so they need a build and an HTTP server rather than `file://`. Serve the repository root with any static server, for example:
 
 ```bash
 pnpm run build
+pnpm dlx serve .
 ```
 
-- Run the Chrome Canary capability verification suite (builds `dist/` first, so the registration checks load the current `dist/index.mjs`):
-
-```bash
-pnpm run test:canary
-```
+Then open `/examples/index.html` (all elements) and `/examples/recipes.html` (native recipes, no library) on the printed address.
 
 ## Chrome Canary Compatibility
 
@@ -129,15 +140,15 @@ Only a run of the whole suite writes that file. A run that leaves out a test fil
 
 | Field | Value |
 | --- | --- |
-| Verified date (UTC) | `2026-12-20` (`2026-12-20T19:03:57.809Z`) |
-| Browser | Chrome Canary `162.0.8228.0` (automated suite and the [Combined Page Verification](#combined-page-verification)) |
+| Verified date (UTC) | `2026-12-21` (`2026-12-21T00:09:07.573Z`) |
+| Browser | Chrome Canary `162.0.8229.0` (automated suite); `162.0.8228.0` for the [Combined Page Verification](#combined-page-verification) |
 | Platform | `Windows` (`win32`, `x64`) |
 | Executable | `%LOCALAPPDATA%\Google\Chrome SxS\Application\chrome.exe` |
 | Required experimental flags | **None** — all probed features pass with browser defaults (`CANARY_EXPERIMENT_ARGS` is `[]`) |
 | Baseline launch args | `--no-first-run --no-default-browser-check` |
 | Headless | `true` |
 | Test command | `pnpm run test:canary` |
-| Latest result | 26 test files passed, 552 tests passed (`tests/browser/**/*.test.ts`) |
+| Latest result | 26 test files passed, 587 tests passed (`tests/browser/**/*.test.ts`) |
 
 ### Probed Capabilities
 
